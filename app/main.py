@@ -3,6 +3,8 @@ from fastapi import FastAPI
 from .api.api import router_v1_public
 
 from mangum import Mangum
+logging.basicConfig(level=logging.INFO)
+
 
 app = FastAPI()
 logging.info("FastAPI app created")
