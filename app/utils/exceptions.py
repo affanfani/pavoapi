@@ -4,6 +4,10 @@ class BadRequestException(HTTPException):
     def __init__(self, detail: str = None):
         super().__init__(status_code=400, detail=detail)
 
+class UnauthorizedException(HTTPException):
+    def __init__(self, detail: str = None):
+        super().__init__(status_code=401, detail=detail, headers={"WWW-Authenticate": "Bearer"})
+
 class ExistsException(HTTPException):
     def __init__(self, detail: str = None):
         super().__init__(status_code=409, detail=detail)

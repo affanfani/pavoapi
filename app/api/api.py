@@ -1,8 +1,20 @@
 from fastapi import APIRouter, Depends
 
+from app.core.middleware.oauth import OAuthMiddleware
+
 from .v1.routes import (
     auth,
+    session,
 )
+
+oauth_middleware = OAuthMiddleware()
+def is_authenticated(authenticated: dict = Depends(oauth_middleware)):
+    return authenticated
+
+# Below routes are all protected by OAuth2 Bearer token
+# =============================================================================
+router_v1_secured = APIRouter(dependencies=[Depends(is_authenticated)])
+router_v1_secured.include_router(session.router, prefix="/session", tags=["session"])
 
 # Below routes are publicly accessible witout OAuth Bearer Token authentication
 # =============================================================================
