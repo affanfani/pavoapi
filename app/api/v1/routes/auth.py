@@ -1,14 +1,24 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Response
 
-from app.schemas.user import AuthRequestDTO
-from app.services.user import UserService
+from app.schemas.auth import LoginRequestDTO, TokenRequestDTO
+from app.services.auth import AuthService
 
 router = APIRouter()
 
-@router.post("/")
+@router.post("/login", status_code=200)
 async def authenticate(
-    user: AuthRequestDTO
+    login: LoginRequestDTO,
+    response: Response
 ):
-    userService = UserService(user)
+    authService = AuthService()
+    authService.login(login)
+
+    return Response(status_code=200)
+
+@router.post("/gettoken")
+async def get_session_token(
+    token: TokenRequestDTO,
+):
+    authService = AuthService()
     
-    return userService.authenticate()
+    return authService.gettoken(token)
