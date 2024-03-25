@@ -12,7 +12,6 @@ app = FastAPI(openapi_prefix="/dev/")
 
 logging.info("FastAPI app created")
 
-logging.basicConfig(level=logging.INFO)
 
 app.include_router(router_v1_public, prefix="/api/v1")
 app.include_router(router_v1_secured, prefix="/api/v1")
