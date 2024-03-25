@@ -1,5 +1,7 @@
 import logging
 from fastapi import FastAPI
+from mangum import Mangum
+
 from app.api.api import router_v1_public, router_v1_secured
 
 from mangum import Mangum
