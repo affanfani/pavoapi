@@ -19,6 +19,7 @@ async def check_session(
     
     return SessionResponseDTO(
         is_approved=False,
+        is_admin=False,
         account_exists=False,
         user=user,
     )
