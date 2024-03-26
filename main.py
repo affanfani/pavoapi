@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from mangum import Mangum
 
 from app.api.api import router_v1_public, router_v1_secured
+from app.utils import params
 
 from mangum import Mangum
 
@@ -12,6 +13,10 @@ app = FastAPI(openapi_prefix="/dev/")
 
 logging.info("FastAPI app created")
 
+env_manager = params.ParameterHelper()
+logging.info(f"{env_manager}")
+env_manager.load_env_variables()
+env_manager.update_environment_variables()
 
 app.include_router(router_v1_public, prefix="/api/v1")
 app.include_router(router_v1_secured, prefix="/api/v1")
