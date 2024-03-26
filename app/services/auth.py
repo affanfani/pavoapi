@@ -21,8 +21,8 @@ class AuthService:
             # If email is provided, generate magic link through Stytch
             self.client.magic_links.email.login_or_create(
                 email=login.email,
-                login_magic_link_url=os.environ.get("PORTAL_URL")+"/portal",
-                signup_magic_link_url=os.environ.get("PORTAL_URL")+"/portal",
+                login_magic_link_url=os.environ.get("PORTAL_URL")+"/auth/magiclink",
+                signup_magic_link_url=os.environ.get("PORTAL_URL")+"/auth/magiclink",
             )
 
     def gettoken(self, token: TokenRequestDTO = None):
