@@ -7,6 +7,11 @@ from app.utils.exceptions import BadRequestException
 class AuthService:
     
     def __init__(self):
+        print("AuthService initialized")
+        print(f"ENV: {os.getenv('ENV')}")
+        print(f"STYTCH_PROJECT_ID: {os.getenv('STYTCH_PROJECT_ID')}")
+        print(f"STYTCH_SECRET: {os.getenv('STYTCH_SECRET')}")
+        
         self.client = stytch.Client(
             project_id=os.environ.get("STYTCH_PROJECT_ID"),
             secret=os.environ.get("STYTCH_SECRET"),
