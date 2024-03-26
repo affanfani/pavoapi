@@ -35,8 +35,14 @@ class AgencyService:
             }
         }
 
+        print(f"Creating agency with data: {body_data}")
+        print(f"Making POST request to: {url}")
+        print(f"Headers: {headers}")
+       
         # Make the POST request
         response = requests.post(url, headers=headers, json=body_data)
+
+        print(f"Response: {response.text}")
 
         if response.status_code == 200:
             data = response.json()
