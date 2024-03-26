@@ -1,7 +1,7 @@
 import requests
 import os
 
-from app.schemas.application import ApplicationRequestDTO, convert_request_to_response
+from app.schemas.application import ApplicationRequestDTO, ApplicationListRequestDTO, create_application_response, list_applications_response
 from app.utils.exceptions import BadRequestException
 
 class ApplicationService:
@@ -81,7 +81,30 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
-            return convert_request_to_response(application, data["uid"], data["quotes"])
+            return create_application_response(application, data["uid"], data["quotes"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             return BadRequestException(f"Failed to create application, PAVO API Response: {response.text}")
+
+    def list_applications(self, agency: ApplicationListRequestDTO):
+        
+        url = os.environ.get("PAVO_API_URL") + "/api/v1/applications"
+
+        headers = {
+            'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
+        }
+
+        body_data = {
+            "partnerUID": os.environ.get("PAVO_API_PARTNER"),
+            "agencyUID": agency.agency_uid,
+        }
+
+        # Make the GET request
+        response = requests.get(url, headers=headers, json=body_data)
+
+        if response.status_code == 200:
+            data = response.json()
+            return list_applications_response(agency, data["applications"])
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            return BadRequestException(f"Failed to list applications, PAVO API Response: {response.text}")

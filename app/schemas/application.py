@@ -51,6 +51,9 @@ class ApplicationRequestDTO(BaseDTO):
     policies: list[PolicyDTO]
     custom_guid: Optional[str] = Field(default=None, alias='customGUID')
 
+class ApplicationListRequestDTO(BaseDTO):
+    agency_uid: str = Field(..., alias='agencyUID')
+
 # RESPONSE SCHEMAS
 # ===================================================================================================
     
@@ -58,14 +61,27 @@ class ApplicationResponseDTO(ApplicationRequestDTO):
     application_uid: str = Field(..., alias='applicationUID')
     quotes: list[dict] = []
 
+class ApplicationListResponseDTO(BaseDTO):
+    agency_uid: str = Field(..., alias='agencyUID')
+    applications: list[dict] = []
 
-# Function to convert a request DTO to a response DTO
-def convert_request_to_response(request_dto: ApplicationRequestDTO, application_uid: str, quotes: list) -> ApplicationResponseDTO:
-    # Convert the request DTO to a dictionary and add the AgencyUID
+
+# Functions to convert a request DTO to a response DTO
+# ===================================================================================================
+    
+def create_application_response(request_dto: ApplicationRequestDTO, application_uid: str, quotes: list) -> ApplicationResponseDTO:
+    
     response_data = request_dto.model_dump()
     response_data["application_uid"] = application_uid
     response_data["quotes"] = quotes
     
-    # Create an AgencyResponseDTO instance from the dictionary
     response_dto = ApplicationResponseDTO.model_validate(response_data)
+    return response_dto
+
+def list_applications_response(request_dto: ApplicationListResponseDTO, applications: list) -> ApplicationListResponseDTO:
+   
+    response_data = request_dto.model_dump()
+    response_data["applications"] = applications
+
+    response_dto = ApplicationListResponseDTO.model_validate(response_data)
     return response_dto
