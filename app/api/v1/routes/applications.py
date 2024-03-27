@@ -17,6 +17,25 @@ async def create_application(
 
     return applicationService.create(application)
 
+@router.patch("/{application_uid}/")
+async def update_application(
+    application_uid: str,
+    application: ApplicationRequestDTO,
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    applicationService = ApplicationService()
+
+    return applicationService.update(application_uid, application)
+
+@router.get("/{application_uid}/")
+async def get_application(
+    application_uid: str,
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    applicationService = ApplicationService()
+
+    return applicationService.get_application(application_uid)
+
 @router.get("/")
 async def list_applications(agency_uid: str, skip: int = 0, limit: int = 10):
     applicationService = ApplicationService()

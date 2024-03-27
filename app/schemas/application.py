@@ -55,7 +55,6 @@ class ApplicationRequestDTO(BaseDTO):
 # ===================================================================================================
     
 class ApplicationResponseDTO(ApplicationRequestDTO):
-    application_uid: str = Field(..., alias='applicationUID')
     quotes: list[dict] = []
 
 class ApplicationsResponseDTO(BaseDTO):
@@ -69,7 +68,7 @@ class ApplicationsResponseDTO(BaseDTO):
 def create_application_response(request_dto: ApplicationRequestDTO, application_uid: str, quotes: list) -> ApplicationResponseDTO:
     
     response_data = request_dto.model_dump()
-    response_data["application_uid"] = application_uid
+    response_data["uid"] = application_uid
     response_data["quotes"] = quotes
     
     response_dto = ApplicationResponseDTO.model_validate(response_data)
