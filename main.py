@@ -1,5 +1,9 @@
 import logging
+import os
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
 from mangum import Mangum
 
 from app.api.api import router_v1_public, router_v1_secured
@@ -10,6 +14,18 @@ from mangum import Mangum
 logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(openapi_prefix="/dev/")
+
+origins = [
+    os.environ.get("PORTAL_URL"),  # The frontend's origin
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 logging.info("FastAPI app created")
 

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from fastapi import APIRouter, Depends
 from app.core.middleware.oauth import oauth_middleware
 
-from app.schemas.agency import AgencyRequestDTO, AgencyResponseDTO
+from app.schemas.agency import AgencyRequestDTO
 from app.services.agency import AgencyService
 
 router = APIRouter()
