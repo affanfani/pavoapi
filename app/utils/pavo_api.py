@@ -22,8 +22,8 @@ class PavoAPI:
             response = requests.get(url, headers=headers)
         elif method == "GETB":
             response = requests.get(url, headers=headers, json=body_data)
-        elif method == "PUT":
-            response = requests.put(url, headers=headers, json=body_data)
+        elif method == "PATCH":
+            response = requests.patch(url, headers=headers, json=body_data)
         elif method == "DELETE":
             response = requests.delete(url, headers=headers)
         else:
