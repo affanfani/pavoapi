@@ -4,18 +4,19 @@ import os
 from app.schemas.application import ApplicationRequestDTO, create_application_response, list_applications_response
 from app.utils.exceptions import BadRequestException
 
+from app.utils.pavo_api import PavoAPI
+
 class ApplicationService:
     
     def __init__(self):
         self = self
+        self.api = PavoAPI()
 
+    # ==============================================================================
+    # Create an application
+    # ==============================================================================
+    
     def create(self, application: ApplicationRequestDTO):
-        
-        url = os.environ.get("PAVO_API_URL") + "/api/v1/application"
-
-        headers = {
-            'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
-        }
 
         body_data = {
             "partnerUID": os.environ.get("PAVO_API_PARTNER"),
@@ -77,7 +78,7 @@ class ApplicationService:
             body_data["policies"].append(policy_data)
 
         # Make the POST request
-        response = requests.post(url, headers=headers, json=body_data)
+        response = self.api.make_request("POST", "/applications", body_data)
 
         if response.status_code == 200:
             data = response.json()
@@ -86,21 +87,38 @@ class ApplicationService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             return BadRequestException(f"Failed to create application, PAVO API Response: {response.text}")
 
+    # ==============================================================================
+    # Get detail of an application
+    # ==============================================================================
+    
+    def get_application(self, application_uid: str):
+        
+        url = "/application/" + application_uid + "/"
+
+        # Make the GET request
+        response = self.api.make_request("GET", url)
+
+        if response.status_code == 200:
+            data = response.json()
+            return data
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            return BadRequestException(f"Failed to list applications, PAVO API Response: {response.text}")
+    
+    # ==============================================================================
+    # Get all applications for an Agency
+    # ==============================================================================
+    
     def list_applications(self, agency_uid: str, skip: int = 0, limit: int = 15):
         
-        url = os.environ.get("PAVO_API_URL") + "/api/v1/applications"
-
-        headers = {
-            'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
-        }
+        url = "/applications/?agency_uid=" + agency_uid
 
         body_data = {
             "partnerUID": os.environ.get("PAVO_API_PARTNER"),
             "agencyUID": agency_uid,
         }
-
         # Make the GET request
-        response = requests.get(url, headers=headers, json=body_data)
+        response = self.api.make_request("GETB", url, body_data)
 
         if response.status_code == 200:
             data = response.json()

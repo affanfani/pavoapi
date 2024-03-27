@@ -8,10 +8,10 @@ class PavoAPI:
     def __init__(self):
         self = self
 
-    def make_request(self, endpoint: str, body_data: dict, method: str):
+    def make_request(self, method: str, endpoint: str, body_data: dict = None):
         
         url = os.environ.get("PAVO_API_URL") + "/api/v1" + endpoint
-
+        
         headers = {
             'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
         }
@@ -20,6 +20,8 @@ class PavoAPI:
             response = requests.post(url, headers=headers, json=body_data)
         elif method == "GET":
             response = requests.get(url, headers=headers)
+        elif method == "GETB":
+            response = requests.get(url, headers=headers, json=body_data)
         elif method == "PUT":
             response = requests.put(url, headers=headers, json=body_data)
         elif method == "DELETE":

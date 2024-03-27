@@ -1,4 +1,5 @@
 import logging
+from dotenv import load_dotenv
 import os
 
 from fastapi import FastAPI
@@ -14,6 +15,8 @@ from mangum import Mangum
 logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(openapi_prefix="/dev/")
+
+load_dotenv()
 
 origins = [
     os.environ.get("PORTAL_URL"),  # The frontend's origin

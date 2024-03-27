@@ -22,12 +22,12 @@ class OAuthMiddleware:
             secret=os.environ.get("STYTCH_SECRET"),
             environment="live" if os.getenv("ENV") == "PROD" else "test",
         )
-
-        resp = client.sessions.authenticate(
-            session_token=token
-        )
-
-        if resp.status_code != 200:
+        
+        try:
+            resp = client.sessions.authenticate(
+                session_token=token
+            )
+        except Exception as e:
             raise UnauthorizedException("Authentication failed")
 
         auth_token = {
