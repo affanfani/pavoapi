@@ -18,20 +18,20 @@ class AgencyService:
         }
 
         body_data = {
-            "name": agency.name,
+            "name": agency.agencyData.name,
             "addresses": {
                 "business": {
-                    "address1": agency.address.address1,
-                    "address2": agency.address.address2,
-                    "city": agency.address.city,
-                    "state": agency.address.state,
-                    "zip": agency.address.zip
+                    "address1": agency.agencyData.address.address1,
+                    "address2": agency.agencyData.address.address2,
+                    "city": agency.agencyData.address.city,
+                    "state": agency.agencyData.address.state,
+                    "zip": agency.agencyData.address.zip
                 }
             },
             "contact": {
-                "name": agency.agent.name,
-                "phone": agency.agent.phone,
-                "email": agency.agent.email
+                "name": agency.agencyData.agent.name,
+                "phone": agency.agencyData.agent.phone,
+                "email": agency.agencyData.agent.email
             }
         }
 

@@ -3,10 +3,7 @@ from .base import BaseDTO
 
 from .address import AddressDTO, ContactDTO
 
-# REQUEST SCHEMAS
-# ===================================================================================================
-
-class AgencyRequestDTO(BaseDTO):
+class AgencyDataDTO(BaseDTO):
     name: str
     license: str
     licenseState: str
@@ -17,8 +14,17 @@ class AgencyRequestDTO(BaseDTO):
     annualVolume: str
     annualPremium: str
     opt: str
+
+class FilesDTO(BaseDTO):
     eoFile: str
     signature: str
+
+# REQUEST SCHEMAS
+# ===================================================================================================
+
+class AgencyRequestDTO(BaseDTO):
+    agencyData: AgencyDataDTO
+    files: FilesDTO
 
 # RESPONSE SCHEMAS
 # ===================================================================================================
