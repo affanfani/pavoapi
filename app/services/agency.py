@@ -2,7 +2,7 @@ import requests
 import os
 
 from app.schemas.agency import AgencyRequestDTO, convert_request_to_response
-from app.utils.exceptions import BadRequestException
+from app.utils.exceptions import PassthroughException
 
 class AgencyService:
     
@@ -43,10 +43,11 @@ class AgencyService:
         response = requests.post(url, headers=headers, json=body_data)
 
         print(f"Response: {response.text}")
+        print(f"Status Code: {response.status_code}")
 
         if response.status_code == 200:
             data = response.json()
             return convert_request_to_response(agency, data["uid"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return BadRequestException(f"Failed to create agency, PAVO API Response: {response.text}")
+            raise PassthroughException(response.status_code, f"Failed to create agency, PAVO API Response: {response.text}")

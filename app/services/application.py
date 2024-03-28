@@ -2,7 +2,7 @@ import requests
 import os
 
 from app.schemas.application import ApplicationRequestDTO, create_application_response, list_applications_response
-from app.utils.exceptions import BadRequestException
+from app.utils.exceptions import PassthroughException
 
 from app.utils.pavo_api import PavoAPI
 
@@ -28,7 +28,7 @@ class ApplicationService:
             return create_application_response(application, data["uid"], data["quotes"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return BadRequestException(f"Failed to create application, PAVO API Response: {response.text}")
+            return PassthroughException(response.status_code, f"Failed to create application, PAVO API Response: {response.text}")
         
     # ==============================================================================
     # Create an application
@@ -46,7 +46,7 @@ class ApplicationService:
             return create_application_response(application, data["uid"], data["quotes"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return BadRequestException(f"Failed to update application, PAVO API Response: {response.text}")
+            return PassthroughException(response.status_code, f"Failed to update application, PAVO API Response: {response.text}")
 
     # ==============================================================================
     # Get detail of an application
@@ -64,7 +64,7 @@ class ApplicationService:
             return data
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return BadRequestException(f"Failed to list applications, PAVO API Response: {response.text}")
+            return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
     
     # ==============================================================================
     # Get all applications for an Agency
@@ -86,7 +86,7 @@ class ApplicationService:
             return list_applications_response(agency_uid, data["applications"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return BadRequestException(f"Failed to list applications, PAVO API Response: {response.text}")
+            return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
         
 
 def create_application_body_data(application: ApplicationRequestDTO, application_uid: str = None):
