@@ -29,7 +29,7 @@ class AgencyRequestDTO(BaseDTO):
 # RESPONSE SCHEMAS
 # ===================================================================================================
     
-class AgencyResponseDTO(AgencyRequestDTO):
+class AgencyResponseDTO(AgencyDataDTO):
     agencyUID: str
 
 
