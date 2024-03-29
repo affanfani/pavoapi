@@ -4,6 +4,8 @@ import os
 from app.schemas.agency import AgencyDataDTO, convert_request_to_response
 from app.utils.exceptions import PassthroughException
 
+from app.utils.airtable import AirTable
+
 class AgencyService:
     
     def __init__(self):
@@ -40,6 +42,31 @@ class AgencyService:
 
         if response.status_code == 200:
             data = response.json()
+
+            airTable = AirTable(os.environ.get("AIRTABLE_ACCESS_TOKEN"), os.environ.get("AIRTABLE_BASE_ID"), "Agents")
+            recordData = {
+                "Email": agency.agent.email, 
+                "Name": agency.agent.name,  
+                "Type": "Admin",
+                "UID": data["uid"], 
+                "Insurance Company": agency.name,
+                "LicenseNo": agency.license,
+                "LicenseState": agency.licenseState,
+                "Address": agency.address.address1,
+                "City": agency.address.city,
+                "State": agency.address.state,
+                "Zip": agency.address.zip,
+                "Phone": agency.agent.phone,
+                "YearsInBusiness": agency.yearsInBusiness,
+                "Employees": agency.employees,
+                "AnnualVolume": agency.annualVolume,
+                "AnnualPremiums": agency.annualPremium,
+                "OptIn": True if agency.opt == "In" else False,
+                "OptOut": True if agency.opt == "Out" else False,
+            }
+            
+            airResponse = airTable.create_record(recordData)
+            
             return convert_request_to_response(agency, data["uid"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
