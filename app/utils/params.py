@@ -7,6 +7,7 @@ from aws_lambda_powertools.logging import Logger
 
 logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
+PORTAL_API_SSM_PREFIX = f"/{os.environ.get('ENV')}/portal/"
 
 class ParameterHelper:
     def __init__(self):
@@ -25,9 +26,9 @@ class ParameterHelper:
 
     def load_env_variables(self):
         env_variables = os.environ.keys()
-        logger.info(f"load env vars for env name {os.environ.get('ENV')} SSM Keys starts with /{os.environ.get('ENV')}/")
+        logger.info(f"load env vars for env name {os.environ.get('ENV')} SSM Keys starts with {PORTAL_API_SSM_PREFIX}")
         self.env_variables = [
-            var for var in env_variables if os.environ[var].startswith(f"/{os.environ.get('ENV')}/")
+            var for var in env_variables if os.environ[var].startswith(f"{PORTAL_API_SSM_PREFIX}")
         ]
 
     def update_environment_variables(self):
