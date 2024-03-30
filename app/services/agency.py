@@ -43,7 +43,7 @@ class AgencyService:
         if response.status_code == 200:
             data = response.json()
 
-            airTable = AirTable(os.environ.get("AIRTABLE_ACCESS_TOKEN"), os.environ.get("AIRTABLE_BASE_ID"), "Agents")
+            airTable = AirTable("Agents")
             recordData = {
                 "Email": agency.agent.email, 
                 "Name": agency.agent.name,  

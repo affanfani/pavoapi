@@ -1,10 +1,10 @@
-import requests
-import os
+import requests, os, json
 
 from app.schemas.application import ApplicationRequestDTO, create_application_response, list_applications_response
 from app.utils.exceptions import PassthroughException
 
 from app.utils.pavo_api import PavoAPI
+from app.utils.airtable import AirTable
 
 class ApplicationService:
     
@@ -16,15 +16,34 @@ class ApplicationService:
     # Create an application
     # ==============================================================================
     
-    def create(self, application: ApplicationRequestDTO):
+    def create(self, application: ApplicationRequestDTO, session_data):
 
         body_data = create_application_body_data(application)
+        body_data_json = json.dumps(body_data)
+
+        airTable = AirTable("Applications")
+        recordData = {
+            "applicationUID": "", 
+            "application": body_data_json,
+            "response": "",
+            "broker_email": session_data.email,
+            "custom_guid": ""  
+        }
+
+        airResponse = airTable.create_record(recordData)
+        body_data["customGUID"] = airResponse["id"]
 
         # Make the POST request
         response = self.api.make_request("POST", "/application", body_data)
 
         if response.status_code == 200:
             data = response.json()
+
+            recordData["applicationUID"] = data["uid"]
+            recordData["response"] = response.text
+            recordData["custom_guid"] = airResponse["id"]
+            airTable.update_record(airResponse["id"], recordData)
+
             return create_application_response(application, data["uid"], data["quotes"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")

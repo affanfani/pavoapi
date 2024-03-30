@@ -13,8 +13,8 @@ router = APIRouter()
 @router.post("/check")
 async def check_session(
     session_data: SimpleNamespace = Depends(oauth_middleware)
-):
-    airTable = AirTable(os.environ.get("AIRTABLE_ACCESS_TOKEN"), os.environ.get("AIRTABLE_BASE_ID"), "Agents")
+):  
+    airTable = AirTable("Agents")
     record = airTable.search_record({"Email": session_data.email})
 
     user = UserResponseDTO(

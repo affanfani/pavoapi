@@ -6,17 +6,15 @@ from pyairtable.formulas import match
 
 class AirTable:
     
-    def __init__(self, api_key, base_id, table_name = None):
-        self.api_key = api_key
-        self.base_id = base_id
+    def __init__(self, table_name = None):
         self.table_name = table_name
 
-        self.client = Api(api_key)
-        self.table = self.client.table(self.base_id, self.table_name)
+        self.client = Api(os.environ.get("AIRTABLE_ACCESS_TOKEN"))
+        self.table = self.client.table(os.environ.get("AIRTABLE_BASE_ID"), self.table_name)
 
     def set_table(self, table_name):
         self.table_name = table_name
-        self.table = self.client.table(self.base_id, self.table_name)
+        self.table = self.client.table(os.environ.get("AIRTABLE_BASE_ID"), self.table_name)
 
     def create_record(self, data):
         return self.table.create(data)
