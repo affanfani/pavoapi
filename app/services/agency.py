@@ -73,6 +73,8 @@ class AgencyService:
         if response.status_code == 200:
             data = response.json()
 
+            signature = await self.signature(agency)
+
             airTable = AirTable("Agents")
             recordData = {
                 "Email": agency.agent.email, 
@@ -93,11 +95,13 @@ class AgencyService:
                 "AnnualPremiums": agency.annualPremium,
                 "OptIn": True if agency.opt == "In" else False,
                 "OptOut": True if agency.opt == "Out" else False,
+                "Signature": signature["data"]["link"],
+                "DocumentID": signature["data"]["document_id"],
             }
             
             airResponse = airTable.create_record(recordData)
             
-            return convert_request_to_response(agency, data["uid"])
+            return convert_request_to_response(agency, data["uid"], signature["data"]["link"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, f"Failed to create agency, PAVO API Response: {response.text}")
