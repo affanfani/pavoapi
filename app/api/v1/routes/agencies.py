@@ -21,8 +21,20 @@ async def create_agency(
 
     agencyService = AgencyService()
 
-    response = agencyService.create(agency_data_parsed)
+    response = await agencyService.create(agency_data_parsed)
+
     if not hasattr(response, 'status_code'):
         await upload_to_s3(eoFile, response.agencyUID, "eo")
+    
+    return response
+
+@router.post("/signature")
+async def create_signature_link(
+    agencyData: AgencyDataDTO,  
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    agencyService = AgencyService()
+
+    response = await agencyService.signature(agencyData)
     
     return response
