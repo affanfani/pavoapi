@@ -14,7 +14,7 @@ from mangum import Mangum
 
 logging.basicConfig(level=logging.INFO)
 
-openapi_prefix = os.environ.get(f"{ENV}")
+openapi_prefix = os.environ.get("ENV")
 app = FastAPI(openapi_prefix=f"/{openapi_prefix}/")
 
 load_dotenv()
