@@ -103,6 +103,9 @@ class AgencyService:
             raise PassthroughException(response.status_code, f"Failed to create agency, PAVO API Response: {response.text}")
 
     def build_signature_payload(self, agency, signer_role="Signer"):
+        now = datetime.now()
+        client_timestamp = int(now.timestamp())
+        
         doc_payload = {
             "texts": [
                 {
@@ -113,7 +116,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.agent.name,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -123,7 +126,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.agent.email,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -133,7 +136,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.agent.phone,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -143,7 +146,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.license,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -153,7 +156,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.name,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -163,7 +166,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.address.address1,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -173,7 +176,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.address.city,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -183,7 +186,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.address.state,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -193,7 +196,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.address.zip,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -203,7 +206,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.yearsInBusiness,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -213,7 +216,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.employees,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -223,7 +226,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.annualVolume,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -233,7 +236,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": agency.annualPremium,
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -243,7 +246,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": "X" if agency.opt == "In" else " ",
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 },
                 {
                     "size": 12,
@@ -253,7 +256,7 @@ class AgencyService:
                     "page_number": 0,
                     "font": "Arial",
                     "data": "X" if agency.opt == "Out" else " ",
-                    "client_timestamp": datetime.now().strftime("%s")
+                    "client_timestamp": client_timestamp
                 }
             ],
             "fields": [
