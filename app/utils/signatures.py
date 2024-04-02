@@ -1,4 +1,5 @@
 import signnow_python_sdk
+import os
 
 from typing import Any
 
@@ -59,7 +60,7 @@ class ESignature:
                         "email": email,
                         "role_id": role_id,
                         "order": 1,
-                        "redirect_uri": "https://portal.pavoinsure.com/thankyou",
+                        "redirect_uri": os.environ.get("PORTAL_URL")+"/thankyou",
                         "first_name": name,
                         "last_name": " ",
                         "auth_method": "none",
