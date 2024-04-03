@@ -38,6 +38,7 @@ env_manager = params.ParameterHelper()
 logging.info(f"{env_manager}")
 env_manager.load_env_variables()
 env_manager.update_environment_variables()
+env_manager.log_environment_variables()
 logging.info("environment variables loaded successfully")
 
 app.include_router(router_v1_public, prefix="/api/v1")
