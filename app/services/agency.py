@@ -18,6 +18,7 @@ class AgencyService:
         parameters = await signatureUtil.get_signnow_parameters()
         signatureUtil.configure(parameters)
         token = signatureUtil.create_access_token(parameters)
+        print(f"Token: {token}")
         file_url = "https://prod-phoenix-public-assets-c6ac22180f.s3.amazonaws.com/PAVO+Sign+up-2.pdf"
         response = requests.get(file_url)
         tmp_file_path = "/tmp/" + agency_uid + "_new_agency.pdf"
