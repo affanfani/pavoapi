@@ -12,7 +12,7 @@ class AgencyService:
     def __init__(self):
         self = self
 
-    async def signature(self, agency: AgencyDataDTO):
+    async def signature(self, agency: AgencyDataDTO, agency_uid: str):
         
         signatureUtil = ESignature()
         parameters = await signatureUtil.get_signnow_parameters()
@@ -20,11 +20,16 @@ class AgencyService:
         token = signatureUtil.create_access_token(parameters)
         file_url = "https://prod-phoenix-public-assets-c6ac22180f.s3.amazonaws.com/PAVO+Sign+up-2.pdf"
         response = requests.get(file_url)
-        with open("new_agency.pdf", "wb") as file:
+        tmp_file_path = "tmp/" + agency_uid + "_new_agency.pdf"
+        with open(tmp_file_path, "wb") as file:
             file.write(response.content)
-        file_path = "new_agency.pdf"
+        
+        doc_id = signatureUtil.upload_document(token["access_token"], tmp_file_path)
 
-        doc_id = signatureUtil.upload_document(token["access_token"], file_path)
+        try:
+            os.remove(tmp_file_path)
+        except OSError as e:
+            print(f"Error: {e.strerror} - {e.filename}")
         
         signer_role = "Signer"
         doc_payload = self.build_signature_payload(agency, signer_role)
@@ -73,7 +78,7 @@ class AgencyService:
         if response.status_code == 200:
             data = response.json()
 
-            signature = await self.signature(agency)
+            signature = await self.signature(agency, data["uid"])
 
             airTable = AirTable("Agents")
             recordData = {
