@@ -26,7 +26,7 @@ class PolicyFeeDTO(BaseDTO):
 
 class PolicyDTO(BaseDTO):
     carrier: CarrierDTO
-    intermediaries: list[IntermediaryDTO]
+    intermediaries: Optional[list[IntermediaryDTO]] = []
     policy_number: str
     lob: str
     policy_term: int
@@ -35,7 +35,7 @@ class PolicyDTO(BaseDTO):
     premium: float
     fees: list[PolicyFeeDTO]
     minimum_earned_percent: int
-    days_to_cancel: str
+    days_to_cancel: Optional[int] = None
     has_short_rate_terms: bool
     has_filings: bool
     custom_guid: str = Field(..., alias='customGUID')
@@ -62,6 +62,8 @@ class ApplicationsResponseDTO(BaseDTO):
     applications: list[dict] = []
 
 
+
+
 # Functions to convert a request DTO to a response DTO
 # ===================================================================================================
     
@@ -72,6 +74,14 @@ def create_application_response(request_dto: ApplicationRequestDTO, application_
     response_data["quotes"] = quotes
     
     response_dto = ApplicationResponseDTO.model_validate(response_data)
+    return response_dto
+
+def create_endorsement_response(request_dto: ApplicationRequestDTO, policies: list) -> ApplicationRequestDTO:
+    
+    response_data = request_dto.model_dump()
+    response_data["policies"] = policies
+    
+    response_dto = ApplicationRequestDTO.model_validate(response_data)
     return response_dto
 
 def list_applications_response(agency_uid: str, applications: list) -> ApplicationsResponseDTO:
