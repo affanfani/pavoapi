@@ -20,7 +20,7 @@ class AgencyService:
         token = signatureUtil.create_access_token(parameters)
         file_url = "https://prod-phoenix-public-assets-c6ac22180f.s3.amazonaws.com/PAVO+Sign+up-2.pdf"
         response = requests.get(file_url)
-        tmp_file_path = "tmp/" + agency_uid + "_new_agency.pdf"
+        tmp_file_path = "/tmp/" + agency_uid + "_new_agency.pdf"
         with open(tmp_file_path, "wb") as file:
             file.write(response.content)
         
