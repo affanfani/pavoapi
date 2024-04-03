@@ -1,6 +1,6 @@
 import requests, os, json
 
-from app.schemas.application import ApplicationRequestDTO, create_application_response, list_applications_response
+from app.schemas.application import ApplicationRequestDTO, create_application_response, list_applications_response, create_endorsement_response
 from app.utils.exceptions import PassthroughException
 
 from app.utils.pavo_api import PavoAPI
@@ -18,19 +18,27 @@ class ApplicationService:
     
     def create(self, application: ApplicationRequestDTO, session_data):
 
-        body_data = create_application_body_data(application)
+        application_uid = application.uid if application.is_endorsement == True else None
+        body_data = create_application_body_data(application, application_uid)
         body_data_json = json.dumps(body_data)
 
-        airTable = AirTable("Applications")
         recordData = {
             "applicationUID": "", 
-            "application": body_data_json,
-            "response": "",
-            "broker_email": session_data.email,
-            "custom_guid": ""  
+            "response": ""
         }
 
+        if application.is_endorsement == True:
+            airTable = AirTable("Endorsements")
+            recordData["endorsement"] = body_data_json
+            recordData["applicationUID"] = application.uid
+        else:
+            airTable = AirTable("Applications")
+            recordData["application"] = body_data_json
+            recordData["broker_email"] = session_data.email
+            recordData["custom_guid"] = ""
+
         airResponse = airTable.create_record(recordData)
+        
         body_data["customGUID"] = airResponse["id"]
 
         # Make the POST request
@@ -41,10 +49,20 @@ class ApplicationService:
 
             recordData["applicationUID"] = data["uid"]
             recordData["response"] = response.text
-            recordData["custom_guid"] = airResponse["id"]
+            
+            if application.is_endorsement == True:
+                airTable = AirTable("Endorsements")
+            else:
+                recordData["custom_guid"] = airResponse["id"]
+                airTable = AirTable("Applications")
+            
             airTable.update_record(airResponse["id"], recordData)
 
-            return create_application_response(application, data["uid"], data["quotes"])
+            if application.is_endorsement == True:
+                return create_endorsement_response(application, data["policies"])
+            else:
+                return create_application_response(application, data["uid"], data["quotes"])
+            
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             return PassthroughException(response.status_code, f"Failed to create application, PAVO API Response: {response.text}")
@@ -137,6 +155,9 @@ def create_application_body_data(application: ApplicationRequestDTO, application
 
     if application_uid is not None:
         body_data["uid"] = application_uid
+    
+    if application.is_endorsement is not None:
+        body_data["isEndorsement"] = application.is_endorsement
 
     for policy in application.policies:
         policy_data = {

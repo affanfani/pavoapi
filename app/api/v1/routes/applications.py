@@ -15,7 +15,9 @@ async def create_application(
 ):
     applicationService = ApplicationService()
 
-    return applicationService.create(application, session_data)
+    response = applicationService.create(application, session_data)
+
+    return response
 
 @router.patch("/{application_uid}/")
 async def update_application(

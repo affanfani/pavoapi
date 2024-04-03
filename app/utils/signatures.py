@@ -61,6 +61,7 @@ class ESignature:
                         "role_id": role_id,
                         "order": 1,
                         "redirect_uri": os.environ.get("PORTAL_URL")+"/thankyou",
+                        "decline_redirect_uri": os.environ.get("PORTAL_URL")+"/declined",
                         "first_name": name,
                         "last_name": " ",
                         "auth_method": "none",
