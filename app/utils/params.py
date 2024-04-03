@@ -7,6 +7,37 @@ from aws_lambda_powertools.logging import Logger
 
 logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
+ENV_TO_LOG = [
+    "ENV",
+    "PORTAL_URL",
+    "AWS_REGION",
+    "AWS_ACCESS_S3_BUCKET",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
+    "AIRTABLE_ACCESS_TOKEN",
+    "AIRTABLE_BASE_ID",
+    "DB_HOST",
+    "DB_USER",
+    "DB_PASSWORD",
+    "DB_PORT",
+    "DB_NAME",
+    "DB_HOST_API",
+    "DB_USER_API",
+    "DB_PASSWORD_API",
+    "DB_PORT_API",
+    "DB_NAME_API",
+    "PAVO_API_URL",
+    "PAVO_API_TOKEN",
+    "PAVO_API_PARTNER",
+    "STYTCH_PROJECT_ID",
+    "STYTCH_SECRET",
+    "UTILITIES_SIGNNOW_CLIENT_ID",
+    "UTILITIES_SIGNNOW_CLIENT_SECRET",
+    "UTILITIES_SIGNNOW_ENVIRONMENT",
+    "UTILITIES_SIGNNOW_USERNAME",
+    "UTILITIES_SIGNNOW_PASSWORD"
+]
 
 class ParameterHelper:
     def __init__(self):
@@ -39,13 +70,14 @@ class ParameterHelper:
                 )
                 os.environ[var] = ssm_value
     
-    def log_environment_variables():
+    def log_environment_variables(self):
         """
         Log all environment variables to the logger.
         """
         logger.info("Environment Variables:")
         for key, value in os.environ.items():
-            logger.info(f"{key}: {value}")
+            if key in ENV_TO_LOG:
+                logger.info(f"{key}: {value}")
 
 
 # when retrieving values from the environment, we use MACRO_CASE, with slashes converted to underscores.
