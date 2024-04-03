@@ -38,6 +38,14 @@ class ParameterHelper:
                     f"Overwriting environment variable {var} with value from SSM"
                 )
                 os.environ[var] = ssm_value
+    
+    def log_environment_variables():
+        """
+        Log all environment variables to the logger.
+        """
+        logger.info("Environment Variables:")
+        for key, value in os.environ.items():
+            logger.info(f"{key}: {value}")
 
 
 # when retrieving values from the environment, we use MACRO_CASE, with slashes converted to underscores.
@@ -106,3 +114,5 @@ def ps_to_environ(parameter_name):
     )
     result = __INITIAL_UNDERSCORES.sub("", result_with_initial_underscores)
     return result
+
+
