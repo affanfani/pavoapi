@@ -41,7 +41,7 @@ class ESignature:
             "grant_type": "password",
             "scope": "*"
         }, headers={
-            "Authorization": "Basic " + self.encode_credentials,
+            "Authorization": "Basic " + "MmU5ZjQ1OTA4MmJlMTcxNWQyODJjNzZhMmI5NjA1ZjU6M2M0MmYxMTE5Y2Y2YzRjOTZkNjI5OWY2NjI4YmE2NDk=",
             "Accept": "application/json",
             "Content-Type": "application/x-www-form-urlencoded"
         })
