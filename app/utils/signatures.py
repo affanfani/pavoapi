@@ -1,5 +1,7 @@
 import signnow_python_sdk
+import requests
 import os
+from base64 import b64encode
 
 from typing import Any
 
@@ -8,6 +10,7 @@ from . import params
 class ESignature:
     def __init__(self):
         self.signnow = signnow_python_sdk
+        self.url = "https://api.signnow.com"
     
     async def get_signnow_parameters(self):
         param_names = ["ClientID", "ClientSecret", "Environment", "Username", "Password"]
@@ -18,6 +21,13 @@ class ESignature:
         return parameters
     
     def configure(self, parameters: dict[str, Any]):
+        self.client_id = parameters["ClientID"]
+        self.client_secret = parameters["ClientSecret"]
+        self.username = parameters["Username"]
+        self.password = parameters["Password"]
+        self.environment = parameters["Environment"]
+        self.encode_credentials = b64encode((self.client_id + ':' + self.client_secret).encode('utf-8')).decode('utf-8')
+        
         self.signnow.Config(
             client_id=parameters["ClientID"],
             client_secret=parameters["ClientSecret"],
@@ -25,11 +35,24 @@ class ESignature:
         )
 
     def create_access_token(self, parameters: dict[str, Any]):
-        return self.signnow.OAuth2.request_token(
-            parameters["Username"],
-            parameters["Password"],
-            "*",
-        )
+        response = request = requests.post(self.url + "/oauth2/token", data={
+            "username": self.username,
+            "password": self.password,
+            "grant_type": "password",
+            "scope": "*"
+        }, headers={
+            "Authorization": "Basic " + self.encode_credentials,
+            "Accept": "application/json",
+            "Content-Type": "application/x-www-form-urlencoded"
+        })
+
+        return response.json()
+        
+        #return self.signnow.OAuth2.request_token(
+        #    parameters["Username"],
+        #    parameters["Password"],
+        #    "*",
+        #)
     
     def upload_document(self, token, file_path):
         return self.signnow.Document.upload(
