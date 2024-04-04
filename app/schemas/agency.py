@@ -1,0 +1,46 @@
+from typing import Optional
+from .base import BaseDTO
+
+from .address import AddressDTO, ContactDTO
+
+class AgencyDataDTO(BaseDTO):
+    name: str
+    license: str
+    licenseState: str
+    address: AddressDTO
+    agent: ContactDTO
+    yearsInBusiness: int
+    employees: int
+    annualVolume: str
+    annualPremium: str
+    opt: str
+
+class FilesDTO(BaseDTO):
+    eoFile: str
+    signature: str
+
+# REQUEST SCHEMAS
+# ===================================================================================================
+
+class AgencyRequestDTO(BaseDTO):
+    agencyData: AgencyDataDTO
+    files: Optional[FilesDTO]
+
+# RESPONSE SCHEMAS
+# ===================================================================================================
+    
+class AgencyResponseDTO(AgencyDataDTO):
+    agencyUID: str
+    signatureURL: str
+
+
+# Function to convert a request DTO to a response DTO
+def convert_request_to_response(request_dto: AgencyRequestDTO, agency_uid: str, signature_url) -> AgencyResponseDTO:
+    # Convert the request DTO to a dictionary and add the AgencyUID
+    response_data = request_dto.model_dump()
+    response_data["agencyUID"] = agency_uid
+    response_data["signatureURL"] = signature_url
+    
+    # Create an AgencyResponseDTO instance from the dictionary
+    response_dto = AgencyResponseDTO.model_validate(response_data)
+    return response_dto

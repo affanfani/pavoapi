@@ -1,0 +1,299 @@
+import requests
+import os
+from datetime import datetime
+
+from app.schemas.agency import AgencyDataDTO, convert_request_to_response
+from app.utils.exceptions import PassthroughException
+from app.utils.airtable import AirTable
+from app.utils.signatures import ESignature
+
+class AgencyService:
+    
+    def __init__(self):
+        self = self
+
+    async def signature(self, agency: AgencyDataDTO, agency_uid: str):
+        
+        signatureUtil = ESignature()
+        parameters = await signatureUtil.get_signnow_parameters()
+        signatureUtil.configure(parameters)
+        token = signatureUtil.create_access_token(parameters)
+        print(f"Token: {token}")
+        file_url = "https://prod-phoenix-public-assets-c6ac22180f.s3.amazonaws.com/PAVO+Sign+up-2.pdf"
+        response = requests.get(file_url)
+        tmp_file_path = "/tmp/" + agency_uid + "_new_agency.pdf"
+        with open(tmp_file_path, "wb") as file:
+            file.write(response.content)
+        
+        doc_id = signatureUtil.upload_document(token["access_token"], tmp_file_path)
+
+        try:
+            os.remove(tmp_file_path)
+        except OSError as e:
+            print(f"Error: {e.strerror} - {e.filename}")
+        
+        signer_role = "Signer"
+        doc_payload = self.build_signature_payload(agency, signer_role)
+        
+
+        put_doc_response = signatureUtil.update_document(token["access_token"], doc_id['id'], doc_payload)
+        document_data = signatureUtil.get_document(token["access_token"], doc_id['id'])
+        role_id = document_data['roles'][0]['unique_id']
+
+        embed_invite = signatureUtil.create_embed_invites(token["access_token"], document_data['id'], role_id, agency.agent.email, agency.agent.name)
+
+        embed_link = signatureUtil.get_embed_link(token["access_token"], document_data['id'], embed_invite['data'][0]['id'])
+        embed_link['data']['document_id'] = document_data['id']
+
+        return embed_link
+        
+    async def create(self, agency: AgencyDataDTO):
+        
+        url = os.environ.get("PAVO_API_URL") + "/api/v1/agency"
+
+        headers = {
+            'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
+        }
+
+        body_data = {
+            "name": agency.name,
+            "addresses": {
+                "business": {
+                    "address1": agency.address.address1,
+                    "address2": agency.address.address2,
+                    "city": agency.address.city,
+                    "state": agency.address.state,
+                    "zip": agency.address.zip
+                }
+            },
+            "contact": {
+                "name": agency.agent.name,
+                "phone": agency.agent.phone,
+                "email": agency.agent.email
+            }
+        }
+
+        # Make the POST request
+        response = requests.post(url, headers=headers, json=body_data)
+
+        if response.status_code == 200:
+            data = response.json()
+
+            signature = await self.signature(agency, data["uid"])
+
+            airTable = AirTable("Agents")
+            recordData = {
+                "Email": agency.agent.email, 
+                "Name": agency.agent.name,  
+                "Type": "Admin",
+                "UID": data["uid"], 
+                "Insurance Company": agency.name,
+                "LicenseNo": agency.license,
+                "LicenseState": agency.licenseState,
+                "Address": agency.address.address1,
+                "City": agency.address.city,
+                "State": agency.address.state,
+                "Zip": agency.address.zip,
+                "Phone": agency.agent.phone,
+                "YearsInBusiness": agency.yearsInBusiness,
+                "Employees": agency.employees,
+                "AnnualVolume": agency.annualVolume,
+                "AnnualPremiums": agency.annualPremium,
+                "OptIn": True if agency.opt == "In" else False,
+                "OptOut": True if agency.opt == "Out" else False,
+                "Signature": signature["data"]["link"],
+                "DocumentID": signature["data"]["document_id"],
+            }
+            
+            airResponse = airTable.create_record(recordData)
+            
+            return convert_request_to_response(agency, data["uid"], signature["data"]["link"])
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, f"Failed to create agency, PAVO API Response: {response.text}")
+
+    def build_signature_payload(self, agency, signer_role="Signer"):
+        now = datetime.now()
+        client_timestamp = int(now.timestamp())
+        
+        doc_payload = {
+            "texts": [
+                {
+                    "size": 12,
+                    "x": 46,
+                    "y": 214,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.agent.name,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 321,
+                    "y": 214,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.agent.email,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 46,
+                    "y": 283,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.agent.phone,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 321,
+                    "y": 283,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.license,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 46,
+                    "y": 352,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.name,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 321,
+                    "y": 351,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.address.address1,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 46,
+                    "y": 420,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.address.city,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 229,
+                    "y": 420,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.address.state,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 410,
+                    "y": 420,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.address.zip,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 46,
+                    "y": 489,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.yearsInBusiness,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 321,
+                    "y": 489,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.employees,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 46,
+                    "y": 557,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.annualVolume,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 321,
+                    "y": 557,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": agency.annualPremium,
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 34,
+                    "y": 605,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": "X" if agency.opt == "In" else " ",
+                    "client_timestamp": client_timestamp
+                },
+                {
+                    "size": 12,
+                    "x": 34,
+                    "y": 647,
+                    "line_height": "9.00",
+                    "page_number": 0,
+                    "font": "Arial",
+                    "data": "X" if agency.opt == "Out" else " ",
+                    "client_timestamp": client_timestamp
+                }
+            ],
+            "fields": [
+                {
+                    "x": 135,
+                    "y": 701,
+                    "width": 185,
+                    "height": 45,
+                    "page_number": 0,
+                    "role": signer_role,
+                    "required": True,
+                    "type": "signature"
+                },
+                {
+                    "x": 355,
+                    "y": 733,
+                    "width": 156,
+                    "height": 13,
+                    "page_number": 0,
+                    "role": signer_role,
+                    "required": False,
+                    "type": "text",
+                    "label": "Date",
+                    "lock_to_sign_date": True,
+                    "validator_id": "13435fa6c2a17f83177fcbb5c4a9376ce85befeb",
+                }
+            ]
+        }
+
+        return doc_payload
