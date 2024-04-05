@@ -19,12 +19,20 @@ class FilesDTO(BaseDTO):
     eoFile: str
     signature: str
 
+class InviteDTO(BaseDTO):
+    name: str
+    email: str
+    
 # REQUEST SCHEMAS
 # ===================================================================================================
 
 class AgencyRequestDTO(BaseDTO):
     agencyData: AgencyDataDTO
     files: Optional[FilesDTO]
+
+class InviteRequestDTO(BaseDTO):
+    agencyUID: str
+    invites: list[InviteDTO]
 
 # RESPONSE SCHEMAS
 # ===================================================================================================

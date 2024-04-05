@@ -1,10 +1,10 @@
 from types import SimpleNamespace
 import json
 
-from fastapi import APIRouter, Depends, Form, UploadFile, File, Request
+from fastapi import APIRouter, Depends, Form, UploadFile, File, Response
 from app.core.middleware.oauth import oauth_middleware
 
-from app.schemas.agency import AgencyDataDTO
+from app.schemas.agency import AgencyDataDTO, InviteRequestDTO
 from app.services.agency import AgencyService
 from app.utils.aws import upload_to_s3
 
@@ -27,3 +27,13 @@ async def create_agency(
         await upload_to_s3(eoFile, response.agencyUID, "eo")
     
     return response
+
+@router.post("/invite")
+async def invite(
+    invites: InviteRequestDTO,
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    agencyService = AgencyService()
+    agencyService.invite(invites)
+
+    return Response(status_code=200)
