@@ -112,6 +112,21 @@ class AgencyService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, f"Failed to create agency, PAVO API Response: {response.text}")
 
+    def invite(self, invites):
+        # loop through the invites
+        for invite in invites.invites:
+            # add each invite to airtable for Agents
+            airTable = AirTable("Agents")
+            recordData = {
+                "Email": invite.email, 
+                "Name": invite.name,  
+                "Type": "Member",
+                "UID": invites.agencyUID, 
+                "Approval": True,
+            }
+            airTable.create_record(recordData)
+    
+    
     def build_signature_payload(self, agency, signer_role="Signer"):
         now = datetime.now()
         client_timestamp = int(now.timestamp())
