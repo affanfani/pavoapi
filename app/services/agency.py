@@ -6,6 +6,7 @@ from app.schemas.agency import AgencyDataDTO, convert_request_to_response
 from app.utils.exceptions import PassthroughException
 from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
+from app.utils.email import EmailQueue
 
 class AgencyService:
     
@@ -125,6 +126,11 @@ class AgencyService:
                 "Approval": True,
             }
             airTable.create_record(recordData)
+
+            email_queue = EmailQueue()
+            response = email_queue.send_message(invite.email, "Invited user", invite.name)
+
+            print(response)
     
     
     def build_signature_payload(self, agency, signer_role="Signer"):
