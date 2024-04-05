@@ -15,7 +15,7 @@ class AuthService:
         self.client = stytch.Client(
             project_id=os.environ.get("STYTCH_PROJECT_ID"),
             secret=os.environ.get("STYTCH_SECRET"),
-            environment="live" if os.getenv("ENV") == "PROD" else "test",
+            environment="prod" if os.getenv("ENV") == "PROD" else "test",
         )
 
     def login(self, login: LoginRequestDTO = None):
