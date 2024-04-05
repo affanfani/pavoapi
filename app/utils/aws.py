@@ -1,8 +1,11 @@
 import boto3
+from dotenv import load_dotenv
 from io import BytesIO
 import os
 
 from fastapi import File, UploadFile
+
+load_dotenv()
 
 s3 = boto3.client('s3')
 

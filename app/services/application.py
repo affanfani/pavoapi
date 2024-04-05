@@ -179,11 +179,10 @@ def create_application_body_data(application: ApplicationRequestDTO, application
             "customGUID": policy.custom_guid
         }
 
-        for fee in policy.fees:
-            policy_data["fees"].append({
-                "type": fee.type,
-                "amount": fee.amount
-            })
+        # convert policy fees to a list of dictionaries
+        policy_data["fees"].append({"type": "Policy Fee", "amount": policy.fees.policyFee})
+        policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
+        policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
         
         for intermediary in policy.intermediaries:
             policy_data["intermediaries"].append({
