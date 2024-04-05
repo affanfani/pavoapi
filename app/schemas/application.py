@@ -21,8 +21,9 @@ class IntermediaryDTO(BaseDTO):
     placement: Optional[int] = 1
 
 class PolicyFeeDTO(BaseDTO):
-    type: str
-    amount: float
+    policyFee: float
+    taxStampFee: float
+    brokerFee: float
 
 class PolicyDTO(BaseDTO):
     carrier: CarrierDTO
@@ -33,7 +34,7 @@ class PolicyDTO(BaseDTO):
     effective_date: str
     expiration_date: str
     premium: float
-    fees: list[PolicyFeeDTO]
+    fees: PolicyFeeDTO
     minimum_earned_percent: int
     days_to_cancel: Optional[int] = None
     has_short_rate_terms: bool
