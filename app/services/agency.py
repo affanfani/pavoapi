@@ -276,7 +276,7 @@ class AgencyService:
                     "line_height": "9.00",
                     "page_number": 0,
                     "font": "Arial",
-                    "data": "X" if agency.opt == "In" else " ",
+                    "data": "X" if agency.opt == "optIn" else " ",
                     "client_timestamp": client_timestamp
                 },
                 {
@@ -286,7 +286,7 @@ class AgencyService:
                     "line_height": "9.00",
                     "page_number": 0,
                     "font": "Arial",
-                    "data": "X" if agency.opt == "Out" else " ",
+                    "data": "X" if agency.opt == "optOut" else " ",
                     "client_timestamp": client_timestamp
                 }
             ],
