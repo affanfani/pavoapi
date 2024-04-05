@@ -20,7 +20,7 @@ class OAuthMiddleware:
         client = stytch.Client(
             project_id=os.environ.get("STYTCH_PROJECT_ID"),
             secret=os.environ.get("STYTCH_SECRET"),
-            environment="live" if os.getenv("ENV") == "PROD" else "test",
+            environment="live" if os.getenv("ENV") == "prod" else "test",
         )
         
         try:
