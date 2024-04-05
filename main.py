@@ -12,14 +12,15 @@ from app.utils import params
 
 from mangum import Mangum
 
+load_dotenv()
+
 logging.basicConfig(level=logging.INFO)
 
 openapi_prefix = os.environ.get("ENV")
 app = FastAPI(openapi_prefix=f"/{openapi_prefix}/")
 
-load_dotenv()
-
 origins = [
+    "*",
     os.environ.get("PORTAL_URL"),  # The frontend's origin
 ]
 
