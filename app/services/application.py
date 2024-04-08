@@ -184,11 +184,11 @@ def create_application_body_data(application: ApplicationRequestDTO, application
         policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
         policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
         
-        for intermediary in policy.intermediaries:
+        if policy.intermediary not in ["0", "1"]:
             policy_data["intermediaries"].append({
-                "uid": intermediary.uid,
-                "placement": intermediary.placement
-            })
+                "uid": policy.intermediary,
+                "placement": 1
+            }) 
 
         body_data["policies"].append(policy_data)
 

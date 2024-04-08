@@ -27,7 +27,7 @@ class PolicyFeeDTO(BaseDTO):
 
 class PolicyDTO(BaseDTO):
     carrier: CarrierDTO
-    intermediaries: Optional[list[IntermediaryDTO]] = []
+    intermediary: Optional[str] = None
     policy_number: str
     lob: str
     policy_term: int
