@@ -32,7 +32,7 @@ class PolicyDTO(BaseDTO):
     lob: str
     policy_term: int
     effective_date: str
-    expiration_date: str
+    expiration_date: Optional[str] = None
     premium: float
     fees: PolicyFeeDTO
     minimum_earned_percent: int
