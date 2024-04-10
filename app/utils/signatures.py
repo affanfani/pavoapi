@@ -53,6 +53,16 @@ class ESignature:
         #    parameters["Password"],
         #    "*",
         #)
+
+    async def create_tmp_file(self, agency_uid):
+        file_name = agency_uid + "_new_agency.pdf"
+        file_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
+        response = requests.get(file_url)
+        tmp_file_path = "tmp/" + file_name
+        with open(tmp_file_path, "wb") as file:
+            file.write(response.content)
+
+        return tmp_file_path
     
     def upload_document(self, token, file_path):
         return self.signnow.Document.upload(
@@ -88,6 +98,7 @@ class ESignature:
                         "first_name": name,
                         "last_name": " ",
                         "auth_method": "none",
+                        "expiration_days": 30,
                         "redirect_target": "self"
                     }
                 ]

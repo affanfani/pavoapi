@@ -21,10 +21,7 @@ async def create_agency(
 
     agencyService = AgencyService()
 
-    response = await agencyService.create(agency_data_parsed)
-
-    if not hasattr(response, 'status_code'):
-        await upload_to_s3(eoFile, response.agencyUID, "eo")
+    response = await agencyService.create(agency_data_parsed, eoFile)
     
     return response
 
