@@ -19,16 +19,18 @@ async def upload_to_s3(uploadFile: UploadFile, agency_uid: str = None, filetype:
     with open(eo_file_path, "wb") as file:
         while True:
             content = await uploadFile.read(1024)  # Read chunks of 1024 bytes
+            print(content)
             if not content:
+                print("breaking")
                 break
             file.write(content)
     await uploadFile.close()
     
     with open(eo_file_path, "rb") as file_to_upload:
-        s3.upload_fileobj(
-            Fileobj=file_to_upload,
-            Bucket=BUCKET_NAME,
-            Key=agency_uid+"_"+filetype+"_"+file_name,
+        s3.upload_file(
+            eo_file_path,
+            BUCKET_NAME,
+            "/agency/"+agency_uid+"_"+filetype+"_"+file_name,
         )
     os.remove(eo_file_path)
 
