@@ -14,7 +14,7 @@ BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 async def upload_to_s3(uploadFile: UploadFile, agency_uid: str = None, filetype: str = None):
     
     file_name = uploadFile.filename
-    eo_file_path = "tmp/" + agency_uid + "_" + filetype + "_" + file_name
+    eo_file_path = "/tmp/" + agency_uid + "_" + filetype + "_" + file_name
     await uploadFile.seek(0)
     with open(eo_file_path, "wb") as file:
         while True:

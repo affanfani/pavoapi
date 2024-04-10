@@ -58,7 +58,7 @@ class ESignature:
         file_name = agency_uid + "_new_agency.pdf"
         file_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
         response = requests.get(file_url)
-        tmp_file_path = "tmp/" + file_name
+        tmp_file_path = "/tmp/" + file_name
         with open(tmp_file_path, "wb") as file:
             file.write(response.content)
 
