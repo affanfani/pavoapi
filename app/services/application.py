@@ -1,4 +1,5 @@
 import requests, os, json
+from datetime import datetime, timedelta
 
 from app.schemas.application import ApplicationRequestDTO, create_application_response, list_applications_response, create_endorsement_response
 from app.utils.exceptions import PassthroughException
@@ -160,6 +161,10 @@ def create_application_body_data(application: ApplicationRequestDTO, application
         body_data["isEndorsement"] = application.is_endorsement
 
     for policy in application.policies:
+        effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
+        expiration_date = effective_date.replace(year=effective_date.year + policy.policy_term // 12, month=effective_date.month + policy.policy_term % 12)
+        policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
+        
         policy_data = {
             "carrier": {
                 "uid": policy.carrier.uid
@@ -184,11 +189,11 @@ def create_application_body_data(application: ApplicationRequestDTO, application
         policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
         policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
         
-        for intermediary in policy.intermediaries:
+        if policy.intermediary not in ["0", "1"]:
             policy_data["intermediaries"].append({
-                "uid": intermediary.uid,
-                "placement": intermediary.placement
-            })
+                "uid": policy.intermediary,
+                "placement": 1
+            }) 
 
         body_data["policies"].append(policy_data)
 

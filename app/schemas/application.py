@@ -27,12 +27,12 @@ class PolicyFeeDTO(BaseDTO):
 
 class PolicyDTO(BaseDTO):
     carrier: CarrierDTO
-    intermediaries: Optional[list[IntermediaryDTO]] = []
+    intermediary: Optional[str] = None
     policy_number: str
     lob: str
     policy_term: int
     effective_date: str
-    expiration_date: str
+    expiration_date: Optional[str] = None
     premium: float
     fees: PolicyFeeDTO
     minimum_earned_percent: int

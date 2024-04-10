@@ -17,12 +17,14 @@ async def check_session(
     airTable = AirTable("Agents")
     record = airTable.search_record({"Email": session_data.email})
 
+    print(record)
+
     user = UserResponseDTO(
         email=session_data.email,
     )
 
     if record:
-        if hasattr(record["fields"], "Approval"):
+        if "Approval" in record["fields"]:
             isApproved = True
         else:
             isApproved = False
