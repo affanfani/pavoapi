@@ -16,7 +16,8 @@ async def upload_to_s3(uploadFile: UploadFile, agency_uid: str = None, filetype:
     file_name = uploadFile.filename
     await uploadFile.seek(0)
     file_content = await uploadFile.read()
-    file_content_decoded = base64.b64decode(file_content)
+    file_content_base64 = base64.b64encode(file_content)
+    file_content_decoded = base64.b64decode(file_content_base64)
     filename_with_plus = file_name.replace(" ", "+")
 
     if not file_content:
