@@ -11,29 +11,14 @@ s3 = boto3.client('s3')
 
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 
-async def upload_to_s3(uploadFile: UploadFile, agency_uid: str = None, filetype: str = None):
+async def upload_to_s3(file_content, agency_uid: str = None, filetype: str = None):
     
-    file_name = uploadFile.filename
-    await uploadFile.seek(0)
-    file_content = await uploadFile.read()
-    file_content_base64 = base64.b64encode(file_content)
-    file_content_decoded = base64.b64decode(file_content_base64)
-    filename_with_plus = file_name.replace(" ", "+")
-
-    if not file_content:
-        raise ValueError("No data read from file")
-
-    print(get_file_size(uploadFile))
-    await uploadFile.seek(0)
-
-    uploadFile.file.seek(0, os.SEEK_SET)  # Move back to beginning
-
     try:
         print(f"Size of file content to upload: {len(file_content)} bytes")
         s3_response = s3.put_object(
             Bucket=BUCKET_NAME,
-            Key=f"agency/{agency_uid}_{filetype}_{filename_with_plus}",
-            Body=file_content_decoded,
+            Key=f"agency/{agency_uid}_{filetype}_file",
+            Body=file_content,
         #    uploadFile.file,
         #    BUCKET_NAME,
         #    f"agency/{agency_uid}_{filetype}_{uploadFile.filename}",
@@ -42,12 +27,10 @@ async def upload_to_s3(uploadFile: UploadFile, agency_uid: str = None, filetype:
     except Exception as e:
         print(f"Error uploading file: {e}")
         return {"message": "Error uploading file."}
-    finally:
-        await uploadFile.close()
 
     return {
-        "message": f"Successfully uploaded {file_name} to {BUCKET_NAME}.",
-        "url": f"https://{BUCKET_NAME}.s3.amazonaws.com/{agency_uid}_{filetype}_{filename_with_plus}"
+        "message": f"Successfully uploaded eo_file to {BUCKET_NAME}.",
+        "url": f"https://{BUCKET_NAME}.s3.amazonaws.com/{agency_uid}_{filetype}_file"
     }
 
 def get_file_size(upload_file):
