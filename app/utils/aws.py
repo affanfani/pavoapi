@@ -20,7 +20,9 @@ async def upload_to_s3(uploadFile: UploadFile, agency_uid: str = None, filetype:
     response = s3.put_object(
         Body=file_content,
         Bucket=BUCKET_NAME,
-        Key="agency/"+agency_uid+"_"+filetype+"_"+uploadFile.filename
+        Key="agency/"+agency_uid+"_"+filetype+"_"+uploadFile.filename,
+        ContentType=uploadFile.content_type,
+        ContentEncoding='base64'
     )
 
     await uploadFile.close()
