@@ -1,4 +1,5 @@
 import boto3
+import base64
 from dotenv import load_dotenv
 import os
 
@@ -13,19 +14,30 @@ BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 async def upload_to_s3(uploadFile: UploadFile, agency_uid: str = None, filetype: str = None):
     
     file_name = uploadFile.filename
-    file_content = uploadFile.file
+    await uploadFile.seek(0)
+    file_content = await uploadFile.read()
+    file_content_decoded = base64.b64decode(file_content)
     filename_with_plus = file_name.replace(" ", "+")
 
+    if not file_content:
+        raise ValueError("No data read from file")
+
     print(get_file_size(uploadFile))
+    await uploadFile.seek(0)
 
     uploadFile.file.seek(0, os.SEEK_SET)  # Move back to beginning
 
     try:
-        s3.upload_fileobj(
-            uploadFile.file,
-            BUCKET_NAME,
-            f"agency/{agency_uid}_{filetype}_{uploadFile.filename}",
+        print(f"Size of file content to upload: {len(file_content)} bytes")
+        s3_response = s3.put_object(
+            Bucket=BUCKET_NAME,
+            Key=f"agency/{agency_uid}_{filetype}_{filename_with_plus}",
+            Body=file_content_decoded,
+        #    uploadFile.file,
+        #    BUCKET_NAME,
+        #    f"agency/{agency_uid}_{filetype}_{uploadFile.filename}",
         )
+        print('S3 Response: {}'.format(s3_response))
     except Exception as e:
         print(f"Error uploading file: {e}")
         return {"message": "Error uploading file."}

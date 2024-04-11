@@ -21,6 +21,14 @@ async def create_agency(
 
     agencyService = AgencyService()
     print(get_file_size(eoFile))
+    await eoFile.seek(0)
+    
+    file_content = await eoFile.read()
+    print(f"Size of file content to upload: {len(file_content)} bytes")
+    if not file_content:
+        raise ValueError("No data read from eoFile")
+    
+    await eoFile.seek(0)
 
     response = await agencyService.create(agency_data_parsed, eoFile)
     
