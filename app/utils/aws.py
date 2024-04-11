@@ -1,6 +1,5 @@
 import boto3
 from dotenv import load_dotenv
-from io import BytesIO
 import os
 
 from fastapi import UploadFile
@@ -19,16 +18,19 @@ async def upload_to_s3(uploadFile: UploadFile, agency_uid: str = None, filetype:
 
     print(get_file_size(uploadFile))
 
-    response = s3.upload_fileobj(
-        file_content,
-        BUCKET_NAME,
-        f"agency/{agency_uid}_{filetype}_{uploadFile.filename}",
-        ExtraArgs={
-            'ContentType': uploadFile.content_type
-        }
-    )
+    uploadFile.file.seek(0, os.SEEK_SET)  # Move back to beginning
 
-    await uploadFile.close()
+    try:
+        s3.upload_fileobj(
+            uploadFile.file,
+            BUCKET_NAME,
+            f"agency/{agency_uid}_{filetype}_{uploadFile.filename}",
+        )
+    except Exception as e:
+        print(f"Error uploading file: {e}")
+        return {"message": "Error uploading file."}
+    finally:
+        await uploadFile.close()
 
     return {
         "message": f"Successfully uploaded {file_name} to {BUCKET_NAME}.",
