@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 from io import BytesIO
 import os
 
-from fastapi import UploadFile
+from fastapi import File, UploadFile
 
 load_dotenv()
 
@@ -11,28 +11,16 @@ s3 = boto3.client('s3')
 
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 
-async def upload_to_s3(uploadFile: UploadFile, agency_uid: str = None, filetype: str = None):
+async def upload_to_s3(file: UploadFile = File(...), agency_uid: str = None, filetype: str = None):
+    file_name = file.filename
+    contents = await file.read()
     
-    file_name = uploadFile.filename
-    eo_file_path = "/tmp/" + agency_uid + "_" + filetype + "_" + file_name
-    await uploadFile.seek(0)
-    with open(eo_file_path, "wb") as file:
-        while True:
-            content = await uploadFile.read(1024)  # Read chunks of 1024 bytes
-            print(content)
-            if not content:
-                print("breaking")
-                break
-            file.write(content)
-    await uploadFile.close()
-    
-    with open(eo_file_path, "rb") as file_to_upload:
-        s3.upload_file(
-            eo_file_path,
-            BUCKET_NAME,
-            "/agency/"+agency_uid+"_"+filetype+"_"+file_name,
-        )
-    os.remove(eo_file_path)
+    file_obj = BytesIO(contents)
+    s3.upload_fileobj(
+        Fileobj=file_obj,
+        Bucket=BUCKET_NAME,
+        Key=agency_uid+"_"+filetype+"_"+file.filename
+    )
 
     filename_with_plus = file_name.replace(" ", "+")
     

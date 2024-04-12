@@ -6,7 +6,6 @@ from app.core.middleware.oauth import oauth_middleware
 
 from app.schemas.agency import AgencyDataDTO, InviteRequestDTO
 from app.services.agency import AgencyService
-from app.utils.aws import upload_to_s3
 
 router = APIRouter()
 
@@ -20,7 +19,7 @@ async def create_agency(
     agency_data_parsed = AgencyDataDTO(**agency_data)
 
     agencyService = AgencyService()
-
+    
     response = await agencyService.create(agency_data_parsed, eoFile)
     
     return response
