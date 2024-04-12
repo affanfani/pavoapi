@@ -11,13 +11,13 @@ s3 = boto3.client('s3')
 
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 
-async def upload_to_s3(file_content, agency_uid: str = None, filetype: str = None):
+async def upload_to_s3(file_content, file_name, agency_uid: str = None, filetype: str = None):
     
     try:
         print(f"Size of file content to upload: {len(file_content)} bytes")
         s3_response = s3.put_object(
             Bucket=BUCKET_NAME,
-            Key=f"agency/{agency_uid}_{filetype}_file",
+            Key=f"agency/{agency_uid}_{filetype}_{file_name}",
             Body=file_content,
         #    uploadFile.file,
         #    BUCKET_NAME,
@@ -30,7 +30,7 @@ async def upload_to_s3(file_content, agency_uid: str = None, filetype: str = Non
 
     return {
         "message": f"Successfully uploaded eo_file to {BUCKET_NAME}.",
-        "url": f"https://{BUCKET_NAME}.s3.amazonaws.com/{agency_uid}_{filetype}_file"
+        "url": f"https://{BUCKET_NAME}.s3.amazonaws.com/{agency_uid}_{filetype}_{file_name}"
     }
 
 def get_file_size(upload_file):
