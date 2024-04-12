@@ -99,7 +99,10 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
-            return data
+
+            response_data = create_application_response(data)
+
+            return response_data
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
@@ -198,3 +201,25 @@ def create_application_body_data(application: ApplicationRequestDTO, application
         body_data["policies"].append(policy_data)
 
     return body_data
+
+def create_application_response(data):
+    
+    body_data = data
+    
+    for policy in body_data["policies"]:
+        
+        fees = {
+            "policyFee": 0,
+            "taxStampFee": 0,
+            "brokerFee": 0
+        }
+    
+        for fee in policy["fees"]:
+            fees["policyFee"] = fee["amount"] if fee["type"] == "Policy Fee" else fees["policyFee"]
+            fees["taxStampFee"] = fee["amount"] if fee["type"] == "Tax or Stamp Fee" else fees["taxStampFee"]
+            fees["brokerFee"] = fee["amount"] if fee["type"] == "Broker Fee" else fees["brokerFee"]
+        
+        policy["fees"] = fees
+    
+    return body_data
+        
