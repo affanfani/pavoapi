@@ -7,7 +7,9 @@ This is the codebase for Pavo's Portal backend API
 
 ### create your virtual environment  
 
-`virtualenv -p python3.12 venv`  
+
+
+`virtualenv -p python3.12 venv`  Or python3 -m venv venv
 
 **NOTE:**Python 3.12 must be installed on your machine.  If not, you can install it through `brew install python@3.12` or download it from https://www.python.org/downloads/  
 
