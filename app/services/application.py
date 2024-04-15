@@ -205,6 +205,9 @@ def create_application_body_data(application: ApplicationRequestDTO, application
 def modify_application_response(data):
     
     body_data = data
+
+    body_data["insured"]["address"] = body_data["insured"]["addresses"]["business"]
+    body_data["insured"].pop("addresses", None)
     
     for policy in body_data["policies"]:
         
