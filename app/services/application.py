@@ -100,7 +100,7 @@ class ApplicationService:
         if response.status_code == 200:
             data = response.json()
 
-            response_data = create_application_response(data)
+            response_data = modify_application_response(data)
 
             return response_data
         else:
@@ -170,7 +170,7 @@ def create_application_body_data(application: ApplicationRequestDTO, application
         
         policy_data = {
             "carrier": {
-                "uid": policy.carrier.uid
+                "uid": policy.carrier_uid
             },
             "intermediaries": [],
             "policyNumber": policy.policy_number,
@@ -192,9 +192,9 @@ def create_application_body_data(application: ApplicationRequestDTO, application
         policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
         policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
         
-        if policy.intermediary not in ["0", "1"]:
+        if policy.intermediary_uid not in ["0", "1"]:
             policy_data["intermediaries"].append({
-                "uid": policy.intermediary,
+                "uid": policy.intermediary_uid,
                 "placement": 1
             }) 
 
@@ -202,11 +202,14 @@ def create_application_body_data(application: ApplicationRequestDTO, application
 
     return body_data
 
-def create_application_response(data):
+def modify_application_response(data):
     
     body_data = data
     
     for policy in body_data["policies"]:
+        
+        carrier = policy["carrier"]
+        policy["carrierUID"] = carrier["uid"]
         
         fees = {
             "policyFee": 0,

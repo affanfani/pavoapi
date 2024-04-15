@@ -16,18 +16,14 @@ class InsuredDTO(BaseDTO):
 class CarrierDTO(BaseDTO):
     uid: str
 
-class IntermediaryDTO(BaseDTO):
-    uid: str
-    placement: Optional[int] = 1
-
 class PolicyFeeDTO(BaseDTO):
     policyFee: float
     taxStampFee: float
     brokerFee: float
 
 class PolicyDTO(BaseDTO):
-    carrier: CarrierDTO
-    intermediary: Optional[str] = None
+    carrier_uid: str = Field(..., alias='carrierUID')
+    intermediary_uid: Optional[str] = Field(None, alias='intermediaryUID')
     policy_number: str
     lob: str
     policy_term: int
