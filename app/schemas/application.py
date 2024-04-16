@@ -23,7 +23,7 @@ class PolicyFeeDTO(BaseDTO):
 
 class PolicyDTO(BaseDTO):
     carrier_uid: str = Field(..., alias='carrierUID')
-    intermediary_uid: Optional[str] = Field(None, alias='intermediaryUID')
+    intermediary_uid: str = Field(..., alias='intermediaryUID')
     policy_number: str
     lob: str
     policy_term: int
