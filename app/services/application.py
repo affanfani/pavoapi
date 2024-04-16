@@ -213,6 +213,7 @@ def modify_application_response(data):
         
         carrier = policy["carrier"]
         policy["carrierUID"] = carrier["uid"]
+        policy.pop("carrier", None)
 
         intermediaries = policy.get("intermediaries", None)
         if intermediaries is not None:
