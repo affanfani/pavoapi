@@ -19,7 +19,7 @@ async def create_application(
 
     return response
 
-@router.patch("/{application_uid}/")
+@router.put("/{application_uid}/")
 async def update_application(
     application_uid: str,
     application: ApplicationRequestDTO,
