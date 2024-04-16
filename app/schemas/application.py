@@ -85,6 +85,25 @@ def list_applications_response(agency_uid: str, applications: list) -> Applicati
    
     response_data = {}
     response_data["agency_uid"] = agency_uid
+
+    status = "created"
+    for application in applications:
+        if application["status"]["cancelled"] == True:
+            status = "cancelled"
+        elif application["status"]["intentToCancel"] == True:
+            status = "intentToCancel"
+        elif application["status"]["activated"] == True:
+            status = "activated"
+        elif application["status"]["brokerSigned"] == True:
+            status = "brokerSigned"
+        elif application["status"]["insuredSigned"] == True:
+            status = "insuredSigned"
+        elif application["status"]["quoteSelected"] == True:
+            status = "quoteSelected"
+        
+        application.pop("status")
+        application["status"] = status
+
     response_data["applications"] = applications
 
     response_dto = ApplicationsResponseDTO.model_validate(response_data)
