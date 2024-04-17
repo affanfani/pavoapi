@@ -35,6 +35,7 @@ class PolicyDTO(BaseDTO):
     days_to_cancel: Optional[int] = None
     has_short_rate_terms: bool
     has_filings: bool
+    auditable_policy: bool
     custom_guid: str = Field(..., alias='customGUID')
 
 class ApplicationRequestDTO(BaseDTO):
@@ -57,54 +58,3 @@ class ApplicationResponseDTO(ApplicationRequestDTO):
 class ApplicationsResponseDTO(BaseDTO):
     agency_uid: str = Field(..., alias='agencyUID')
     applications: list[dict] = []
-
-
-
-
-# Functions to convert a request DTO to a response DTO
-# ===================================================================================================
-    
-def create_application_response(request_dto: ApplicationRequestDTO, application_uid: str, quotes: list) -> ApplicationResponseDTO:
-    
-    response_data = request_dto.model_dump()
-    response_data["uid"] = application_uid
-    response_data["quotes"] = quotes
-    
-    response_dto = ApplicationResponseDTO.model_validate(response_data)
-    return response_dto
-
-def create_endorsement_response(request_dto: ApplicationRequestDTO, policies: list) -> ApplicationRequestDTO:
-    
-    response_data = request_dto.model_dump()
-    response_data["policies"] = policies
-    
-    response_dto = ApplicationRequestDTO.model_validate(response_data)
-    return response_dto
-
-def list_applications_response(agency_uid: str, applications: list) -> ApplicationsResponseDTO:
-   
-    response_data = {}
-    response_data["agency_uid"] = agency_uid
-
-    status = "created"
-    for application in applications:
-        if application["status"]["cancelled"] == True:
-            status = "cancelled"
-        elif application["status"]["intentToCancel"] == True:
-            status = "intentToCancel"
-        elif application["status"]["activated"] == True:
-            status = "activated"
-        elif application["status"]["brokerSigned"] == True:
-            status = "brokerSigned"
-        elif application["status"]["insuredSigned"] == True:
-            status = "insuredSigned"
-        elif application["status"]["quoteSelected"] == True:
-            status = "quoteSelected"
-        
-        application.pop("status")
-        application["status"] = status
-
-    response_data["applications"] = applications
-
-    response_dto = ApplicationsResponseDTO.model_validate(response_data)
-    return response_dto

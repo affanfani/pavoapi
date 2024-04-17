@@ -1,7 +1,7 @@
 import requests, os, json
 from datetime import datetime, timedelta
 
-from app.schemas.application import ApplicationRequestDTO, create_application_response, list_applications_response, create_endorsement_response
+from app.schemas.application import ApplicationRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO
 from app.utils.exceptions import PassthroughException
 
 from app.utils.pavo_api import PavoAPI
@@ -184,6 +184,7 @@ def create_application_body_data(application: ApplicationRequestDTO, application
             "daysToCancel": policy.days_to_cancel,
             "hasShortRateTerms": policy.has_short_rate_terms,
             "hasFilings": policy.has_filings,
+            "auditablePolicy": policy.auditable_policy,
             "customGUID": policy.custom_guid
         }
 
@@ -202,12 +203,78 @@ def create_application_body_data(application: ApplicationRequestDTO, application
 
     return body_data
 
+# Functions to convert a request DTO to a response DTO
+# ===================================================================================================
+    
+def create_application_response(request_dto: ApplicationRequestDTO, application_uid: str, quotes: list) -> ApplicationResponseDTO:
+    
+    response_data = request_dto.model_dump()
+    response_data["uid"] = application_uid
+    response_data["quotes"] = quotes
+    
+    response_dto = ApplicationResponseDTO.model_validate(response_data)
+    return response_dto
+
+def create_endorsement_response(request_dto: ApplicationRequestDTO, policies: list) -> ApplicationRequestDTO:
+    
+    response_data = request_dto.model_dump()
+    response_data["policies"] = policies
+    
+    response_dto = ApplicationRequestDTO.model_validate(response_data)
+    return response_dto
+
+def list_applications_response(agency_uid: str, applications: list) -> ApplicationsResponseDTO:
+   
+    response_data = {}
+    response_data["agency_uid"] = agency_uid
+
+    status = "created"
+    for application in applications:
+        if application["status"]["cancelled"] == True:
+            status = "cancelled"
+        elif application["status"]["intentToCancel"] == True:
+            status = "intentToCancel"
+        elif application["status"]["activated"] == True:
+            status = "activated"
+        elif application["status"]["brokerSigned"] == True:
+            status = "brokerSigned"
+        elif application["status"]["insuredSigned"] == True:
+            status = "insuredSigned"
+        elif application["status"]["quoteSelected"] == True:
+            status = "quoteSelected"
+        
+        application.pop("status")
+        application["status"] = status
+
+    response_data["applications"] = applications
+
+    response_dto = ApplicationsResponseDTO.model_validate(response_data)
+    return response_dto
+
 def modify_application_response(data):
     
     body_data = data
 
     body_data["insured"]["address"] = body_data["insured"]["addresses"]["business"]
     body_data["insured"].pop("addresses", None)
+
+    agreementStatus = body_data.get("agreementStatus", None)
+    print(agreementStatus)
+    if agreementStatus is None:
+        body_data["status"] = "created"
+    elif agreementStatus == "cancelled":
+        body_data["status"] = "cancelled"
+    elif agreementStatus == "intent_to_cancel":
+        body_data["status"] = "intentToCancel"
+    elif agreementStatus == "activated":
+        body_data["status"] = "activated"
+    elif agreementStatus == "completed":
+        body_data["status"] = "brokerSigned"
+    elif agreementStatus == "insured_signed":
+        body_data["status"] = "insuredSigned"
+    else:
+        body_data["status"] = "quoteSelected"
+    body_data.pop("agreementStatus", None)
     
     for policy in body_data["policies"]:
         
