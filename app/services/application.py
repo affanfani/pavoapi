@@ -228,8 +228,8 @@ def list_applications_response(agency_uid: str, applications: list) -> Applicati
     response_data = {}
     response_data["agency_uid"] = agency_uid
 
-    status = "created"
     for application in applications:
+        status = "created"
         if application["status"]["cancelled"] == True:
             status = "cancelled"
         elif application["status"]["intentToCancel"] == True:
