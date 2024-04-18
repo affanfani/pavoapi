@@ -105,7 +105,7 @@ class ApplicationService:
             return response_data
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
+            return PassthroughException(response.status_code, f"Failed to get applications, PAVO API Response: {response.text}")
     
     # ==============================================================================
     # Get all applications for an Agency
