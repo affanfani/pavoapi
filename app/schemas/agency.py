@@ -1,4 +1,6 @@
 from typing import Optional
+
+from pydantic import Field
 from .base import BaseDTO
 
 from .address import AddressDTO, ContactDTO
@@ -33,6 +35,13 @@ class AgencyRequestDTO(BaseDTO):
 class InviteRequestDTO(BaseDTO):
     agencyUID: str
     invites: list[InviteDTO]
+
+class UserUpdateRequestDTO(BaseDTO):
+    agency_uid: str = Field(..., alias='agencyUID')
+    email: str
+    name: Optional[str] = None
+    is_admin: Optional[bool] = Field(None, alias='isAdmin')
+    is_approved: Optional[bool] = Field(None, alias='isApproved')
 
 # RESPONSE SCHEMAS
 # ===================================================================================================

@@ -4,7 +4,7 @@ import json
 from fastapi import APIRouter, Depends, Form, UploadFile, File, Response
 from app.core.middleware.oauth import oauth_middleware
 
-from app.schemas.agency import AgencyDataDTO, InviteRequestDTO
+from app.schemas.agency import AgencyDataDTO, InviteRequestDTO, UserUpdateRequestDTO
 from app.services.agency import AgencyService
 
 router = APIRouter()
@@ -33,3 +33,23 @@ async def invite(
     agencyService.invite(invites)
 
     return Response(status_code=200)
+
+@router.get("/{agency_uid}/users")
+async def get_users(
+    agency_uid: str,
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    agencyService = AgencyService()
+    response = agencyService.get_users(agency_uid)
+
+    return response
+
+@router.patch("/users")
+async def patch_user(
+    data: UserUpdateRequestDTO,
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    agencyService = AgencyService()
+    response = agencyService.update_user(data)
+
+    return response
