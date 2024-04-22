@@ -38,6 +38,8 @@ class PavoAPI:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
-        print(response.data)  # Output the response message
+        #add status code to response
+        response.status_code = response.status
+        response.text = response.data.decode('utf-8')
         
         return response
