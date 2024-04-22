@@ -115,24 +115,25 @@ class AgencyService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, f"Failed to create agency, PAVO API Response: {response.text}")
 
-    def invite(self, invites):
+    def create_user(self, invites):
         # loop through the invites
         for invite in invites.invites:
             # add each invite to airtable for Agents
             airTable = AirTable("Agents")
-            recordData = {
-                "Email": invite.email, 
-                "Name": invite.name,  
-                "Type": "Member",
-                "UID": invites.agencyUID, 
-                "Approval": True,
-            }
-            airTable.create_record(recordData)
+            record = airTable.search_record({"UID": invites.agencyUID, "Email": invite.email})
+            
+            if record is None:
+                recordData = {
+                    "Email": invite.email, 
+                    "Name": invite.name,  
+                    "Type": "Member",
+                    "UID": invites.agencyUID, 
+                    "Approval": True,
+                }
+                airTable.create_record(recordData)
 
-            email_queue = EmailQueue()
-            response = email_queue.send_message(invite.email, "Invited user", invite.name)
-
-            print(response)
+                email_queue = EmailQueue()
+                response = email_queue.send_message(invite.email, "Invited user", invite.name)
 
     def get_users(self, agency_uid):
         airTable = AirTable("Agents")

@@ -24,13 +24,13 @@ async def create_agency(
     
     return response
 
-@router.post("/invite")
-async def invite(
+@router.post("/users")
+async def create_user(
     invites: InviteRequestDTO,
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     agencyService = AgencyService()
-    agencyService.invite(invites)
+    agencyService.create_user(invites)
 
     return Response(status_code=200)
 
