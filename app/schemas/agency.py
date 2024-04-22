@@ -24,6 +24,12 @@ class FilesDTO(BaseDTO):
 class InviteDTO(BaseDTO):
     name: str
     email: str
+
+class UserDTO(BaseDTO):
+    email: str
+    name: Optional[str] = None
+    is_admin: Optional[bool] = Field(None, alias='isAdmin')
+    is_approved: Optional[bool] = Field(None, alias='isApproved')
     
 # REQUEST SCHEMAS
 # ===================================================================================================
@@ -38,10 +44,7 @@ class InviteRequestDTO(BaseDTO):
 
 class UserUpdateRequestDTO(BaseDTO):
     agency_uid: str = Field(..., alias='agencyUID')
-    email: str
-    name: Optional[str] = None
-    is_admin: Optional[bool] = Field(None, alias='isAdmin')
-    is_approved: Optional[bool] = Field(None, alias='isApproved')
+    user: UserDTO
 
 # RESPONSE SCHEMAS
 # ===================================================================================================

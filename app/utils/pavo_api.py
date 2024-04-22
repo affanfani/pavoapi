@@ -28,9 +28,9 @@ class PavoAPI:
         if method == "POST":
             response = http.request(method, url, headers=headers, json=body_data)
         elif method == "GET":
-            response = http.request(method, url, headers=headers)
+            response = http.request("GET", url, headers=headers)
         elif method == "GETB":
-            response = http.request(method, url, headers=headers, json=body_data)
+            response = http.request("GET", url, headers=headers, json=body_data)
         elif method == "PATCH":
             response = http.request(method, url, headers=headers, json=body_data)
         elif method == "DELETE":

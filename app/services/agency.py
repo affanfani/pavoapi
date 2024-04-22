@@ -156,17 +156,17 @@ class AgencyService:
     def update_user(self, data = UserUpdateRequestDTO):
         try:
             airTable = AirTable("Agents")
-            record = airTable.search_record({"UID": data.agency_uid, "Email": data.email})
+            record = airTable.search_record({"UID": data.agency_uid, "Email": data.user.email})
 
             uid = record["id"]
 
             update_data = {}
-            if data.name is not None:
-                update_data["Name"] = data.name
-            if data.is_admin is not None:
-                update_data["Type"] = "Admin" if data.is_admin else "Member"
-            if data.is_approved is not None:
-                update_data["Approval"] = True if data.is_approved else False
+            if data.user.name is not None:
+                update_data["Name"] = data.user.name
+            if data.user.is_admin is not None:
+                update_data["Type"] = "Admin" if data.user.is_admin else "Member"
+            if data.user.is_approved is not None:
+                update_data["Approval"] = True if data.user.is_approved else False
 
             airTable.update_record(uid, update_data)
         
