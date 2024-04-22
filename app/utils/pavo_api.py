@@ -1,5 +1,6 @@
+import urllib3
+from urllib3.util.retry import Retry
 from fastapi import HTTPException
-
 import requests
 import os
 
@@ -16,16 +17,24 @@ class PavoAPI:
             'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
         }
         
+        retry_strategy = Retry(
+            total=3,  # Maximum number of retries
+            backoff_factor=0.5,  # Delay between retries (exponential backoff)
+            status_forcelist=[404, 500, 502, 503, 504],  # HTTP status codes to retry
+        )
+        
+        http = urllib3.PoolManager(retries=retry_strategy)
+        
         if method == "POST":
-            response = requests.post(url, headers=headers, json=body_data)
+            response = http.request(method, url, headers=headers, json=body_data)
         elif method == "GET":
-            response = requests.get(url, headers=headers)
+            response = http.request(method, url, headers=headers)
         elif method == "GETB":
-            response = requests.get(url, headers=headers, json=body_data)
+            response = http.request(method, url, headers=headers, json=body_data)
         elif method == "PATCH":
-            response = requests.patch(url, headers=headers, json=body_data)
+            response = http.request(method, url, headers=headers, json=body_data)
         elif method == "DELETE":
-            response = requests.delete(url, headers=headers)
+            response = http.request(method, url, headers=headers)
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
