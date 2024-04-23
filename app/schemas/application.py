@@ -16,18 +16,14 @@ class InsuredDTO(BaseDTO):
 class CarrierDTO(BaseDTO):
     uid: str
 
-class IntermediaryDTO(BaseDTO):
-    uid: str
-    placement: Optional[int] = 1
-
 class PolicyFeeDTO(BaseDTO):
     policyFee: float
     taxStampFee: float
     brokerFee: float
 
 class PolicyDTO(BaseDTO):
-    carrier: CarrierDTO
-    intermediary: Optional[str] = None
+    carrier_uid: str = Field(..., alias='carrierUID')
+    intermediary_uid: str = Field(..., alias='intermediaryUID')
     policy_number: str
     lob: str
     policy_term: int
@@ -39,6 +35,7 @@ class PolicyDTO(BaseDTO):
     days_to_cancel: Optional[int] = None
     has_short_rate_terms: bool
     has_filings: bool
+    auditable_policy: bool
     custom_guid: str = Field(..., alias='customGUID')
 
 class ApplicationRequestDTO(BaseDTO):
@@ -61,35 +58,3 @@ class ApplicationResponseDTO(ApplicationRequestDTO):
 class ApplicationsResponseDTO(BaseDTO):
     agency_uid: str = Field(..., alias='agencyUID')
     applications: list[dict] = []
-
-
-
-
-# Functions to convert a request DTO to a response DTO
-# ===================================================================================================
-    
-def create_application_response(request_dto: ApplicationRequestDTO, application_uid: str, quotes: list) -> ApplicationResponseDTO:
-    
-    response_data = request_dto.model_dump()
-    response_data["uid"] = application_uid
-    response_data["quotes"] = quotes
-    
-    response_dto = ApplicationResponseDTO.model_validate(response_data)
-    return response_dto
-
-def create_endorsement_response(request_dto: ApplicationRequestDTO, policies: list) -> ApplicationRequestDTO:
-    
-    response_data = request_dto.model_dump()
-    response_data["policies"] = policies
-    
-    response_dto = ApplicationRequestDTO.model_validate(response_data)
-    return response_dto
-
-def list_applications_response(agency_uid: str, applications: list) -> ApplicationsResponseDTO:
-   
-    response_data = {}
-    response_data["agency_uid"] = agency_uid
-    response_data["applications"] = applications
-
-    response_dto = ApplicationsResponseDTO.model_validate(response_data)
-    return response_dto

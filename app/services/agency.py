@@ -3,7 +3,7 @@ import os
 from datetime import datetime
 from fastapi import UploadFile
 
-from app.schemas.agency import AgencyDataDTO, convert_request_to_response
+from app.schemas.agency import AgencyDataDTO, UserUpdateRequestDTO, convert_request_to_response
 from app.utils.exceptions import PassthroughException
 from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
@@ -115,25 +115,63 @@ class AgencyService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, f"Failed to create agency, PAVO API Response: {response.text}")
 
-    def invite(self, invites):
+    def create_user(self, invites):
         # loop through the invites
         for invite in invites.invites:
             # add each invite to airtable for Agents
             airTable = AirTable("Agents")
-            recordData = {
-                "Email": invite.email, 
-                "Name": invite.name,  
-                "Type": "Member",
-                "UID": invites.agencyUID, 
-                "Approval": True,
+            record = airTable.search_record({"UID": invites.agencyUID, "Email": invite.email})
+            
+            if record is None:
+                recordData = {
+                    "Email": invite.email, 
+                    "Name": invite.name,  
+                    "Type": "Member",
+                    "UID": invites.agencyUID, 
+                    "Approval": True,
+                }
+                airTable.create_record(recordData)
+
+                email_queue = EmailQueue()
+                response = email_queue.send_message(invite.email, "Invited user", invite.name)
+
+    def get_users(self, agency_uid):
+        airTable = AirTable("Agents")
+        records = airTable.search_records({"UID": agency_uid})
+
+        response = []
+        for record in records:
+            
+            data = {
+                "name": record["fields"]["Name"],
+                "email": record["fields"]["Email"],
+                "isAdmin": True if record["fields"]["Type"] == "Admin" else False,
+                "isApproved": True if "Approval" in record["fields"] else False,
             }
-            airTable.create_record(recordData)
-
-            email_queue = EmailQueue()
-            response = email_queue.send_message(invite.email, "Invited user", invite.name)
-
-            print(response)
+            
+            response.append(data)
+        
+        return response
     
+    def update_user(self, data = UserUpdateRequestDTO):
+        try:
+            airTable = AirTable("Agents")
+            record = airTable.search_record({"UID": data.agency_uid, "Email": data.user.email})
+
+            uid = record["id"]
+
+            update_data = {}
+            if data.user.name is not None:
+                update_data["Name"] = data.user.name
+            if data.user.is_admin is not None:
+                update_data["Type"] = "Admin" if data.user.is_admin else "Member"
+            if data.user.is_approved is not None:
+                update_data["Approval"] = True if data.user.is_approved else False
+
+            airTable.update_record(uid, update_data)
+        
+        except Exception as e:
+            raise PassthroughException(500, f"Failed to update user, Error: {e}")
     
     def build_signature_payload(self, agency, signer_role="Signer"):
         now = datetime.now()

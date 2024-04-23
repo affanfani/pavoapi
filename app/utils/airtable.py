@@ -29,6 +29,10 @@ class AirTable:
         formula = match(search_criteria)
         return self.table.first(formula=formula)
     
+    def search_records(self, search_criteria):
+        formula = match(search_criteria)
+        return self.table.all(formula=formula)
+    
     def get_records(self):
         return self.table.get_all()
 

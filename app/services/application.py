@@ -1,7 +1,7 @@
 import requests, os, json
 from datetime import datetime, timedelta
 
-from app.schemas.application import ApplicationRequestDTO, create_application_response, list_applications_response, create_endorsement_response
+from app.schemas.application import ApplicationRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO
 from app.utils.exceptions import PassthroughException
 
 from app.utils.pavo_api import PavoAPI
@@ -99,10 +99,13 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
-            return data
+
+            response_data = modify_application_response(data)
+
+            return response_data
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
+            return PassthroughException(response.status_code, f"Failed to get applications, PAVO API Response: {response.text}")
     
     # ==============================================================================
     # Get all applications for an Agency
@@ -167,7 +170,7 @@ def create_application_body_data(application: ApplicationRequestDTO, application
         
         policy_data = {
             "carrier": {
-                "uid": policy.carrier.uid
+                "uid": policy.carrier_uid
             },
             "intermediaries": [],
             "policyNumber": policy.policy_number,
@@ -181,6 +184,7 @@ def create_application_body_data(application: ApplicationRequestDTO, application
             "daysToCancel": policy.days_to_cancel,
             "hasShortRateTerms": policy.has_short_rate_terms,
             "hasFilings": policy.has_filings,
+            "auditablePolicy": policy.auditable_policy,
             "customGUID": policy.custom_guid
         }
 
@@ -189,12 +193,112 @@ def create_application_body_data(application: ApplicationRequestDTO, application
         policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
         policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
         
-        if policy.intermediary not in ["0", "1"]:
+        if policy.intermediary_uid not in ["0", "1"]:
             policy_data["intermediaries"].append({
-                "uid": policy.intermediary,
+                "uid": policy.intermediary_uid,
                 "placement": 1
             }) 
 
         body_data["policies"].append(policy_data)
 
     return body_data
+
+# Functions to convert a request DTO to a response DTO
+# ===================================================================================================
+    
+def create_application_response(request_dto: ApplicationRequestDTO, application_uid: str, quotes: list) -> ApplicationResponseDTO:
+    
+    response_data = request_dto.model_dump()
+    response_data["uid"] = application_uid
+    response_data["quotes"] = quotes
+    
+    response_dto = ApplicationResponseDTO.model_validate(response_data)
+    return response_dto
+
+def create_endorsement_response(request_dto: ApplicationRequestDTO, policies: list) -> ApplicationRequestDTO:
+    
+    response_data = request_dto.model_dump()
+    response_data["policies"] = policies
+    
+    response_dto = ApplicationRequestDTO.model_validate(response_data)
+    return response_dto
+
+def list_applications_response(agency_uid: str, applications: list) -> ApplicationsResponseDTO:
+   
+    response_data = {}
+    response_data["agency_uid"] = agency_uid
+
+    for application in applications:
+        status = "created"
+        if application["status"]["cancelled"] == True:
+            status = "cancelled"
+        elif application["status"]["intentToCancel"] == True:
+            status = "intentToCancel"
+        elif application["status"]["activated"] == True:
+            status = "activated"
+        elif application["status"]["brokerSigned"] == True:
+            status = "brokerSigned"
+        elif application["status"]["insuredSigned"] == True:
+            status = "insuredSigned"
+        elif application["status"]["quoteSelected"] == True:
+            status = "quoteSelected"
+        
+        application.pop("status")
+        application["status"] = status
+
+    response_data["applications"] = applications
+
+    response_dto = ApplicationsResponseDTO.model_validate(response_data)
+    return response_dto
+
+def modify_application_response(data):
+    
+    body_data = data
+
+    body_data["insured"]["address"] = body_data["insured"]["addresses"]["business"]
+    body_data["insured"].pop("addresses", None)
+
+    agreementStatus = body_data.get("agreementStatus", None)
+    print(agreementStatus)
+    if agreementStatus is None:
+        body_data["status"] = "created"
+    elif agreementStatus == "cancelled":
+        body_data["status"] = "cancelled"
+    elif agreementStatus == "intent_to_cancel":
+        body_data["status"] = "intentToCancel"
+    elif agreementStatus == "activated":
+        body_data["status"] = "activated"
+    elif agreementStatus == "completed":
+        body_data["status"] = "brokerSigned"
+    elif agreementStatus == "insured_signed":
+        body_data["status"] = "insuredSigned"
+    else:
+        body_data["status"] = "quoteSelected"
+    body_data.pop("agreementStatus", None)
+    
+    for policy in body_data["policies"]:
+        
+        carrier = policy["carrier"]
+        policy["carrierUID"] = carrier["uid"]
+        policy.pop("carrier", None)
+
+        intermediaries = policy.get("intermediaries", None)
+        if intermediaries is not None:
+            policy["intermediaryUID"] = intermediaries[0]["uid"] if len(intermediaries) > 0 else None
+            policy.pop("intermediaries", None)
+        
+        fees = {
+            "policyFee": 0,
+            "taxStampFee": 0,
+            "brokerFee": 0
+        }
+    
+        for fee in policy["fees"]:
+            fees["policyFee"] = fee["amount"] if fee["type"] == "Policy Fee" else fees["policyFee"]
+            fees["taxStampFee"] = fee["amount"] if fee["type"] == "Tax or Stamp Fee" else fees["taxStampFee"]
+            fees["brokerFee"] = fee["amount"] if fee["type"] == "Broker Fee" else fees["brokerFee"]
+        
+        policy["fees"] = fees
+    
+    return body_data
+        
