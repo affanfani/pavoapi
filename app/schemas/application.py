@@ -33,16 +33,16 @@ class PolicyDTO(BaseDTO):
     fees: PolicyFeeDTO
     minimum_earned_percent: int
     days_to_cancel: Optional[int] = None
-    has_short_rate_terms: bool
-    has_filings: bool
-    auditable_policy: bool
+    has_short_rate_terms: bool = False
+    has_filings: bool = False
+    auditable_policy: bool = False
     custom_guid: str = Field(..., alias='customGUID')
 
 class ApplicationRequestDTO(BaseDTO):
     uid: Optional[str] = None
     agency_uid: str  = Field(..., alias='agencyUID')
-    is_endorsement: Optional[bool] = None
-    is_cancellation: Optional[bool] = None
+    is_endorsement: Optional[bool] = False
+    is_cancellation: Optional[bool] = False
     broker_signature_email: Optional[str] = None
     type: Optional[str] = "Commercial"
     insured: InsuredDTO
