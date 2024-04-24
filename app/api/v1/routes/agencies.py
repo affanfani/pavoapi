@@ -11,15 +11,12 @@ router = APIRouter()
 
 @router.post("/")
 async def create_agency(
-    agencyData: str = Form(...),  
+    agencyData: AgencyDataDTO,  
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    agency_data = json.loads(agencyData)
-    agency_data_parsed = AgencyDataDTO(**agency_data)
-
     agencyService = AgencyService()
     
-    response = await agencyService.create(agency_data_parsed)
+    response = await agencyService.create(agencyData)
     
     return response
 
