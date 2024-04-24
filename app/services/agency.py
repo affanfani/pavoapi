@@ -47,7 +47,7 @@ class AgencyService:
 
         return embed_link
         
-    async def create(self, agency: AgencyDataDTO, eoFile: UploadFile):
+    async def create(self, agency: AgencyDataDTO):
         
         url = os.environ.get("PAVO_API_URL") + "/api/v1/agency"
 
@@ -78,8 +78,6 @@ class AgencyService:
 
         if response.status_code == 200:
             data = response.json()
-
-            response_upload = await upload_to_s3(eoFile, data["uid"], "eo")
 
             signature = await self.signature(agency, data["uid"])
 

@@ -17,10 +17,6 @@ class AgencyDataDTO(BaseDTO):
     annualPremium: str
     opt: str
 
-class FilesDTO(BaseDTO):
-    eoFile: str
-    signature: str
-
 class InviteDTO(BaseDTO):
     name: str
     email: str
@@ -36,8 +32,7 @@ class UserDTO(BaseDTO):
 
 class AgencyRequestDTO(BaseDTO):
     agencyData: AgencyDataDTO
-    files: Optional[FilesDTO]
-
+    
 class InviteRequestDTO(BaseDTO):
     agencyUID: str
     invites: list[InviteDTO]
