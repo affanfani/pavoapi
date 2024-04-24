@@ -1,14 +1,12 @@
 import requests
 import os
 from datetime import datetime
-from fastapi import UploadFile
 
 from app.schemas.agency import AgencyDataDTO, UserUpdateRequestDTO, convert_request_to_response
 from app.utils.exceptions import PassthroughException
 from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
-from app.utils.aws import upload_to_s3
 
 class AgencyService:
     
@@ -101,7 +99,6 @@ class AgencyService:
                 "AnnualPremiums": agency.annualPremium,
                 "OptIn": True if agency.opt == "In" else False,
                 "OptOut": True if agency.opt == "Out" else False,
-                "EO": response_upload["url"],
                 "Signature": signature["data"]["link"],
                 "DocumentID": signature["data"]["document_id"],
             }
