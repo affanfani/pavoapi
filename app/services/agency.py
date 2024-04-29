@@ -1,14 +1,12 @@
 import requests
 import os
 from datetime import datetime
-from fastapi import UploadFile
 
 from app.schemas.agency import AgencyDataDTO, UserUpdateRequestDTO, convert_request_to_response
 from app.utils.exceptions import PassthroughException
 from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
-from app.utils.aws import upload_to_s3
 
 class AgencyService:
     
@@ -47,7 +45,7 @@ class AgencyService:
 
         return embed_link
         
-    async def create(self, agency: AgencyDataDTO, eoFile: UploadFile):
+    async def create(self, agency: AgencyDataDTO):
         
         url = os.environ.get("PAVO_API_URL") + "/api/v1/agency"
 
@@ -79,8 +77,6 @@ class AgencyService:
         if response.status_code == 200:
             data = response.json()
 
-            response_upload = await upload_to_s3(eoFile, data["uid"], "eo")
-
             signature = await self.signature(agency, data["uid"])
 
             airTable = AirTable("Agents")
@@ -103,7 +99,6 @@ class AgencyService:
                 "AnnualPremiums": agency.annualPremium,
                 "OptIn": True if agency.opt == "In" else False,
                 "OptOut": True if agency.opt == "Out" else False,
-                "EO": response_upload["url"],
                 "Signature": signature["data"]["link"],
                 "DocumentID": signature["data"]["document_id"],
             }
