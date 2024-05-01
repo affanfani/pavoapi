@@ -106,6 +106,48 @@ class ApplicationService:
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             return PassthroughException(response.status_code, f"Failed to get applications, PAVO API Response: {response.text}")
+        
+    # ==============================================================================
+    # Send quotes to the insured
+    # ==============================================================================
+    
+    def send_quotes(self, application_uid: str, email: str):
+        
+        url = "/send_quotes/" + application_uid + "/"
+
+        body_data = {
+            "email": email,
+        }
+
+        # Make the GET request
+        response = self.api.make_request("POST", url, body_data)
+
+        if response.status_code == 200:
+            return response
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            return PassthroughException(response.status_code, f"Failed to get applications, PAVO API Response: {response.text}")
+        
+    # ==============================================================================
+    # Accept a quote
+    # ==============================================================================
+    
+    def accept_quote(self, quote_uid: str):
+        
+        url = "/accept/"
+
+        body_data = {
+            "uid": quote_uid,
+        }
+
+        # Make the GET request
+        response = self.api.make_request("POST", url, body_data)
+
+        if response.status_code == 204:
+            return response
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            return PassthroughException(response.status_code, f"Failed to get applications, PAVO API Response: {response.text}")
     
     # ==============================================================================
     # Get all applications for an Agency

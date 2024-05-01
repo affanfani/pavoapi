@@ -18,8 +18,8 @@ class PavoAPI:
         }
         
         retry_strategy = Retry(
-            total=3,  # Maximum number of retries
-            backoff_factor=0.5,  # Delay between retries (exponential backoff)
+            total=1,  # Maximum number of retries
+            backoff_factor=0.3,  # Delay between retries (exponential backoff)
             status_forcelist=[404, 500, 502, 503, 504],  # HTTP status codes to retry
         )
         
