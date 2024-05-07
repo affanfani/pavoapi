@@ -8,6 +8,9 @@ from .address import AddressDTO, ContactDTO
 # REQUEST SCHEMAS
 # ===================================================================================================
 
+class SendQuotesData(BaseDTO):
+    email: str
+
 class InsuredDTO(BaseDTO):
     name: str
     address: AddressDTO
