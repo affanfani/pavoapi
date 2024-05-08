@@ -33,13 +33,12 @@ class AgencyService:
         signer_role = "Signer"
         doc_payload = self.build_signature_payload(agency, signer_role)
         
-
         put_doc_response = signatureUtil.update_document(token["access_token"], doc_id['id'], doc_payload)
         document_data = signatureUtil.get_document(token["access_token"], doc_id['id'])
         role_id = document_data['roles'][0]['unique_id']
 
         embed_invite = signatureUtil.create_embed_invites(token["access_token"], document_data['id'], role_id, agency.agent.email, agency.agent.name)
-
+        
         embed_link = signatureUtil.get_embed_link(token["access_token"], document_data['id'], embed_invite['data'][0]['id'])
         embed_link['data']['document_id'] = document_data['id']
 

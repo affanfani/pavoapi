@@ -25,21 +25,22 @@ class PolicyFeeDTO(BaseDTO):
     brokerFee: float
 
 class PolicyDTO(BaseDTO):
-    carrier_uid: str = Field(..., alias='carrierUID')
-    intermediary_uid: str = Field(..., alias='intermediaryUID')
-    policy_number: str
+    carrier_uid: Optional[str] = Field(None, alias='carrierUID')
+    intermediary_uid: Optional[str] = Field(None, alias='intermediaryUID')
+    policy_number: Optional[str] = None
+    is_endorsement: Optional[bool] = False
     lob: str
-    policy_term: int
+    policy_term: Optional[int] = None
     effective_date: str
     expiration_date: Optional[str] = None
     premium: float
     fees: PolicyFeeDTO
-    minimum_earned_percent: int
+    minimum_earned_percent: Optional[int] = None
     days_to_cancel: Optional[int] = None
-    has_short_rate_terms: bool = False
-    has_filings: bool = False
-    auditable_policy: bool = False
-    custom_guid: str = Field(..., alias='customGUID')
+    has_short_rate_terms: Optional[bool] = False
+    has_filings: Optional[bool] = False
+    auditable_policy: Optional[bool] = False
+    custom_guid: Optional[str] = Field(None, alias='customGUID')
 
 class ApplicationRequestDTO(BaseDTO):
     uid: Optional[str] = None
@@ -48,7 +49,7 @@ class ApplicationRequestDTO(BaseDTO):
     is_cancellation: Optional[bool] = False
     broker_signature_email: Optional[str] = None
     type: Optional[str] = "Commercial"
-    insured: InsuredDTO
+    insured: Optional[InsuredDTO] = None
     policies: list[PolicyDTO]
     custom_guid: Optional[str] = Field(default=None, alias='customGUID')
 

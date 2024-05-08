@@ -20,8 +20,6 @@ class ApplicationService:
     def create(self, application: ApplicationRequestDTO, session_data):
 
         application_uid = application.uid if application.is_endorsement == True else None
-        body_data = create_application_body_data(application, application_uid)
-        body_data_json = json.dumps(body_data)
 
         recordData = {
             "applicationUID": "", 
@@ -30,10 +28,14 @@ class ApplicationService:
 
         if application.is_endorsement == True:
             airTable = AirTable("Endorsements")
+            body_data = self.create_endorsement_body_data(application, application_uid)
+            body_data_json = json.dumps(body_data)
             recordData["endorsement"] = body_data_json
             recordData["applicationUID"] = application.uid
         else:
             airTable = AirTable("Applications")
+            body_data = self.create_application_body_data(application, application_uid)
+            body_data_json = json.dumps(body_data)
             recordData["application"] = body_data_json
             recordData["broker_email"] = session_data.email
             recordData["custom_guid"] = ""
@@ -69,12 +71,12 @@ class ApplicationService:
             return PassthroughException(response.status_code, f"Failed to create application, PAVO API Response: {response.text}")
         
     # ==============================================================================
-    # Create an application
+    # Update an application
     # ==============================================================================
     
     def update(self, application_uid, application: ApplicationRequestDTO):
 
-        body_data = create_application_body_data(application, application_uid)
+        body_data = self.create_application_body_data(application, application_uid)
 
         # Make the PUT request
         response = self.api.make_request("PATCH", "/application", body_data)
@@ -172,78 +174,130 @@ class ApplicationService:
             return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
         
 
-def create_application_body_data(application: ApplicationRequestDTO, application_uid: str = None):
-    
-    body_data = {
-        "partnerUID": os.environ.get("PAVO_API_PARTNER"),
-        "agencyUID": application.agency_uid,
-        "brokerSignatureEmail": application.broker_signature_email,
-        "type": application.type,
-        "insured": {
-            "name": application.insured.name,
-            "addresses": {
-                "business": {
-                    "address1": application.insured.address.address1,
-                    "city": application.insured.address.city,
-                    "state": application.insured.address.state,
-                    "zip": application.insured.address.zip
-                },
-                "riskMatchesBusinessAddress": True
-            },
-            "contact": {
-                "name": application.insured.contact.name,
-                "phone": application.insured.contact.phone,
-                "email": application.insured.contact.email
-            }
-        },
-        "policies": []
-    }
-
-    if application_uid is not None:
-        body_data["uid"] = application_uid
-    
-    if application.is_endorsement is not None:
-        body_data["isEndorsement"] = application.is_endorsement
-
-    for policy in application.policies:
-        effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
-        expiration_date = effective_date.replace(year=effective_date.year + policy.policy_term // 12, month=effective_date.month + policy.policy_term % 12)
-        policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
+    def create_application_body_data(self, application: ApplicationRequestDTO, application_uid: str = None):
         
-        policy_data = {
-            "carrier": {
-                "uid": policy.carrier_uid
+        body_data = {
+            "partnerUID": os.environ.get("PAVO_API_PARTNER"),
+            "agencyUID": application.agency_uid,
+            "brokerSignatureEmail": application.broker_signature_email,
+            "type": application.type,
+            "insured": {
+                "name": application.insured.name,
+                "addresses": {
+                    "business": {
+                        "address1": application.insured.address.address1,
+                        "city": application.insured.address.city,
+                        "state": application.insured.address.state,
+                        "zip": application.insured.address.zip
+                    },
+                    "riskMatchesBusinessAddress": True
+                },
+                "contact": {
+                    "name": application.insured.contact.name,
+                    "phone": application.insured.contact.phone,
+                    "email": application.insured.contact.email
+                }
             },
-            "intermediaries": [],
-            "policyNumber": policy.policy_number,
-            "lob": policy.lob,
-            "policyTerm": policy.policy_term,
-            "effectiveDate": policy.effective_date,
-            "expirationDate": policy.expiration_date,
-            "premium": policy.premium,
-            "fees": [],
-            "minimumEarnedPercent": policy.minimum_earned_percent,
-            "daysToCancel": policy.days_to_cancel,
-            "hasShortRateTerms": policy.has_short_rate_terms,
-            "hasFilings": policy.has_filings,
-            "auditablePolicy": policy.auditable_policy,
-            "customGUID": policy.custom_guid
+            "policies": []
         }
 
-        # convert policy fees to a list of dictionaries
-        policy_data["fees"].append({"type": "Policy Fee", "amount": policy.fees.policyFee})
-        policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
-        policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
+        if application_uid is not None:
+            body_data["uid"] = application_uid
         
-        if policy.intermediary_uid not in ["0", "1"]:
-            policy_data["intermediaries"].append({
-                "uid": policy.intermediary_uid,
-                "placement": 1
-            }) 
+        if application.is_endorsement is not None:
+            body_data["isEndorsement"] = application.is_endorsement
 
-        body_data["policies"].append(policy_data)
+        for policy in application.policies:
+            effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
+            expiration_date = effective_date.replace(year=effective_date.year + policy.policy_term // 12, month=effective_date.month + policy.policy_term % 12)
+            policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
+            
+            policy_data = {
+                "carrier": {
+                    "uid": policy.carrier_uid
+                },
+                "intermediaries": [],
+                "policyNumber": policy.policy_number,
+                "lob": policy.lob,
+                "policyTerm": policy.policy_term,
+                "effectiveDate": policy.effective_date,
+                "expirationDate": policy.expiration_date,
+                "premium": policy.premium,
+                "fees": [],
+                "minimumEarnedPercent": policy.minimum_earned_percent,
+                "daysToCancel": policy.days_to_cancel,
+                "hasShortRateTerms": policy.has_short_rate_terms,
+                "hasFilings": policy.has_filings,
+                "auditablePolicy": policy.auditable_policy,
+                "customGUID": policy.custom_guid
+            }
 
-    return body_data
+            # convert policy fees to a list of dictionaries
+            policy_data["fees"].append({"type": "Policy Fee", "amount": policy.fees.policyFee})
+            policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
+            policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
+            
+            if policy.intermediary_uid not in ["0", "1"]:
+                policy_data["intermediaries"].append({
+                    "uid": policy.intermediary_uid,
+                    "placement": 1
+                }) 
+
+            body_data["policies"].append(policy_data)
+
+        return body_data
+    
+    def create_endorsement_body_data(self, application: ApplicationRequestDTO, application_uid: str = None):
+        
+        response = self.get_application(application_uid)
+        
+        body_data = {
+            "uid": application_uid,
+            "partnerUID": os.environ.get("PAVO_API_PARTNER"),
+            "agencyUID": application.agency_uid,
+            "brokerSignatureEmail": response["brokerSignatureEmail"],
+            "type": response["type"],
+            "isEndorsement": True,
+            "policies": []
+        }
+
+        for policy in application.policies:
+            response_policy = get_policy_by_lob(response["policies"], policy.lob)
+            
+            effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
+            expiration_date = response_policy["expirationDate"]
+            
+            policy_data = {
+                "carrier": {
+                    "uid": response_policy["carrierUID"]
+                },
+                "intermediaries": [],
+                "lob": policy.lob,
+                "effectiveDate": effective_date.isoformat()[:10],
+                "expirationDate": expiration_date,
+                "premium": policy.premium,
+                "fees": [],
+            }
+
+            if hasattr(policy_data, "intermediaries"):
+                policy_data["intermediaries"] = [{"uid": response_policy["intermediaryUID"]}]
+
+            # convert policy fees to a list of dictionaries
+            policy_data["fees"].append({"type": "Policy Fee", "amount": policy.fees.policyFee})
+            policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
+            policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
+            
+            body_data["policies"].append(policy_data)
+
+        return body_data
+
+def get_policy_by_lob(policies, lob):
+        
+        for policy in policies:
+            if policy["lob"] == lob:
+                return policy
+        
+        return None
 
 # Functions to convert a request DTO to a response DTO
 # ===================================================================================================
@@ -257,12 +311,14 @@ def create_application_response(request_dto: ApplicationRequestDTO, application_
     response_dto = ApplicationResponseDTO.model_validate(response_data)
     return response_dto
 
-def create_endorsement_response(request_dto: ApplicationRequestDTO, policies: list) -> ApplicationRequestDTO:
+def create_endorsement_response(request_dto: ApplicationRequestDTO, policies: list) -> ApplicationResponseDTO:
     
     response_data = request_dto.model_dump()
     response_data["policies"] = policies
-    
-    response_dto = ApplicationRequestDTO.model_validate(response_data)
+
+    data = modify_application_response(response_data)
+
+    response_dto = ApplicationResponseDTO.model_validate(data)
     return response_dto
 
 def list_applications_response(agency_uid: str, applications: list) -> ApplicationsResponseDTO:
@@ -297,8 +353,9 @@ def modify_application_response(data):
     
     body_data = data
 
-    body_data["insured"]["address"] = body_data["insured"]["addresses"]["business"]
-    body_data["insured"].pop("addresses", None)
+    if hasattr(body_data, "insured"):
+        body_data["insured"]["address"] = body_data["insured"]["addresses"]["business"]
+        body_data["insured"].pop("addresses", None)
 
     agreementStatus = body_data.get("agreementStatus", None)
     print(agreementStatus)
@@ -326,8 +383,9 @@ def modify_application_response(data):
 
         intermediaries = policy.get("intermediaries", None)
         if intermediaries is not None:
-            policy["intermediaryUID"] = intermediaries[0]["uid"] if len(intermediaries) > 0 else None
-            policy.pop("intermediaries", None)
+            if intermediaries[0]:
+                policy["intermediaryUID"] = intermediaries[0]["uid"] if len(intermediaries) > 0 else None
+                policy.pop("intermediaries", None)
         
         fees = {
             "policyFee": 0,
