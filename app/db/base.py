@@ -9,6 +9,9 @@ naming_convention = {
     "pk": "pk_%(table_name)s"
 }
 
-metaData = MetaData(naming_convention=naming_convention)
+metaData = MetaData(
+    schema="portal",
+    naming_convention=naming_convention
+)
 
 Base = declarative_base(metadata=metaData)
