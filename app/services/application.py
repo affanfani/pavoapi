@@ -353,7 +353,7 @@ def modify_application_response(data):
     
     body_data = data
 
-    if hasattr(body_data, "insured"):
+    if "insured" in body_data and body_data["insured"] is not None:
         body_data["insured"]["address"] = body_data["insured"]["addresses"]["business"]
         body_data["insured"].pop("addresses", None)
 
