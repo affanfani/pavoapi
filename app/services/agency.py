@@ -8,6 +8,9 @@ from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 
+from app.db.database import session_scope
+from app.models.referrals import Referral
+
 class AgencyService:
     
     def __init__(self):
@@ -52,6 +55,14 @@ class AgencyService:
             'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
         }
 
+        
+        with session_scope() as db_session:        
+            referral = db_session.query(Referral).filter(Referral.email == agency.agent.email).first()
+            if referral:
+                referral_code = referral.referral_code
+            else:
+                referral_code = None
+        
         body_data = {
             "name": agency.name,
             "addresses": {
@@ -67,7 +78,8 @@ class AgencyService:
                 "name": agency.agent.name,
                 "phone": agency.agent.phone,
                 "email": agency.agent.email
-            }
+            },
+            "referral": referral_code,
         }
 
         # Make the POST request
