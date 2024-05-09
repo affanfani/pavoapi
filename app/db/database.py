@@ -16,17 +16,10 @@ DATABASE_URL_PORTAL = f"postgresql://{os.environ.get('DB_USER')}:{os.environ.get
 enginePortal = create_engine(DATABASE_URL_PORTAL)
 SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
 
-DATABASE_URL_API = f"postgresql://{os.environ.get('DB_USER_API')}:{os.environ.get('DB_PASS_API')}@{os.environ.get('DB_HOST_API')}:{os.environ.get('DB_PORT_API')}/{os.environ.get('DB_NAME_API')}"
-engineAPI = create_engine(DATABASE_URL_API)
-SessionLocalAPI = sessionmaker(autocommit=False, autoflush=False, bind=engineAPI, query_cls=SoftDeleteQuery)
-
 @contextmanager
-def session_scope(database="PortalDB"):
+def session_scope():
     """Provide a transactional scope around a series of operations."""
-    if database == "PortalDB":
-        session = SessionLocalPortal()
-    else:
-        session = SessionLocalAPI()
+    session = SessionLocalPortal()
     
     try:
         yield session
