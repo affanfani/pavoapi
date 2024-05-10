@@ -1,6 +1,9 @@
 import os
 import psycopg2
 from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import sessionmaker
+from ..db.query import SoftDeleteQuery
 
 class DBConnectionTester:
     def __init__(self):
@@ -20,10 +23,21 @@ class DBConnectionTester:
     def test_connection(self):
         try:
             db_url = f"postgresql+psycopg2://{self.user}:{self.password}@{self.host}:{self.port}/{self.db_name}"
-            engine = create_engine(db_url)
+            enginePortal = create_engine(db_url)
+            SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
+            session = SessionLocalPortal()
             print("Database connection established successfully! YAY!")
+            try:
+                yield session
+                session.commit()
+            except Exception as e:
+                session.rollback()
+                print(f"Error: {e}")
+                raise
+            finally:
+                session.close()
 
-        except (psycopg2.Error, Exception) as error:
+        except  Exception as error:
             print(f"Error connecting to the database: {error}")
 
 # Usage instructions
