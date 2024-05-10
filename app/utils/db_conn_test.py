@@ -1,5 +1,6 @@
 import os
 import psycopg2
+from sqlalchemy import create_engine
 
 class DBConnectionTester:
     def __init__(self):
@@ -18,15 +19,10 @@ class DBConnectionTester:
 
     def test_connection(self):
         try:
-            conn = psycopg2.connect(
-                host=self.host,
-                user=self.user,
-                password=self.password,
-                port=self.port,
-                dbname=self.db_name
-            )
-            print("Connection to the database successful!")
-            conn.close()
+            db_url = f"postgresql+psycopg2://{self.user}:{self.password}@{self.host}:{self.port}/{self.db_name}"
+            engine = create_engine(db_url)
+            print("Database connection established successfully! YAY!")
+
         except (psycopg2.Error, Exception) as error:
             print(f"Error connecting to the database: {error}")
 

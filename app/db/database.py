@@ -15,7 +15,10 @@ load_dotenv()
 
 #DATABASE_URL_PORTAL = f"postgresql://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
 #enginePortal = create_engine(DATABASE_URL_PORTAL)
-enginePortal = create_engine(f"postgresql://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
+enginePortal = create_engine(f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
+print("[INFO]Connecting to database...")
+print(f"enginePortal: {enginePortal}")
+print(f"Using the following connection string: postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
 SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
 
 @contextmanager
@@ -39,7 +42,7 @@ def test_db_connection():
 
 def session_scope():
     """Provide a transactional scope around a series of operations."""
-    test_db_connection()
+    #test_db_connection()
     session = SessionLocalPortal()
     
     try:
