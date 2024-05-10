@@ -1,6 +1,7 @@
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
+import psycopg2
 
 from contextlib import contextmanager
 from app.utils.exceptions import InternalException
@@ -17,8 +18,26 @@ enginePortal = create_engine(DATABASE_URL_PORTAL)
 SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
 
 @contextmanager
+def test_db_connection():
+    try:
+        print("[INFO]Connecting to database for testing DB Connection...")
+        conn = psycopg2.connect(
+            host=f'{os.environ.get('DB_HOST')}',
+            database=f'{os.environ.get('DB_NAME')}',
+            user=f'{os.environ.get('DB_USER')}',
+            password=f'{os.environ.get('DB_PASSWORD')}',
+            port=f'{os.environ.get('DB_PORT')}'
+        )
+        yield conn  
+        print("[INFO]Connection to database successful!")
+        conn.close()
+    except Exception as e:
+        print(f"Error connecting to database: {e}")
+        raise InternalException(f"[ERROR] Error connecting to database: {e}")
+
 def session_scope():
     """Provide a transactional scope around a series of operations."""
+    test_db_connection()
     session = SessionLocalPortal()
     
     try:
