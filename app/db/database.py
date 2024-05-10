@@ -21,6 +21,7 @@ SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=engine
 def test_db_connection():
     try:
         print("[INFO]Connecting to database for testing DB Connection...")
+        print(f"Using the following connection string: postgresql://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
         conn = psycopg2.connect(
             host=f'{os.environ.get('DB_HOST')}',
             database=f'{os.environ.get('DB_NAME')}',
