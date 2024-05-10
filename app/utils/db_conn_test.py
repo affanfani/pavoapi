@@ -21,10 +21,15 @@ class DBConnectionTester:
         print(f"DB_NAME: {self.db_name}")
 
     def test_connection(self):
+        print("Start test...")
         try:
+            print("Connecting to the database...")
             db_url = f"postgresql+psycopg2://{self.user}:{self.password}@{self.host}:{self.port}/{self.db_name}"
+            print(f"Using the following connection string: {db_url}")
             enginePortal = create_engine(db_url)
+            print("Engine created successfully!")
             SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
+            print("SessionLocalPortal created successfully!")
             session = SessionLocalPortal()
             print("Database connection established successfully! YAY!")
             try:
