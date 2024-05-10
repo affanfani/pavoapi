@@ -33,6 +33,9 @@ class DBConnectionTester:
             session = SessionLocalPortal()
             print("Database connection established successfully! YAY!")
             try:
+                print(f"yield session {session}")
+                yield session
+                print(f"commit")
                 session.commit()
             except Exception as e:
                 session.rollback()
