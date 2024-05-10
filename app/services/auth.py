@@ -30,9 +30,13 @@ class AuthService:
         else: 
             # check if referral is part of the login request
             if login.referral is not None:
+                print(f"Referral: {login.referral}")
                 with session_scope() as db_session:
                     # If referral is provided, add it to the database
+                    print(f"In session")
                     existing_referral = db_session.query(Referral).filter(Referral.email == login.email, Referral.referral_code == login.referral).first()
+
+                    print(f"Existing Referral: {existing_referral}")
 
                     if existing_referral:
                         existing_referral.email = login.email

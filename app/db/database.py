@@ -43,14 +43,21 @@ def test_db_connection():
 def session_scope():
     """Provide a transactional scope around a series of operations."""
     #test_db_connection()
+    print("[INFO]Creating session scope...")
     session = SessionLocalPortal()
+
+    print("[INFO]Session created...")
     
     try:
         yield session
+        print("[INFO]Committing session...")
         session.commit()
+        print("[INFO]Session committed...")
     except Exception as e:
         session.rollback()
-        print(f"Error during database operation: {e}")
-        raise
+        print(f"[INFO]Error during database operation: {e}")
+        raise InternalException(f"[ERROR] Error during database operation: {e}")
     finally:
+        print("[INFO]Closing session...")
         session.close()
+        print("[INFO]Session closed...")
