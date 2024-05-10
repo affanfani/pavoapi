@@ -22,27 +22,8 @@ print(f"Using the following connection string: postgresql+psycopg2://{os.environ
 SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
 
 @contextmanager
-def test_db_connection():
-    try:
-        print("[INFO]Connecting to database for testing DB Connection...")
-        print(f"Using the following connection string: postgresql://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
-        conn = psycopg2.connect(
-            host=f'{os.environ.get('DB_HOST')}',
-            database=f'{os.environ.get('DB_NAME')}',
-            user=f'{os.environ.get('DB_USER')}',
-            password=f'{os.environ.get('DB_PASSWORD')}',
-            port=f'{os.environ.get('DB_PORT')}'
-        )
-        yield conn  
-        print("[INFO]Connection to database successful!")
-        conn.close()
-    except Exception as e:
-        print(f"Error connecting to database: {e}")
-        raise InternalException(f"[ERROR] Error connecting to database: {e}")
-
 def session_scope():
     """Provide a transactional scope around a series of operations."""
-    #test_db_connection()
     print("[INFO]Creating session scope...")
     session = SessionLocalPortal()
 
