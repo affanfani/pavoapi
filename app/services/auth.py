@@ -38,24 +38,17 @@ class AuthService:
             engine = create_engine(db_url)
             # create the session
             Session = sessionmaker(bind=engine)
-            session = Session()
-            session = SessionLocalPortal()
+            db_session = Session()
             # Log successful connection
             print("Database connection established successfully! YAY!")
             # Select record
             sql = text("SELECT * FROM portal.referrals")
-            with engine.connect() as connection:
-                result = connection.execute(sql).fetchall()
-                print("Query executed")
-                for row in result:
-                    print(row)
-            results = session.execute(sql).fetchall()
+            results = db_session.execute(sql).fetchall()
             print("Session query executed")
             for row in results:
                 print(row)
-            session.commit()
+            db_session.commit()
             
-            return
             # check if referral is part of the login request
             if login.referral is not None:
                 print(f"Referral: {login.referral}")
