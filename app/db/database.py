@@ -13,6 +13,7 @@ import os
 
 load_dotenv()
 
+session = None
 DATABASE_URL_PORTAL = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
 enginePortal = create_engine(DATABASE_URL_PORTAL)
 #enginePortal = create_engine(f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
@@ -23,6 +24,17 @@ SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=engine
 print("[INFO]SessionLocalPortal created...")
 
 @contextmanager
+def create_db_session():
+    print("[INFO]Creating database session...")
+    global session
+    if not session:
+        print("[INFO]Session not found, creating new session...")
+        session = SessionLocalPortal()
+    print("[INFO]Session created...")
+        # todo: setup connection pooling properties
+    print("[INFO]Returning session...")
+    return session()
+
 def session_scope():
     """Provide a transactional scope around a series of operations."""
     print("[INFO]Creating session scope...")
