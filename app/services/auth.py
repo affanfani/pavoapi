@@ -2,6 +2,7 @@ import stytch
 import os
 
 from datetime import datetime, timezone
+from sqlalchemy import text
 
 from app.schemas.auth import LoginRequestDTO, TokenRequestDTO, TokenResponseDTO
 from app.utils.exceptions import BadRequestException
@@ -31,17 +32,22 @@ class AuthService:
             # check if referral is part of the login request
             if login.referral is not None:
                 print(f"Referral: {login.referral}")
+                #with enginePortal.connect() as db_session:
                 db_session = SessionLocalPortal()
                 # If referral is provided, add it to the database
                 print(f"In session")
-                existing_referral = db_session.query(Referral).filter(Referral.email == login.email, Referral.referral_code == login.referral).first()
+                sql_text = text("SELECT referral_id, email, referral_code FROM portal.referrals WHERE email = :email AND referral_code = :referral")
+                existing_referral = db_session.execute(sql_text, {"email": login.email, "referral": login.referral}).fetchone()
+
+                #existing_referral = db_session.query(Referral).filter(Referral.email == login.email, Referral.referral_code == login.referral).first()
 
                 print(f"Existing Referral: {existing_referral}")
 
                 if existing_referral:
-                    existing_referral.email = login.email
-                    existing_referral.referral_code = login.referral
-                    existing_referral.updated_at = datetime.now(timezone.utc)
+                    update_text = text("UPDATE portal.referrals SET updated_at = :updated_at WHERE referral_id = :referral_id")
+                    db_session.execute(update_text, {"updated_at": datetime.now(timezone.utc), "referral_id": existing_referral.referral_id})
+                    
+                    #existing_referral.updated_at = datetime.now(timezone.utc)
 
                 else:
                     new_referral = Referral(
