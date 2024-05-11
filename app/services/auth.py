@@ -39,6 +39,7 @@ class AuthService:
             # create the session
             Session = sessionmaker(bind=engine)
             session = Session()
+            session = SessionLocalPortal()
             # Log successful connection
             print("Database connection established successfully! YAY!")
             # Select record
