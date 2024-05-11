@@ -8,7 +8,7 @@ from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 
-from app.db.database import session_scope
+from app.db.database import SessionLocalPortal
 from app.models.referrals import Referral
 
 class AgencyService:
@@ -56,12 +56,15 @@ class AgencyService:
         }
 
         
-        with session_scope() as db_session:        
-            referral = db_session.query(Referral).filter(Referral.email == agency.agent.email).first()
-            if referral:
-                referral_code = referral.referral_code
-            else:
-                referral_code = None
+        db_session = SessionLocalPortal()     
+        referral = db_session.query(Referral).filter(Referral.email == agency.agent.email).first()
+        if referral:
+            referral_code = referral.referral_code
+        else:
+            referral_code = None
+
+        db_session.commit()
+        db_session.close()
         
         body_data = {
             "name": agency.name,

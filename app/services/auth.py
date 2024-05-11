@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from app.schemas.auth import LoginRequestDTO, TokenRequestDTO, TokenResponseDTO
 from app.utils.exceptions import BadRequestException
 
-from app.db.database import session_scope
+from app.db.database import SessionLocalPortal
 from app.models.referrals import Referral
 
 class AuthService:
@@ -31,25 +31,28 @@ class AuthService:
             # check if referral is part of the login request
             if login.referral is not None:
                 print(f"Referral: {login.referral}")
-                with session_scope() as db_session:
-                    # If referral is provided, add it to the database
-                    print(f"In session")
-                    existing_referral = db_session.query(Referral).filter(Referral.email == login.email, Referral.referral_code == login.referral).first()
+                db_session = SessionLocalPortal()
+                # If referral is provided, add it to the database
+                print(f"In session")
+                existing_referral = db_session.query(Referral).filter(Referral.email == login.email, Referral.referral_code == login.referral).first()
 
-                    print(f"Existing Referral: {existing_referral}")
+                print(f"Existing Referral: {existing_referral}")
 
-                    if existing_referral:
-                        existing_referral.email = login.email
-                        existing_referral.referral_code = login.referral
-                        existing_referral.updated_at = datetime.now(timezone.utc)
+                if existing_referral:
+                    existing_referral.email = login.email
+                    existing_referral.referral_code = login.referral
+                    existing_referral.updated_at = datetime.now(timezone.utc)
 
-                    else:
-                        new_referral = Referral(
-                            referral_code=login.referral, 
-                            email=login.email
-                        )              
-                        
-                        db_session.add(new_referral)
+                else:
+                    new_referral = Referral(
+                        referral_code=login.referral, 
+                        email=login.email
+                    )              
+                    
+                    db_session.add(new_referral)
+                
+                db_session.commit()
+                db_session.close()
             
             # If email is provided, generate magic link through Stytch
             self.client.magic_links.email.login_or_create(
