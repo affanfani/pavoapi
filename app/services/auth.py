@@ -10,6 +10,9 @@ from app.utils.exceptions import BadRequestException
 from app.db.database import SessionLocalPortal
 from app.models.referrals import Referral
 
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+
 class AuthService:
     
     def __init__(self):
@@ -29,6 +32,29 @@ class AuthService:
             # If email is not provided, raise BadRequestException
             raise BadRequestException("Email is required")
         else: 
+            # Construct the database URL
+            db_url = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+            # Create the engine
+            engine = create_engine(db_url)
+            # create the session
+            Session = sessionmaker(bind=engine)
+            session = Session()
+            # Log successful connection
+            print("Database connection established successfully! YAY!")
+            # Select record
+            sql = text("SELECT * FROM portal.referrals")
+            with engine.connect() as connection:
+                result = connection.execute(sql).fetchall()
+                print("Query executed")
+                for row in result:
+                    print(row)
+            results = session.execute(sql).fetchall()
+            print("Session query executed")
+            for row in results:
+                print(row)
+            session.commit()
+            
+            return
             # check if referral is part of the login request
             if login.referral is not None:
                 print(f"Referral: {login.referral}")
