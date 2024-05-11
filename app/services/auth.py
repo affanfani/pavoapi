@@ -52,8 +52,6 @@ class AuthService:
             # check if referral is part of the login request
             if login.referral is not None:
                 print(f"Referral: {login.referral}")
-                #with enginePortal.connect() as db_session:
-                db_session = SessionLocalPortal()
                 # If referral is provided, add it to the database
                 print(f"In session")
                 sql_text = text("SELECT referral_id, email, referral_code FROM portal.referrals WHERE email = :email AND referral_code = :referral")
