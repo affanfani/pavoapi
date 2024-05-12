@@ -1,0 +1,16 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+
+RUN echo "[INFO] Installing Python dependencies..." \
+    && pip install --no-cache-dir -r requirements.txt \
+    && echo "[INFO] Python dependencies installed."
+
+COPY . .
+
+EXPOSE 80
+
+CMD echo "[INFO] Starting the uvicorn server..." \
+    && uvicorn main:app --host 0.0.0.0 --port 80
