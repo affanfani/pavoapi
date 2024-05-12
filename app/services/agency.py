@@ -11,6 +11,9 @@ from app.utils.email import EmailQueue
 from app.db.database import SessionLocalPortal
 from app.models.referrals import Referral
 
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+
 class AgencyService:
     
     def __init__(self):
@@ -55,9 +58,14 @@ class AgencyService:
             'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
         }
 
+        db_url = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+        engine = create_engine(db_url)
+        Session = sessionmaker(bind=engine)
+        db_session = Session()
+
+        sql_text = text("SELECT referral_id, email, referral_code FROM portal.referrals WHERE email = :email ORDER BY created_at DESC LIMIT 1")
+        referral = db_session.execute(sql_text, {"email": agency.agent.email}).fetchone()
         
-        db_session = SessionLocalPortal()     
-        referral = db_session.query(Referral).filter(Referral.email == agency.agent.email).first()
         if referral:
             referral_code = referral.referral_code
         else:

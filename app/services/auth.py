@@ -32,28 +32,17 @@ class AuthService:
             # If email is not provided, raise BadRequestException
             raise BadRequestException("Email is required")
         else: 
-            # Construct the database URL
             db_url = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
-            # Create the engine
             engine = create_engine(db_url)
-            # create the session
             Session = sessionmaker(bind=engine)
             db_session = Session()
-            # Log successful connection
-            print("Database connection established successfully! YAY!")
-            # Select record
-            sql = text("SELECT * FROM portal.referrals")
-            results = db_session.execute(sql).fetchall()
-            print("Session query executed")
-            for row in results:
-                print(row)
-            db_session.commit()
             
             # check if referral is part of the login request
             if login.referral is not None:
                 print(f"Referral: {login.referral}")
                 # If referral is provided, add it to the database
                 print(f"In session")
+                
                 sql_text = text("SELECT referral_id, email, referral_code FROM portal.referrals WHERE email = :email AND referral_code = :referral")
                 existing_referral = db_session.execute(sql_text, {"email": login.email, "referral": login.referral}).fetchone()
 
@@ -64,16 +53,9 @@ class AuthService:
                 if existing_referral:
                     update_text = text("UPDATE portal.referrals SET updated_at = :updated_at WHERE referral_id = :referral_id")
                     db_session.execute(update_text, {"updated_at": datetime.now(timezone.utc), "referral_id": existing_referral.referral_id})
-                    
-                    #existing_referral.updated_at = datetime.now(timezone.utc)
-
                 else:
-                    new_referral = Referral(
-                        referral_code=login.referral, 
-                        email=login.email
-                    )              
-                    
-                    db_session.add(new_referral)
+                    insert_text = text("INSERT INTO portal.referrals (email, referral_code, created_at) VALUES (:email, :referral, :created_at)")
+                    db_session.execute(insert_text, {"email": login.email, "referral": login.referral, "created_at": datetime.now(timezone.utc)})
                 
                 db_session.commit()
                 db_session.close()
