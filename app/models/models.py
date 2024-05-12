@@ -2,10 +2,6 @@
 # =====================================================================
 
 from app.models import (
-    user,
-)
-
-from app.models.logging import (
-    stytch_requests,
+    referrals,
 )
 

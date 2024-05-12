@@ -6,6 +6,7 @@ from .base import BaseDTO
 
 class LoginRequestDTO(BaseDTO):
     email: str
+    referral: Optional[str] = None
 
 class TokenRequestDTO(BaseDTO):
     token: str

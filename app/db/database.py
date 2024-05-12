@@ -1,6 +1,7 @@
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
+#import psycopg2
 
 from contextlib import contextmanager
 from app.utils.exceptions import InternalException
@@ -12,28 +13,34 @@ import os
 
 load_dotenv()
 
-DATABASE_URL_PORTAL = f"postgresql://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASS')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+DATABASE_URL_PORTAL = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
 enginePortal = create_engine(DATABASE_URL_PORTAL)
-SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
-
-DATABASE_URL_API = f"postgresql://{os.environ.get('DB_USER_API')}:{os.environ.get('DB_PASS_API')}@{os.environ.get('DB_HOST_API')}:{os.environ.get('DB_PORT_API')}/{os.environ.get('DB_NAME_API')}"
-engineAPI = create_engine(DATABASE_URL_API)
-SessionLocalAPI = sessionmaker(autocommit=False, autoflush=False, bind=engineAPI, query_cls=SoftDeleteQuery)
+#enginePortal = create_engine(f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
+print("[INFO]Connecting to database...")
+print(f"enginePortal: {enginePortal}")
+print(f"Using the following connection string: postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
+#SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
+SessionLocalPortal = sessionmaker(bind=enginePortal)
+print("[INFO]SessionLocalPortal created...")
 
 @contextmanager
-def session_scope(database="PortalDB"):
+def session_scope():
     """Provide a transactional scope around a series of operations."""
-    if database == "PortalDB":
-        session = SessionLocalPortal()
-    else:
-        session = SessionLocalAPI()
+    print("[INFO]Creating session scope...")
+    session = SessionLocalPortal()
+
+    print("[INFO]Session created...")
     
     try:
         yield session
+        print("[INFO]Committing session...")
         session.commit()
+        print("[INFO]Session committed...")
     except Exception as e:
         session.rollback()
-        print(f"Error during database operation: {e}")
-        raise
+        print(f"[INFO]Error during database operation: {e}")
+        raise InternalException(f"[ERROR] Error during database operation: {e}")
     finally:
+        print("[INFO]Closing session...")
         session.close()
+        print("[INFO]Session closed...")

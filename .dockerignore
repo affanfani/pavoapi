@@ -1,0 +1,26 @@
+# Ignore common Python files and directories
+*.pyc
+__pycache__/
+*.pyo
+*.pyd
+
+# Ignore development and build files
+venv/
+build/
+dist/
+
+# Ignore editor and IDE files
+.vscode/
+.idea/
+
+# Ignore local configuration files
+*.env
+*.env.*
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Ignore version control files
+.git/
+.gitignore

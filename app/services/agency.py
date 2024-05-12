@@ -8,6 +8,12 @@ from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 
+from app.db.database import SessionLocalPortal
+from app.models.referrals import Referral
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+
 class AgencyService:
     
     def __init__(self):
@@ -33,13 +39,12 @@ class AgencyService:
         signer_role = "Signer"
         doc_payload = self.build_signature_payload(agency, signer_role)
         
-
         put_doc_response = signatureUtil.update_document(token["access_token"], doc_id['id'], doc_payload)
         document_data = signatureUtil.get_document(token["access_token"], doc_id['id'])
         role_id = document_data['roles'][0]['unique_id']
 
         embed_invite = signatureUtil.create_embed_invites(token["access_token"], document_data['id'], role_id, agency.agent.email, agency.agent.name)
-
+        
         embed_link = signatureUtil.get_embed_link(token["access_token"], document_data['id'], embed_invite['data'][0]['id'])
         embed_link['data']['document_id'] = document_data['id']
 
@@ -53,6 +58,22 @@ class AgencyService:
             'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
         }
 
+        db_url = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+        engine = create_engine(db_url)
+        Session = sessionmaker(bind=engine)
+        db_session = Session()
+
+        sql_text = text("SELECT referral_id, email, referral_code FROM portal.referrals WHERE email = :email ORDER BY created_at DESC LIMIT 1")
+        referral = db_session.execute(sql_text, {"email": agency.agent.email}).fetchone()
+        
+        if referral:
+            referral_code = referral.referral_code
+        else:
+            referral_code = None
+
+        db_session.commit()
+        db_session.close()
+        
         body_data = {
             "name": agency.name,
             "addresses": {
@@ -68,7 +89,8 @@ class AgencyService:
                 "name": agency.agent.name,
                 "phone": agency.agent.phone,
                 "email": agency.agent.email
-            }
+            },
+            "referral": referral_code,
         }
 
         # Make the POST request
