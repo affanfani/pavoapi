@@ -276,6 +276,7 @@ class ApplicationService:
                 "effectiveDate": effective_date.isoformat()[:10],
                 "expirationDate": expiration_date,
                 "premium": policy.premium,
+                "description": policy.description,
                 "fees": [],
             }
 
