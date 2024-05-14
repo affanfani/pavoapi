@@ -17,8 +17,10 @@ load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
 
-openapi_prefix = os.environ.get("ENV")
-app = FastAPI(openapi_prefix=f"/{openapi_prefix}/")
+app = FastAPI(
+    title="Portal API",
+    root_path="/dev/",
+)
 
 origins = [
     "*",
