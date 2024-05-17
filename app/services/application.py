@@ -237,11 +237,10 @@ class ApplicationService:
             policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
             policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
             
-            if policy.intermediary_uid not in ["0", "1"]:
-                policy_data["intermediaries"].append({
-                    "uid": policy.intermediary_uid,
-                    "placement": 1
-                }) 
+            policy_data["intermediaries"].append({
+                "uid": policy.intermediary_uid,
+                "placement": 1
+            }) 
 
             body_data["policies"].append(policy_data)
 
@@ -276,6 +275,7 @@ class ApplicationService:
                 "effectiveDate": effective_date.isoformat()[:10],
                 "expirationDate": expiration_date,
                 "premium": policy.premium,
+                "description": policy.description,
                 "fees": [],
             }
 
