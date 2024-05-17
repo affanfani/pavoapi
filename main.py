@@ -19,7 +19,7 @@ logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(
     title="Portal API",
-    root_path="/dev/",
+    root_path=f"/{os.environ.get("ENV")}/",
 )
 
 origins = [
