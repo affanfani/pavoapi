@@ -29,7 +29,7 @@ class PolicyDTO(BaseDTO):
     intermediary_uid: Optional[str] = Field(None, alias='intermediaryUID')
     policy_number: Optional[str] = None
     is_endorsement: Optional[bool] = False
-    lob: str
+    lob_uid: str = Field(..., alias='lobUID')
     policy_term: Optional[int] = None
     effective_date: str
     expiration_date: Optional[str] = None

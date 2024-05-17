@@ -218,7 +218,7 @@ class ApplicationService:
                 },
                 "intermediaries": [],
                 "policyNumber": policy.policy_number,
-                "lob": policy.lob,
+                "lob": policy.lob_uid,
                 "policyTerm": policy.policy_term,
                 "effectiveDate": policy.effective_date,
                 "expirationDate": policy.expiration_date,
@@ -261,7 +261,7 @@ class ApplicationService:
         }
 
         for policy in application.policies:
-            response_policy = get_policy_by_lob(response["policies"], policy.lob)
+            response_policy = get_policy_by_lob(response["policies"], policy.lob_uid)
             
             effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
             expiration_date = response_policy["expirationDate"]
@@ -271,7 +271,7 @@ class ApplicationService:
                     "uid": response_policy["carrierUID"]
                 },
                 "intermediaries": [],
-                "lob": policy.lob,
+                "lob": policy.lob_uid,
                 "effectiveDate": effective_date.isoformat()[:10],
                 "expirationDate": expiration_date,
                 "premium": policy.premium,
@@ -291,10 +291,10 @@ class ApplicationService:
 
         return body_data
 
-def get_policy_by_lob(policies, lob):
+def get_policy_by_lob(policies, lob_uid):
         
         for policy in policies:
-            if policy["lob"] == lob:
+            if policy["lob_uid"] == lob_uid:
                 return policy
         
         return None
@@ -388,15 +388,10 @@ def modify_application_response(data):
                 policy.pop("intermediaries", None)
         
         fees = {
-            "policyFee": 0,
-            "taxStampFee": 0,
-            "brokerFee": 0
+            "policyFee": policy["fees"]["policy_fee"]["amount"],
+            "taxStampFee": policy["fees"]["tax_stamp_fee"]["amount"],
+            "brokerFee": policy["fees"]["broker_fee"]["amount"]
         }
-    
-        for fee in policy["fees"]:
-            fees["policyFee"] = fee["amount"] if fee["type"] == "Policy Fee" else fees["policyFee"]
-            fees["taxStampFee"] = fee["amount"] if fee["type"] == "Tax or Stamp Fee" else fees["taxStampFee"]
-            fees["brokerFee"] = fee["amount"] if fee["type"] == "Broker Fee" else fees["brokerFee"]
         
         policy["fees"] = fees
     
