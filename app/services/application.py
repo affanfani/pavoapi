@@ -232,11 +232,18 @@ class ApplicationService:
                 "customGUID": policy.custom_guid
             }
 
-            # convert policy fees to a list of dictionaries
-            policy_data["fees"].append({"type": "Policy Fee", "amount": policy.fees.policyFee})
-            policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
-            policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
-            
+            policy_data["fees"] = {
+                "taxStampFee": {
+                    "amount": policy.fees.policyFee
+                },
+                "policyFee": {
+                    "amount": policy.fees.taxStampFee
+                },
+                "brokerFee": {
+                    "amount": policy.fees.brokerFee
+                }
+            }
+
             policy_data["intermediaries"].append({
                 "uid": policy.intermediary_uid,
                 "placement": 1
@@ -276,16 +283,23 @@ class ApplicationService:
                 "expirationDate": expiration_date,
                 "premium": policy.premium,
                 "description": policy.description,
-                "fees": [],
+                "fees": {},
             }
 
             if hasattr(policy_data, "intermediaries"):
                 policy_data["intermediaries"] = [{"uid": response_policy["intermediaryUID"]}]
 
-            # convert policy fees to a list of dictionaries
-            policy_data["fees"].append({"type": "Policy Fee", "amount": policy.fees.policyFee})
-            policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
-            policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
+            policy_data["fees"] = {
+                "taxStampFee": {
+                    "amount": policy.fees.policyFee
+                },
+                "policyFee": {
+                    "amount": policy.fees.taxStampFee
+                },
+                "brokerFee": {
+                    "amount": policy.fees.brokerFee
+                }
+            }
             
             body_data["policies"].append(policy_data)
 
@@ -294,7 +308,7 @@ class ApplicationService:
 def get_policy_by_lob(policies, lob_uid):
         
         for policy in policies:
-            if policy["lob_uid"] == lob_uid:
+            if policy["lobUID"] == lob_uid:
                 return policy
         
         return None
@@ -377,6 +391,9 @@ def modify_application_response(data):
     
     for policy in body_data["policies"]:
         
+        policy["lobUID"] = policy["lob"]
+        policy.pop("lob", None)
+
         carrier = policy["carrier"]
         policy["carrierUID"] = carrier["uid"]
         policy.pop("carrier", None)
@@ -387,10 +404,14 @@ def modify_application_response(data):
                 policy["intermediaryUID"] = intermediaries[0]["uid"] if len(intermediaries) > 0 else None
                 policy.pop("intermediaries", None)
         
+        policy_fee = policy["fees"]["policyFee"]["amount"] if "policyFee" in policy["fees"] else 0
+        tax_stamp_fee = policy["fees"]["taxStampFee"]["amount"] if "taxStampFee" in policy["fees"] else 0
+        broker_fee = policy["fees"]["brokerFee"]["amount"] if "brokerFee" in policy["fees"] else 0
+
         fees = {
-            "policyFee": policy["fees"]["policy_fee"]["amount"],
-            "taxStampFee": policy["fees"]["tax_stamp_fee"]["amount"],
-            "brokerFee": policy["fees"]["broker_fee"]["amount"]
+            "policyFee": policy_fee,
+            "taxStampFee": tax_stamp_fee,
+            "brokerFee": broker_fee
         }
         
         policy["fees"] = fees
