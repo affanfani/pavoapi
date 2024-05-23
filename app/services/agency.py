@@ -123,6 +123,7 @@ class AgencyService:
                 "OptOut": True if agency.opt == "Out" else False,
                 "Signature": signature["data"]["link"],
                 "DocumentID": signature["data"]["document_id"],
+                "Referral": referral_code,
             }
             
             airResponse = airTable.create_record(recordData)
