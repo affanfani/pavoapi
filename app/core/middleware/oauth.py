@@ -30,15 +30,14 @@ class OAuthMiddleware:
         except Exception as e:
             raise UnauthorizedException("Authentication failed")
         
-        print(resp.session.authentication_factors[0].google_oauth_factor)  
-
+        # Check if the user authenticated with Google
         if resp.session.authentication_factors[0].google_oauth_factor is not None:
             auth_token = {
                 "token": resp.session_token,
                 "expires_at": resp.session.expires_at,
                 "email": resp.user.emails[0].email,
             }
-                
+        # else, the user authenticated with email 
         else:
             auth_token = {
                 "token": resp.session_token,
