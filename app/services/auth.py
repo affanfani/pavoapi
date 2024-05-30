@@ -17,9 +17,8 @@ class AuthService:
     
     def __init__(self):
         print("AuthService initialized")
-        print(f"ENV: {os.getenv('ENV')}")
-        print(f"STYTCH_PROJECT_ID: {os.getenv('STYTCH_PROJECT_ID')}")
-        print(f"STYTCH_SECRET: {os.getenv('STYTCH_SECRET')}")
+
+
         
         self.client = stytch.Client(
             project_id=os.environ.get("STYTCH_PROJECT_ID"),
@@ -72,12 +71,21 @@ class AuthService:
         if token.token is None:
             # If token is not provided, raise BadRequestException
             raise BadRequestException("Token is required")
-        else: 
+        else:
             # If token is provided, retrieve session token through Stytch
-            resp = self.client.magic_links.authenticate(
-                token=token.token,
-                session_duration_minutes=240
-            )
+            
+            # If tokenType is google
+            if token.tokenType == "oauth":
+                resp = self.client.oauth.authenticate(
+                    token=token.token,
+                    session_duration_minutes=240
+                )
+            # Else do magic link
+            else:
+                resp = self.client.magic_links.authenticate(
+                    token=token.token,
+                    session_duration_minutes=240
+                )
         
         return TokenResponseDTO(
             session_token=resp.session_token
