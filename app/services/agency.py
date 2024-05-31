@@ -7,6 +7,7 @@ from app.utils.exceptions import PassthroughException
 from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
+from app.utils.slack import Slack
 
 from app.db.database import SessionLocalPortal
 from app.models.referrals import Referral
@@ -98,6 +99,12 @@ class AgencyService:
 
         if response.status_code == 200:
             data = response.json()
+
+            slack_util = Slack()
+            slack_message = f"New Agency Created: {agency.name} - {agency.agent.email}"
+            if referral:
+                slack_message += f" - Referral: {referral_code}"
+            slack_util.send_message(slack_message, "#new-agencies")
 
             signature = await self.signature(agency, data["uid"])
 
