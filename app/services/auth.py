@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from app.schemas.auth import LoginRequestDTO, TokenRequestDTO, TokenResponseDTO
 from app.utils.exceptions import BadRequestException
+from app.utils.slack import Slack
 
 from app.db.database import SessionLocalPortal
 from app.models.referrals import Referral
@@ -55,6 +56,8 @@ class AuthService:
                 else:
                     insert_text = text("INSERT INTO portal.referrals (email, referral_code, created_at) VALUES (:email, :referral, :created_at)")
                     db_session.execute(insert_text, {"email": login.email, "referral": login.referral, "created_at": datetime.now(timezone.utc)})
+                    slack_util = Slack()
+                    slack_util.send_message(f"New partner signup: {login.email} - {login.referral}")
                 
                 db_session.commit()
                 db_session.close()
