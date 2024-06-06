@@ -6,6 +6,7 @@ from app.utils.exceptions import PassthroughException
 
 from app.utils.pavo_api import PavoAPI
 from app.utils.airtable import AirTable
+from app.utils.slack import Slack
 
 class ApplicationService:
     
@@ -58,6 +59,10 @@ class ApplicationService:
             else:
                 recordData["custom_guid"] = airResponse["id"]
                 airTable = AirTable("Applications")
+
+                slack_util = Slack()
+                slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
+                slack_util.send_message(slack_message, "#portal-new-applications")
             
             airTable.update_record(airResponse["id"], recordData)
 
@@ -146,6 +151,10 @@ class ApplicationService:
         response = self.api.make_request("POST", url, body_data)
 
         if response.status_code == 204:
+            slack_util = Slack()
+            slack_message = f"Quote Accepted: {quote_uid}"
+            slack_util.send_message(slack_message, "#portal-accepted-quotes")
+
             return response
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
