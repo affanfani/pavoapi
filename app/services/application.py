@@ -155,14 +155,20 @@ class ApplicationService:
     # Get all applications for an Agency
     # ==============================================================================
     
-    def list_applications(self, agency_uid: str, skip: int = 0, limit: int = 15):
+    def list_applications(self, agency_uid: str, offset: int = 0, limit: int = 100, search: str = ""):
         
         url = "/applications/?agency_uid=" + agency_uid
 
         body_data = {
             "partnerUID": os.environ.get("PAVO_API_PARTNER"),
             "agencyUID": agency_uid,
+            "limit": limit,
+            "offset": offset,
+            "search": search,
         }
+
+        print(body_data)
+            
         # Make the GET request
         response = self.api.make_request("GETB", url, body_data)
 
