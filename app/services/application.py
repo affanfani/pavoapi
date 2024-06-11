@@ -36,6 +36,7 @@ class ApplicationService:
         else:
             airTable = AirTable("Applications")
             body_data = self.create_application_body_data(application, application_uid)
+            body_data["broker_email"] = session_data.email
             body_data_json = json.dumps(body_data)
             recordData["application"] = body_data_json
             recordData["broker_email"] = session_data.email

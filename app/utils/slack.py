@@ -11,11 +11,14 @@ class Slack:
         self.client = WebClient(token=os.environ.get("SLACK_TOKEN"))
     
     def send_message(self, message: str, channel: str = "#partner-signins"):
-        try:
-            response = self.client.chat_postMessage(
-                channel=channel,
-                text=message
-            )
-            print(f"Message sent: {response['ts']}")
-        except SlackApiError as e:
-            print(f"Error sending message: {e.response['error']}")
+        if os.environ.get("ENV") == "LOCAL":
+            print(f"Message would be sent: {message}")
+        else:
+            try:
+                response = self.client.chat_postMessage(
+                    channel=channel,
+                    text=message
+                )
+                print(f"Message sent: {response['ts']}")
+            except SlackApiError as e:
+                print(f"Error sending message: {e.response['error']}")
