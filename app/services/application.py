@@ -2,6 +2,7 @@ import requests, os, json
 from datetime import datetime, timedelta
 
 from app.schemas.application import ApplicationRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO
+from app.services.auth import AuthService
 from app.utils.exceptions import PassthroughException
 
 from app.utils.pavo_api import PavoAPI
@@ -165,7 +166,7 @@ class ApplicationService:
     # Get all applications for an Agency
     # ==============================================================================
     
-    def list_applications(self, agency_uid: str, skip: int = 0, limit: int = 15):
+    def list_applications(self, agency_uid: str, skip: int = 0, limit: int = 15, session_data = None):
         
         url = "/applications/?agency_uid=" + agency_uid
 
@@ -173,6 +174,11 @@ class ApplicationService:
             "partnerUID": os.environ.get("PAVO_API_PARTNER"),
             "agencyUID": agency_uid,
         }
+
+        auth_service = AuthService()
+        if auth_service.is_admin(session_data.email) == False:
+            body_data["broker_email"] = session_data.email
+        
         # Make the GET request
         response = self.api.make_request("GETB", url, body_data)
 
