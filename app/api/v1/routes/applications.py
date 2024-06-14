@@ -58,7 +58,13 @@ async def accept_quote(
     return applicationService.accept_quote(quote_uid)
 
 @router.get("/")
-async def list_applications(agency_uid: str, offset: int = 0, limit: int = 100, search: str = ""):
+async def list_applications(
+    agency_uid: str, 
+    offset: int = 0, 
+    limit: int = 100,
+    search: str = "",
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
     applicationService = ApplicationService()
 
-    return applicationService.list_applications(agency_uid, offset, limit, search)
+    return applicationService.list_applications(agency_uid, skip, limit, session_data)
