@@ -67,4 +67,4 @@ async def list_applications(
 ):
     applicationService = ApplicationService()
 
-    return applicationService.list_applications(agency_uid, skip, limit, session_data)
+    return applicationService.list_applications(agency_uid, offset, limit, search, session_data)
