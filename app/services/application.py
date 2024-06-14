@@ -176,9 +176,7 @@ class ApplicationService:
             "offset": offset,
             "search": search,
         }
-
-        print(body_data)
-            
+                    
         # Make the GET request
         response = self.api.make_request("GETB", url, body_data)
 
