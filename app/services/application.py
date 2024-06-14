@@ -365,12 +365,12 @@ def list_applications_response(agency_uid: str, applications: list) -> Applicati
             status = "cancelled"
         elif application["status"]["intentToCancel"] == True:
             status = "intentToCancel"
+        elif application["status"]["latePayment"] == True:
+            status = "latePayment"
         elif application["status"]["activated"] == True:
             status = "activated"
-        elif application["status"]["brokerSigned"] == True:
-            status = "brokerSigned"
-        elif application["status"]["insuredSigned"] == True:
-            status = "insuredSigned"
+        elif application["status"]["insuredSigned"] and application["status"]["brokerSigned"] == True:
+            status = "completed"
         elif application["status"]["quoteSelected"] == True:
             status = "quoteSelected"
         
@@ -398,10 +398,12 @@ def modify_application_response(data):
         body_data["status"] = "cancelled"
     elif agreementStatus == "intent_to_cancel":
         body_data["status"] = "intentToCancel"
+    elif agreementStatus == "late_payment":
+        body_data["status"] = "latePayment"
     elif agreementStatus == "activated":
         body_data["status"] = "activated"
     elif agreementStatus == "completed":
-        body_data["status"] = "brokerSigned"
+        body_data["status"] = "completed"
     elif agreementStatus == "insured_signed":
         body_data["status"] = "insuredSigned"
     else:
