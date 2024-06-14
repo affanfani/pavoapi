@@ -166,13 +166,16 @@ class ApplicationService:
     # Get all applications for an Agency
     # ==============================================================================
     
-    def list_applications(self, agency_uid: str, skip: int = 0, limit: int = 15, session_data = None):
+    def list_applications(self, agency_uid: str, offset: int = 0, limit: int = 100, search: str = "", session_data = None):
         
         url = "/applications/?agency_uid=" + agency_uid
 
         body_data = {
             "partnerUID": os.environ.get("PAVO_API_PARTNER"),
             "agencyUID": agency_uid,
+            "limit": limit,
+            "offset": offset,
+            "search": search,
         }
 
         auth_service = AuthService()
