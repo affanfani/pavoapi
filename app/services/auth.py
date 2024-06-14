@@ -7,6 +7,7 @@ from sqlalchemy import text
 from app.schemas.auth import LoginRequestDTO, TokenRequestDTO, TokenResponseDTO
 from app.utils.exceptions import BadRequestException
 from app.utils.slack import Slack
+from app.utils.airtable import AirTable
 
 from app.db.database import SessionLocalPortal
 from app.models.referrals import Referral
@@ -97,3 +98,10 @@ class AuthService:
         return TokenResponseDTO(
             session_token=resp.session_token
         )
+    
+    def is_admin(self, broker_email: str):
+        # Check if the user is an admin
+        airTable = AirTable("Agents")
+        record = airTable.search_record({"Email": broker_email})
+
+        return True if record["fields"]["Type"] == "Admin" else False
