@@ -166,18 +166,30 @@ class ApplicationService:
     # Get all applications for an Agency
     # ==============================================================================
     
-    def list_applications(self, agency_uid: str, offset: int = 0, limit: int = 100, count: bool = False, filters: dict = {}, session_data = None):
+    def list_applications(self, agency_uid: str, offset: int = 0, limit: int = 100, count: bool = False, search: str ="", status:str ="", provider:str = "", session_data = None):
         
         url = "/applications/?agency_uid=" + agency_uid
 
+        # Set the filters
+        filters = {}
+        if search != "":
+            filters["search"] = search
+        if status != "": 
+            filters["status"] = status
+        if provider != "":
+            filters["provider"] = provider
+
+        # set the body data
         body_data = {
             "partnerUID": os.environ.get("PAVO_API_PARTNER"),
             "agencyUID": agency_uid,
             "limit": limit,
             "offset": offset,
             "count": count,
-            "filters":filters
+            "filter": filters
         }
+
+        print(body_data)
 
         auth_service = AuthService()
         if auth_service.is_admin(session_data.email) == False:

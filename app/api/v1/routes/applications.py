@@ -63,9 +63,12 @@ async def list_applications(
     offset: int = 0,
     limit: int = 100,
     count: bool = False,
-    filters: dict = {},
+    search: str = "",
+    status: str = "",
+    provider: str = "",
+
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService()
 
-    return applicationService.list_applications(agency_uid, offset, limit, count, filters, session_data)
+    return applicationService.list_applications(agency_uid, offset, limit, count, search, status, provider, session_data)
