@@ -189,8 +189,6 @@ class ApplicationService:
             "filter": filters
         }
 
-        print(body_data)
-
         auth_service = AuthService()
         if auth_service.is_admin(session_data.email) == False:
             body_data["broker_email"] = session_data.email
