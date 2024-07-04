@@ -108,6 +108,8 @@ class AgencyService:
 
             signature = await self.signature(agency, data["uid"])
 
+            approved = True if agency.eoUpload == True else False
+
             airTable = AirTable("Agents")
             recordData = {
                 "Email": agency.agent.email, 
@@ -131,6 +133,7 @@ class AgencyService:
                 "Signature": signature["data"]["link"],
                 "DocumentID": signature["data"]["document_id"],
                 "Referral": referral_code,
+                "Approval": approved
             }
             
             airResponse = airTable.create_record(recordData)
