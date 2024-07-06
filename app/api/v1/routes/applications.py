@@ -61,11 +61,12 @@ async def accept_quote(
 async def list_applications(
     agency_uid: str, 
     offset: int = 0,
-    limit: int = 100,
-    count: bool = False,
     search: str = "",
     status: str = "",
     provider: str = "",
+    limit: int = 100,
+    count: bool = False,
+    
 
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
