@@ -67,7 +67,6 @@ async def list_applications(
     limit: int = 100,
     count: bool = False,
     
-
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService()
