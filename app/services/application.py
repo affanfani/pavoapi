@@ -177,6 +177,8 @@ class ApplicationService:
         if status != "": 
             if status == "intentToCancel":
                 filters["status"] = "intent_to_cancel"
+            elif status == "quoteSelected":
+                filters["status"] = "created"
             elif status == "latePayment":
                 filters["status"] = "late_payment"
             elif status == "insuredSigned":
