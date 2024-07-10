@@ -175,7 +175,15 @@ class ApplicationService:
         if search != "":
             filters["search"] = search
         if status != "": 
-            filters["status"] = status
+            if status == "intentToCancel":
+                filters["status"] = "intent_to_cancel"
+            elif status == "quoteSelected":
+                filters["status"] = "created"
+            elif status == "latePayment":
+                filters["status"] = "late_payment"
+            elif status == "insuredSigned":
+                filters["status"] = "insured_signed"
+            else: filters["status"] = status
         if provider != "":
             filters["provider"] = provider
 
@@ -402,7 +410,8 @@ def modify_application_response(data):
         body_data["insured"].pop("addresses", None)
 
     agreementStatus = body_data.get("agreementStatus", None)
-    print(agreementStatus)
+    
+    # Status name change
     if agreementStatus is None:
         body_data["status"] = "created"
     elif agreementStatus == "cancelled":
