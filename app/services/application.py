@@ -9,6 +9,9 @@ from app.utils.pavo_api import PavoAPI
 from app.utils.airtable import AirTable
 from app.utils.slack import Slack
 
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+
 class ApplicationService:
     
     def __init__(self):
@@ -459,3 +462,18 @@ def modify_application_response(data):
     
     return body_data
         
+
+def get_applications_by_status(self):
+
+    db_url = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+    engine = create_engine(db_url)
+    Session = sessionmaker(bind=engine)
+    db_session = Session()
+
+    sql_text = text("SELECT referral_id, email, referral_code FROM portal.referrals WHERE email = :email ORDER BY created_at DESC LIMIT 1")
+    response = db_session.execute(sql_text, {"email": login.email, "referral": login.referral}).fetchone()
+
+    db_session.commit()
+    db_session.close()
+
+    return
