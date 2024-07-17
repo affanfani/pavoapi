@@ -54,8 +54,8 @@ class PaymentService:
                 fees = await self.get_transaction_fees(application.quote_terms["due_at_signing"])
 
                 total = {
-                    "cc": application.quote_terms["due_at_signing"] + fees["cc"],
-                    "ach": application.quote_terms["due_at_signing"] + fees["ach"]
+                    "cc": application.quote_terms["due_at_signing"] + fees["creditCardPayerFee"],
+                    "ach": application.quote_terms["due_at_signing"] + fees["achPayerFee"]
                 }
 
                 payment_details = {
