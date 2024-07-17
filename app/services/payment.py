@@ -31,11 +31,12 @@ class PaymentService:
             print(application_uid)
     
             sql_text = text("""
-                SELECT app.application_uid, isd.insured_name, qte.external_identifiers, pro.short_name, qte.quote_terms
+                SELECT app.application_uid, isd.insured_name, qte.external_identifiers, pro.short_name, qte.quote_terms, apy.transaction_id
                 FROM funnel.application as app
                 INNER JOIN reference.insured as isd ON app.insured_uid = isd.insured_uid
                 INNER JOIN funnel.quote as qte ON qte.application_uid = app.application_uid
                 INNER JOIN reference.provider as pro ON qte.provider_uid = pro.provider_uid
+                LEFT OUTER JOIN mapping.application_payments as apy ON app.application_uid = apy.application_uid
                 WHERE app.application_uid = :application_uid
                 AND qte.accepted = TRUE
             """)
@@ -68,6 +69,9 @@ class PaymentService:
                     "application_uid": application.application_uid,
                     "insured": application.insured_name,
                     "provider": application.short_name,
+                    "down_payment_completed": True if application.transaction_id else False,
+                    "set_payments": False,
+                    "set_payments_completed": False,
                     "financing_details": financing_details,
                     "payment_details": payment_details,
                 }
