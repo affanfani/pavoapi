@@ -24,7 +24,6 @@ class PaymentRequestDTO(BaseDTO):
     application_uid: str
     payment_type: str
     payment_method: str
-    amount: float
     credit_card: Optional[CreditCardDTO] = None
     bank_account: Optional[BankAccountDTO] = None
     notes: Optional[str] = None
