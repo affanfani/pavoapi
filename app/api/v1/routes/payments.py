@@ -14,7 +14,17 @@ async def create_payment(
 ):
     paymentService = PaymentService()
 
-    response = await paymentService.down_payment(payment)
+    response = await paymentService.make_down_payment(payment)
+
+    return response
+
+@router.get("/{application_uid}/")
+async def get_payment_information(
+    application_uid: str,
+):
+    paymentService = PaymentService()
+
+    response = await paymentService.get_payment_information(application_uid)
 
     return response
 
