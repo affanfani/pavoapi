@@ -21,7 +21,54 @@ class PaymentService:
         self.payment = None
         self.api = EPayAPI()
 
-    async def down_payment(self, payment: PaymentRequestDTO):
+    async def get_payment_information(self, application_uid):
+            
+            db_url = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+            engine = create_engine(db_url)
+            Session = sessionmaker(bind=engine)
+            db_session = Session()
+
+            print(application_uid)
+    
+            sql_text = text("""
+                SELECT app.application_uid, isd.insured_name, qte.external_identifiers, pro.short_name, qte.quote_terms
+                FROM funnel.application as app
+                INNER JOIN reference.insured as isd ON app.insured_uid = isd.insured_uid
+                INNER JOIN funnel.quote as qte ON qte.application_uid = app.application_uid
+                INNER JOIN reference.provider as pro ON qte.provider_uid = pro.provider_uid
+                WHERE app.application_uid = :application_uid
+                AND qte.accepted = TRUE
+            """)
+            
+            application = db_session.execute(sql_text, {"application_uid": application_uid}).fetchone()
+            print(application)
+    
+            if application:
+                financing_details = {
+                    "down_payment": application.quote_terms["due_at_signing"],
+                    "amount_financed": application.quote_terms["amount_financed"],
+                    "number_of_payments": application.quote_terms["number_of_payments"],
+                    "monthly_payment": application.quote_terms["payment_amount"]
+                }
+
+                fees = await self.get_transaction_fees(application.quote_terms["due_at_signing"])
+
+                payment_details = {
+                    "amount": application.quote_terms["due_at_signing"],
+                    "fees": fees
+                }
+                
+                return {
+                    "application_uid": application.application_uid,
+                    "insured": application.insured_name,
+                    "provider": application.short_name,
+                    "financing_details": financing_details,
+                    "payment_details": payment_details,
+                }
+            else:
+                return None
+    
+    async def make_down_payment(self, payment: PaymentRequestDTO):
         
         self.payment = payment
 
