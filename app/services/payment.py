@@ -85,7 +85,16 @@ class PaymentService:
 
         application_uid = payment.application_uid
         
-        sql_text = text("SELECT isd.insured_name as insured_name, isd.contact->>'email' as email FROM reference.insured as isd INNER JOIN funnel.application as app ON isd.insured_uid = app.insured_uid WHERE app.application_uid = :application_uid LIMIT 1")
+        sql_text = text(
+            """
+            SELECT isd.insured_name as insured_name, isd.contact->>'email' as email, quo.quote_terms
+            FROM reference.insured as isd 
+            INNER JOIN funnel.application as app ON isd.insured_uid = app.insured_uid 
+            INNER JOIN funnel.quote as quo ON quo.application_uid = app.application_uid
+            WHERE app.application_uid = :application_uid 
+            AND quo.accepted = TRUE
+            LIMIT 1
+            """)
         application = db_session.execute(sql_text, {"application_uid": application_uid}).fetchone()
 
         token = self.create_token(application)
@@ -94,7 +103,7 @@ class PaymentService:
         if self.validate_token(token_id):
             body_data = {
                 "payer": application.insured_name,
-                "amount": payment.amount,
+                "amount": application.quote_terms["due_at_signing"],
                 "emailAddress": application.email,
                 "tokenId": token_id,
                 "sendReceipt": True
@@ -114,7 +123,7 @@ class PaymentService:
                 params = {
                     "application_uid": application_uid,
                     "transaction_id": transaction_id,
-                    "payment_amount": payment.amount,
+                    "payment_amount": application.quote_terms["due_at_signing"],
                     "fees": None
                 }
                 
