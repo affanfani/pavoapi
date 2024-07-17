@@ -55,7 +55,8 @@ class PaymentService:
 
                 payment_details = {
                     "amount": application.quote_terms["due_at_signing"],
-                    "fees": fees
+                    "fees": fees,
+                    "total": application.quote_terms["due_at_signing"] + fees["total"],
                 }
                 
                 return {
