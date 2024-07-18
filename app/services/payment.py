@@ -28,8 +28,6 @@ class PaymentService:
             Session = sessionmaker(bind=engine)
             db_session = Session()
 
-            print(application_uid)
-    
             sql_text = text("""
                 SELECT app.application_uid, isd.insured_name, qte.external_identifiers, pro.short_name, qte.quote_terms, apy.transaction_id
                 FROM funnel.application as app
@@ -42,8 +40,7 @@ class PaymentService:
             """)
             
             application = db_session.execute(sql_text, {"application_uid": application_uid}).fetchone()
-            print(application)
-    
+            
             if application:
                 financing_details = {
                     "down_payment": application.quote_terms["due_at_signing"],
