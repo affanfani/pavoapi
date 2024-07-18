@@ -4,7 +4,7 @@ import os
 from datetime import datetime
 
 from app.schemas.payment import PaymentRequestDTO
-from app.utils.exceptions import PassthroughException
+from app.utils.exceptions import PassthroughException, BadRequestException
 from app.utils.slack import Slack
 from app.utils.epay_api import EPayAPI
 
@@ -97,11 +97,15 @@ class PaymentService:
             LIMIT 1
             """)
         application = db_session.execute(sql_text, {"application_uid": application_uid}).fetchone()
+        
+        token_response = self.create_token(application)
+        if token_response.status_code != 201:
+            raise PassthroughException(status_code=token_response.status_code, detail=token_response.json()["message"])
 
-        token = self.create_token(application)
-        token_id = token.headers["Location"].split("/")[-1]
+        token_id = token_response.headers["Location"].split("/")[-1]
 
-        if self.validate_token(token_id):
+        validation_response = self.validate_token(token_id)
+        if validation_response.status_code == 200:
             body_data = {
                 "payer": application.insured_name,
                 "amount": application.quote_terms["due_at_signing"],
@@ -114,6 +118,10 @@ class PaymentService:
                 body_data["comments"] = payment.notes
 
             response = self.api.make_request("POST", "/transactions", body_data)
+            
+            if response.status_code != 201:
+                raise PassthroughException(status_code=response.status_code, detail=response.json()["message"])
+            
             transaction_id = response.headers["Location"].split("/")[-1]
 
             try:
@@ -139,7 +147,7 @@ class PaymentService:
             return True
 
         else:
-            return PassthroughException("Token validation failed")
+            raise PassthroughException(status_code=validation_response.status_code, detail="Token validation failed")
 
     def create_token(self, application):
         body_data = {
@@ -172,7 +180,7 @@ class PaymentService:
     
     def validate_token(self, token_id):
         response = self.api.make_request("GET", f"/tokens/{token_id}")
-        return True if response.status_code == 200 else False
+        return response
 
     async def get_transaction_fees(self, amount):
         response = self.api.make_request("GET", f"/transactionFees?amount={amount}")
