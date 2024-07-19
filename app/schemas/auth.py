@@ -10,6 +10,7 @@ class LoginRequestDTO(BaseDTO):
 
 class TokenRequestDTO(BaseDTO):
     token: str
+    tokenType: str
 
 # RESPONSE SCHEMAS
 # ===================================================================================================

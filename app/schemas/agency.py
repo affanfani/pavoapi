@@ -16,6 +16,7 @@ class AgencyDataDTO(BaseDTO):
     annualVolume: str
     annualPremium: str
     opt: str
+    eoUpload: bool
 
 class InviteDTO(BaseDTO):
     name: str

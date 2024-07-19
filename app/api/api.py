@@ -6,6 +6,7 @@ from .v1.routes import (
     agencies,
     auth,
     applications,
+    payments,
     session,
 )
 
@@ -24,3 +25,4 @@ router_v1_secured.include_router(session.router, prefix="/session", tags=["sessi
 # =============================================================================
 router_v1_public = APIRouter()
 router_v1_public.include_router(auth.router, prefix="/auth", tags=["authorization"])
+router_v1_public.include_router(payments.router, prefix="/payments", tags=["payments"])

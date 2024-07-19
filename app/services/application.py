@@ -2,10 +2,12 @@ import requests, os, json
 from datetime import datetime, timedelta
 
 from app.schemas.application import ApplicationRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO
+from app.services.auth import AuthService
 from app.utils.exceptions import PassthroughException
 
 from app.utils.pavo_api import PavoAPI
 from app.utils.airtable import AirTable
+from app.utils.slack import Slack
 
 class ApplicationService:
     
@@ -35,6 +37,7 @@ class ApplicationService:
         else:
             airTable = AirTable("Applications")
             body_data = self.create_application_body_data(application, application_uid)
+            body_data["broker_email"] = session_data.email
             body_data_json = json.dumps(body_data)
             recordData["application"] = body_data_json
             recordData["broker_email"] = session_data.email
@@ -58,6 +61,10 @@ class ApplicationService:
             else:
                 recordData["custom_guid"] = airResponse["id"]
                 airTable = AirTable("Applications")
+
+                slack_util = Slack()
+                slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
+                slack_util.send_message(slack_message, "#portal-new-applications")
             
             airTable.update_record(airResponse["id"], recordData)
 
@@ -146,6 +153,10 @@ class ApplicationService:
         response = self.api.make_request("POST", url, body_data)
 
         if response.status_code == 204:
+            slack_util = Slack()
+            slack_message = f"Quote Accepted: {quote_uid}"
+            slack_util.send_message(slack_message, "#portal-accepted-quotes")
+
             return response
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
@@ -155,14 +166,41 @@ class ApplicationService:
     # Get all applications for an Agency
     # ==============================================================================
     
-    def list_applications(self, agency_uid: str, skip: int = 0, limit: int = 15):
+    def list_applications(self, agency_uid: str, offset: int = 0, limit: int = 100, count: bool = False, search: str ="", status:str ="", provider:str = "", session_data = None):
         
         url = "/applications/?agency_uid=" + agency_uid
 
+        # Set the filters
+        filters = {}
+        if search != "":
+            filters["search"] = search
+        if status != "": 
+            if status == "intentToCancel":
+                filters["status"] = "intent_to_cancel"
+            elif status == "quoteSelected":
+                filters["status"] = "created"
+            elif status == "latePayment":
+                filters["status"] = "late_payment"
+            elif status == "insuredSigned":
+                filters["status"] = "insured_signed"
+            else: filters["status"] = status
+        if provider != "":
+            filters["provider"] = provider
+
+        # set the body data
         body_data = {
             "partnerUID": os.environ.get("PAVO_API_PARTNER"),
             "agencyUID": agency_uid,
+            "limit": limit,
+            "offset": offset,
+            "count": count,
+            "filter": filters
         }
+
+        auth_service = AuthService()
+        if auth_service.is_admin(session_data.email) == False:
+            body_data["broker_email"] = session_data.email
+        
         # Make the GET request
         response = self.api.make_request("GETB", url, body_data)
 
@@ -218,7 +256,7 @@ class ApplicationService:
                 },
                 "intermediaries": [],
                 "policyNumber": policy.policy_number,
-                "lob": policy.lob,
+                "lob": policy.lob_uid,
                 "policyTerm": policy.policy_term,
                 "effectiveDate": policy.effective_date,
                 "expirationDate": policy.expiration_date,
@@ -232,16 +270,22 @@ class ApplicationService:
                 "customGUID": policy.custom_guid
             }
 
-            # convert policy fees to a list of dictionaries
-            policy_data["fees"].append({"type": "Policy Fee", "amount": policy.fees.policyFee})
-            policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
-            policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
-            
-            if policy.intermediary_uid not in ["0", "1"]:
-                policy_data["intermediaries"].append({
-                    "uid": policy.intermediary_uid,
-                    "placement": 1
-                }) 
+            policy_data["fees"] = {
+                "taxStampFee": {
+                    "amount": policy.fees.policyFee
+                },
+                "policyFee": {
+                    "amount": policy.fees.taxStampFee
+                },
+                "brokerFee": {
+                    "amount": policy.fees.brokerFee
+                }
+            }
+
+            policy_data["intermediaries"].append({
+                "uid": policy.intermediary_uid,
+                "placement": 1
+            }) 
 
             body_data["policies"].append(policy_data)
 
@@ -262,7 +306,7 @@ class ApplicationService:
         }
 
         for policy in application.policies:
-            response_policy = get_policy_by_lob(response["policies"], policy.lob)
+            response_policy = get_policy_by_lob(response["policies"], policy.lob_uid)
             
             effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
             expiration_date = response_policy["expirationDate"]
@@ -272,30 +316,37 @@ class ApplicationService:
                     "uid": response_policy["carrierUID"]
                 },
                 "intermediaries": [],
-                "lob": policy.lob,
+                "lob": policy.lob_uid,
                 "effectiveDate": effective_date.isoformat()[:10],
                 "expirationDate": expiration_date,
                 "premium": policy.premium,
                 "description": policy.description,
-                "fees": [],
+                "fees": {},
             }
 
             if hasattr(policy_data, "intermediaries"):
                 policy_data["intermediaries"] = [{"uid": response_policy["intermediaryUID"]}]
 
-            # convert policy fees to a list of dictionaries
-            policy_data["fees"].append({"type": "Policy Fee", "amount": policy.fees.policyFee})
-            policy_data["fees"].append({"type": "Tax or Stamp Fee", "amount": policy.fees.taxStampFee})
-            policy_data["fees"].append({"type": "Broker Fee", "amount": policy.fees.brokerFee})
+            policy_data["fees"] = {
+                "taxStampFee": {
+                    "amount": policy.fees.policyFee
+                },
+                "policyFee": {
+                    "amount": policy.fees.taxStampFee
+                },
+                "brokerFee": {
+                    "amount": policy.fees.brokerFee
+                }
+            }
             
             body_data["policies"].append(policy_data)
 
         return body_data
 
-def get_policy_by_lob(policies, lob):
+def get_policy_by_lob(policies, lob_uid):
         
         for policy in policies:
-            if policy["lob"] == lob:
+            if policy["lobUID"] == lob_uid:
                 return policy
         
         return None
@@ -333,12 +384,12 @@ def list_applications_response(agency_uid: str, applications: list) -> Applicati
             status = "cancelled"
         elif application["status"]["intentToCancel"] == True:
             status = "intentToCancel"
+        elif application["status"]["latePayment"] == True:
+            status = "latePayment"
         elif application["status"]["activated"] == True:
             status = "activated"
-        elif application["status"]["brokerSigned"] == True:
-            status = "brokerSigned"
-        elif application["status"]["insuredSigned"] == True:
-            status = "insuredSigned"
+        elif application["status"]["insuredSigned"] and application["status"]["brokerSigned"] == True:
+            status = "completed"
         elif application["status"]["quoteSelected"] == True:
             status = "quoteSelected"
         
@@ -359,17 +410,20 @@ def modify_application_response(data):
         body_data["insured"].pop("addresses", None)
 
     agreementStatus = body_data.get("agreementStatus", None)
-    print(agreementStatus)
+    
+    # Status name change
     if agreementStatus is None:
         body_data["status"] = "created"
     elif agreementStatus == "cancelled":
         body_data["status"] = "cancelled"
     elif agreementStatus == "intent_to_cancel":
         body_data["status"] = "intentToCancel"
+    elif agreementStatus == "late_payment":
+        body_data["status"] = "latePayment"
     elif agreementStatus == "activated":
         body_data["status"] = "activated"
     elif agreementStatus == "completed":
-        body_data["status"] = "brokerSigned"
+        body_data["status"] = "completed"
     elif agreementStatus == "insured_signed":
         body_data["status"] = "insuredSigned"
     else:
@@ -378,6 +432,9 @@ def modify_application_response(data):
     
     for policy in body_data["policies"]:
         
+        policy["lobUID"] = policy["lob"]
+        policy.pop("lob", None)
+
         carrier = policy["carrier"]
         policy["carrierUID"] = carrier["uid"]
         policy.pop("carrier", None)
@@ -388,16 +445,15 @@ def modify_application_response(data):
                 policy["intermediaryUID"] = intermediaries[0]["uid"] if len(intermediaries) > 0 else None
                 policy.pop("intermediaries", None)
         
+        policy_fee = policy["fees"]["policyFee"]["amount"] if "policyFee" in policy["fees"] else 0
+        tax_stamp_fee = policy["fees"]["taxStampFee"]["amount"] if "taxStampFee" in policy["fees"] else 0
+        broker_fee = policy["fees"]["brokerFee"]["amount"] if "brokerFee" in policy["fees"] else 0
+
         fees = {
-            "policyFee": 0,
-            "taxStampFee": 0,
-            "brokerFee": 0
+            "policyFee": policy_fee,
+            "taxStampFee": tax_stamp_fee,
+            "brokerFee": broker_fee
         }
-    
-        for fee in policy["fees"]:
-            fees["policyFee"] = fee["amount"] if fee["type"] == "Policy Fee" else fees["policyFee"]
-            fees["taxStampFee"] = fee["amount"] if fee["type"] == "Tax or Stamp Fee" else fees["taxStampFee"]
-            fees["brokerFee"] = fee["amount"] if fee["type"] == "Broker Fee" else fees["brokerFee"]
         
         policy["fees"] = fees
     

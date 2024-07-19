@@ -6,6 +6,8 @@ from sqlalchemy import text
 
 from app.schemas.auth import LoginRequestDTO, TokenRequestDTO, TokenResponseDTO
 from app.utils.exceptions import BadRequestException
+from app.utils.slack import Slack
+from app.utils.airtable import AirTable
 
 from app.db.database import SessionLocalPortal
 from app.models.referrals import Referral
@@ -17,9 +19,6 @@ class AuthService:
     
     def __init__(self):
         print("AuthService initialized")
-        print(f"ENV: {os.getenv('ENV')}")
-        print(f"STYTCH_PROJECT_ID: {os.getenv('STYTCH_PROJECT_ID')}")
-        print(f"STYTCH_SECRET: {os.getenv('STYTCH_SECRET')}")
         
         self.client = stytch.Client(
             project_id=os.environ.get("STYTCH_PROJECT_ID"),
@@ -32,6 +31,10 @@ class AuthService:
             # If email is not provided, raise BadRequestException
             raise BadRequestException("Email is required")
         else: 
+            slack_util = Slack()
+            slack_message = f"New portal Login: {login.email}"
+            slack_util.send_message(slack_message, "#portal-login")
+            
             db_url = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
             engine = create_engine(db_url)
             Session = sessionmaker(bind=engine)
@@ -56,6 +59,8 @@ class AuthService:
                 else:
                     insert_text = text("INSERT INTO portal.referrals (email, referral_code, created_at) VALUES (:email, :referral, :created_at)")
                     db_session.execute(insert_text, {"email": login.email, "referral": login.referral, "created_at": datetime.now(timezone.utc)})
+                    slack_util = Slack()
+                    slack_util.send_message(f"New partner signup: {login.email} - {login.referral}")
                 
                 db_session.commit()
                 db_session.close()
@@ -72,13 +77,32 @@ class AuthService:
         if token.token is None:
             # If token is not provided, raise BadRequestException
             raise BadRequestException("Token is required")
-        else: 
+        else:
             # If token is provided, retrieve session token through Stytch
-            resp = self.client.magic_links.authenticate(
-                token=token.token,
-                session_duration_minutes=240
-            )
+            
+            # If tokenType is google
+            if token.tokenType == "oauth":
+                resp = self.client.oauth.authenticate(
+                    token=token.token,
+                    session_duration_minutes=240
+                )
+                slack_util = Slack()
+                slack_message = f"New portal Login (SSO): {resp.user.emails[0].email}"
+                slack_util.send_message(slack_message, "#portal-login")
+            # Else do magic link
+            else:
+                resp = self.client.magic_links.authenticate(
+                    token=token.token,
+                    session_duration_minutes=240
+                )
         
         return TokenResponseDTO(
             session_token=resp.session_token
         )
+    
+    def is_admin(self, broker_email: str):
+        # Check if the user is an admin
+        airTable = AirTable("Agents")
+        record = airTable.search_record({"Email": broker_email})
+
+        return True if record["fields"]["Type"] == "Admin" else False

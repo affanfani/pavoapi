@@ -7,6 +7,7 @@ from app.utils.exceptions import PassthroughException
 from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
+from app.utils.slack import Slack
 
 from app.db.database import SessionLocalPortal
 from app.models.referrals import Referral
@@ -99,7 +100,15 @@ class AgencyService:
         if response.status_code == 200:
             data = response.json()
 
+            slack_util = Slack()
+            slack_message = f"New Agency Created: {agency.name} - {agency.agent.email}"
+            if referral:
+                slack_message += f" - Referral: {referral_code}"
+            slack_util.send_message(slack_message, "#new-agencies")
+
             signature = await self.signature(agency, data["uid"])
+
+            approved = True if agency.eoUpload == True else False
 
             airTable = AirTable("Agents")
             recordData = {
@@ -123,6 +132,8 @@ class AgencyService:
                 "OptOut": True if agency.opt == "Out" else False,
                 "Signature": signature["data"]["link"],
                 "DocumentID": signature["data"]["document_id"],
+                "Referral": referral_code,
+                "Approval": approved
             }
             
             airResponse = airTable.create_record(recordData)
