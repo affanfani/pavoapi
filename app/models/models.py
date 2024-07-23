@@ -2,6 +2,11 @@
 # =====================================================================
 
 from app.models import (
+    agencies,
+    users,
     referrals,
+    roles,
+    agency_users,
+    user_roles,
 )
 

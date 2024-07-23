@@ -15,8 +15,8 @@ class AgencyDataDTO(BaseDTO):
     employees: int
     annualVolume: str
     annualPremium: str
-    opt: str
-    eoUpload: bool
+    eoFileName: str
+    signatureFileName: str
 
 class InviteDTO(BaseDTO):
     name: str
@@ -47,15 +47,12 @@ class UserUpdateRequestDTO(BaseDTO):
     
 class AgencyResponseDTO(AgencyDataDTO):
     agencyUID: str
-    signatureURL: str
-
 
 # Function to convert a request DTO to a response DTO
-def convert_request_to_response(request_dto: AgencyRequestDTO, agency_uid: str, signature_url) -> AgencyResponseDTO:
+def convert_request_to_response(request_dto: AgencyRequestDTO, agency_uid: str) -> AgencyResponseDTO:
     # Convert the request DTO to a dictionary and add the AgencyUID
     response_data = request_dto.model_dump()
     response_data["agencyUID"] = agency_uid
-    response_data["signatureURL"] = signature_url
     
     # Create an AgencyResponseDTO instance from the dictionary
     response_dto = AgencyResponseDTO.model_validate(response_data)

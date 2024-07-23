@@ -11,6 +11,9 @@ from app.utils.slack import Slack
 
 from app.db.database import SessionLocalPortal
 from app.models.referrals import Referral
+from app.models.agencies import Agency
+from app.models.users import User
+from app.models.agency_users import AgencyUser
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -106,11 +109,65 @@ class AgencyService:
                 slack_message += f" - Referral: {referral_code}"
             slack_util.send_message(slack_message, "#new-agencies")
 
-            signature = await self.signature(agency, data["uid"])
+            approved = True if agency.eoFileName is not None else False
 
-            approved = True if agency.eoUpload == True else False
+            agency_data = {
+                "agency_uid": data["uid"],
+                "name": agency.name,
+                "license_number": agency.license,
+                "license_state": agency.licenseState,
+                "address": agency.address.address1,
+                "city": agency.address.city,
+                "state": agency.address.state,
+                "zip": agency.address.zip,
+                "phone": agency.agent.phone,
+                "years_in_business": agency.yearsInBusiness,
+                "employees": agency.employees,
+                "annual_volume": agency.annualVolume,
+                "annual_premiums": agency.annualPremium,
+                "eo_file": agency.eoFileName,
+            }
 
-            airTable = AirTable("Agents")
+            # create agency record
+            db_session = Session()
+            new_agency = Agency(**agency_data)
+            db_session.add(new_agency)
+            db_session.flush()
+            agency_id = new_agency.id
+            print(f"Agency ID: {agency_id}")
+            db_session.commit()
+
+            user_data = {
+                "name": agency.agent.name,
+                "email": agency.agent.email,
+                "signature_file": agency.signatureFileName,
+            }
+
+            # create user record
+            db_session = Session()
+            new_user = User(**user_data)
+            db_session.add(new_user)
+            db_session.flush()
+            user_id = new_user.id
+            print(f"User ID: {user_id}")
+            db_session.commit()
+
+            agency_user_data = {
+                "agency_id": agency_id,
+                "user_id": user_id,
+            }
+            print(f"Agency User Data: {agency_user_data}")
+
+            # create agency_user record
+            db_session = Session()
+            new_agency_user = AgencyUser(**agency_user_data)
+            db_session.add(new_agency_user)
+            db_session.commit()
+
+            
+            
+            #airTable = AirTable("Agents")
+            '''
             recordData = {
                 "Email": agency.agent.email, 
                 "Name": agency.agent.name,  
@@ -135,10 +192,10 @@ class AgencyService:
                 "Referral": referral_code,
                 "Approval": approved
             }
+            '''
+            #airResponse = airTable.create_record(recordData)
             
-            airResponse = airTable.create_record(recordData)
-            
-            return convert_request_to_response(agency, data["uid"], signature["data"]["link"])
+            return convert_request_to_response(agency, data["uid"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, f"Failed to create agency, PAVO API Response: {response.text}")
