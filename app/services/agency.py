@@ -209,12 +209,13 @@ class AgencyService:
         print(f"Agency UID: {agency_uid}")
         print("Get Users")
         agency_users = self.db.query(User, AgencyUser, Agency).join(
-            AgencyUser, User.id == AgencyUser.user_id,
+            AgencyUser, User.id == AgencyUser.user_id
+        ).join(
             Agency, Agency.id == AgencyUser.agency_id
         ).filter(
             Agency.agency_uid == agency_uid
         ).all()
-         
+                
         print(f"Agency Users: {agency_users}")
         
         airTable = AirTable("Agents")
