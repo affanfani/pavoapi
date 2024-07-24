@@ -15,7 +15,7 @@ class AgencyDataDTO(BaseDTO):
     employees: int
     annualVolume: str
     annualPremium: str
-    eoFileName: str
+    eoFileName: Optional[str] = None
     signatureFileName: str
 
 class InviteDTO(BaseDTO):
