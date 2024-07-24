@@ -14,7 +14,7 @@ async def create_payment(
 ):
     paymentService = PaymentService()
 
-    response = await paymentService.make_down_payment(payment)
+    response = await paymentService.make_payment(payment)
 
     return response
 

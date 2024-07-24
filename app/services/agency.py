@@ -9,7 +9,8 @@ from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
 
-from app.db.database import SessionLocalPortal
+from app.db.database import SessionLocal
+from sqlalchemy.orm import Session, aliased, contains_eager
 from app.models.referrals import Referral
 from app.models.agencies import Agency
 from app.models.users import User
@@ -20,39 +21,8 @@ from sqlalchemy.orm import sessionmaker
 
 class AgencyService:
     
-    def __init__(self):
-        self = self
-
-    async def signature(self, agency: AgencyDataDTO, agency_uid: str):
-        
-        signatureUtil = ESignature()
-        parameters = await signatureUtil.get_signnow_parameters()
-        signatureUtil.configure(parameters)
-        token = signatureUtil.create_access_token(parameters)
-        print(f"Token: {token}")
-
-        tmp_file_path = await signatureUtil.create_tmp_file(agency_uid)
-        
-        doc_id = signatureUtil.upload_document(token["access_token"], tmp_file_path)
-
-        try:
-            os.remove(tmp_file_path)
-        except OSError as e:
-            print(f"Error: {e.strerror} - {e.filename}")
-        
-        signer_role = "Signer"
-        doc_payload = self.build_signature_payload(agency, signer_role)
-        
-        put_doc_response = signatureUtil.update_document(token["access_token"], doc_id['id'], doc_payload)
-        document_data = signatureUtil.get_document(token["access_token"], doc_id['id'])
-        role_id = document_data['roles'][0]['unique_id']
-
-        embed_invite = signatureUtil.create_embed_invites(token["access_token"], document_data['id'], role_id, agency.agent.email, agency.agent.name)
-        
-        embed_link = signatureUtil.get_embed_link(token["access_token"], document_data['id'], embed_invite['data'][0]['id'])
-        embed_link['data']['document_id'] = document_data['id']
-
-        return embed_link
+    def __init__(self, db: Session):
+        self.db = db
         
     async def create(self, agency: AgencyDataDTO):
         
@@ -62,21 +32,15 @@ class AgencyService:
             'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
         }
 
-        db_url = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
-        engine = create_engine(db_url)
-        Session = sessionmaker(bind=engine)
-        db_session = Session()
-
         sql_text = text("SELECT referral_id, email, referral_code FROM portal.referrals WHERE email = :email ORDER BY created_at DESC LIMIT 1")
-        referral = db_session.execute(sql_text, {"email": agency.agent.email}).fetchone()
+        referral = self.db.execute(sql_text, {"email": agency.agent.email}).fetchone()
         
         if referral:
             referral_code = referral.referral_code
         else:
             referral_code = None
 
-        db_session.commit()
-        db_session.close()
+        self.db.commit()
         
         body_data = {
             "name": agency.name,
@@ -129,13 +93,12 @@ class AgencyService:
             }
 
             # create agency record
-            db_session = Session()
             new_agency = Agency(**agency_data)
-            db_session.add(new_agency)
-            db_session.flush()
+            self.db.add(new_agency)
+            self.db.flush()
             agency_id = new_agency.id
             print(f"Agency ID: {agency_id}")
-            db_session.commit()
+            self.db.commit()
 
             user_data = {
                 "name": agency.agent.name,
@@ -144,13 +107,12 @@ class AgencyService:
             }
 
             # create user record
-            db_session = Session()
             new_user = User(**user_data)
-            db_session.add(new_user)
-            db_session.flush()
+            self.db.add(new_user)
+            self.db.flush()
             user_id = new_user.id
             print(f"User ID: {user_id}")
-            db_session.commit()
+            self.db.commit()
 
             agency_user_data = {
                 "agency_id": agency_id,
@@ -159,15 +121,11 @@ class AgencyService:
             print(f"Agency User Data: {agency_user_data}")
 
             # create agency_user record
-            db_session = Session()
             new_agency_user = AgencyUser(**agency_user_data)
-            db_session.add(new_agency_user)
-            db_session.commit()
-
+            self.db.add(new_agency_user)
+            self.db.commit()
             
-            
-            #airTable = AirTable("Agents")
-            '''
+            airTable = AirTable("Agents")
             recordData = {
                 "Email": agency.agent.email, 
                 "Name": agency.agent.name,  
@@ -185,15 +143,10 @@ class AgencyService:
                 "Employees": agency.employees,
                 "AnnualVolume": agency.annualVolume,
                 "AnnualPremiums": agency.annualPremium,
-                "OptIn": True if agency.opt == "In" else False,
-                "OptOut": True if agency.opt == "Out" else False,
-                "Signature": signature["data"]["link"],
-                "DocumentID": signature["data"]["document_id"],
                 "Referral": referral_code,
                 "Approval": approved
             }
-            '''
-            #airResponse = airTable.create_record(recordData)
+            airResponse = airTable.create_record(recordData)
             
             return convert_request_to_response(agency, data["uid"])
         else:
@@ -201,13 +154,45 @@ class AgencyService:
             raise PassthroughException(response.status_code, f"Failed to create agency, PAVO API Response: {response.text}")
 
     def create_user(self, invites):
+        agency = self.db.query(Agency).filter_by(agency_uid=invites.agencyUID).first()
+        print(f"Agency ID: {agency.id}")
         # loop through the invites
         for invite in invites.invites:
-            # add each invite to airtable for Agents
-            airTable = AirTable("Agents")
-            record = airTable.search_record({"UID": invites.agencyUID, "Email": invite.email})
-            
-            if record is None:
+            print(f"Invite: {invite}")
+            agencyUser = aliased(AgencyUser)
+            user = self.db.query(User).join(
+                agencyUser, User.id == agencyUser.user_id
+            ).options(
+                contains_eager(User.agency_users, alias=agencyUser)
+            ).filter(
+                agencyUser.agency_id == agency.id, User.email == invite.email
+            ).first()
+
+            print(f"User: {user}")
+            if user is None:
+                user_data = {
+                    "name": invite.name,
+                    "email": invite.email,
+                }
+                new_user = User(**user_data)
+                self.db.add(new_user)
+                self.db.flush()
+                user_id = new_user.id
+                print(f"User ID: {user_id}")
+                self.db.commit()
+
+                agency_user_data = {
+                    "agency_id": agency.id,
+                    "user_id": user_id,
+                }
+                self.db.add(AgencyUser(**agency_user_data))
+                self.db.commit()
+
+                # add each invite to airtable for Agents
+                airTable = AirTable("Agents")
+                #record = airTable.search_record({"UID": invites.agencyUID, "Email": invite.email})
+                
+                #if record is None:
                 recordData = {
                     "Email": invite.email, 
                     "Name": invite.name,  
@@ -221,6 +206,17 @@ class AgencyService:
                 response = email_queue.send_message(invite.email, "Invited user", invite.name)
 
     def get_users(self, agency_uid):
+        print(f"Agency UID: {agency_uid}")
+        print("Get Users")
+        agency_users = self.db.query(User, AgencyUser, Agency).join(
+            AgencyUser, User.id == AgencyUser.user_id,
+            Agency, Agency.id == AgencyUser.agency_id
+        ).filter(
+            Agency.agency_uid == agency_uid
+        ).all()
+         
+        print(f"Agency Users: {agency_users}")
+        
         airTable = AirTable("Agents")
         records = airTable.search_records({"UID": agency_uid})
 
