@@ -20,14 +20,14 @@ print("[INFO]Connecting to database...")
 print(f"enginePortal: {enginePortal}")
 print(f"Using the following connection string: postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
 #SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
-SessionLocalPortal = sessionmaker(bind=enginePortal)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
 print("[INFO]SessionLocalPortal created...")
 
-@contextmanager
+# without the context manager which is used for Dependency Injection on routes
 def session_scope():
     """Provide a transactional scope around a series of operations."""
     print("[INFO]Creating session scope...")
-    session = SessionLocalPortal()
+    session = SessionLocal()
 
     print("[INFO]Session created...")
     
@@ -44,3 +44,18 @@ def session_scope():
         print("[INFO]Closing session...")
         session.close()
         print("[INFO]Session closed...")
+
+# this one can be used anywhere else
+@contextmanager
+def session_scope_context():
+    """Provide a transactional scope around a series of operations."""
+    session = SessionLocal()
+    try:
+        yield session
+        session.commit()
+    except Exception as e:
+        session.rollback()
+        print(f"Error during database operation: {e}")
+        raise
+    finally:
+        session.close()

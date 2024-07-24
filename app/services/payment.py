@@ -8,7 +8,7 @@ from app.utils.exceptions import PassthroughException, BadRequestException
 from app.utils.slack import Slack
 from app.utils.epay_api import EPayAPI
 
-from app.db.database import SessionLocalPortal
+from app.db.database import SessionLocal
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -75,7 +75,7 @@ class PaymentService:
             else:
                 return None
     
-    async def make_down_payment(self, payment: PaymentRequestDTO):
+    async def make_payment(self, payment: PaymentRequestDTO):
         
         self.payment = payment
 
@@ -88,11 +88,11 @@ class PaymentService:
         
         sql_text = text(
             """
-            SELECT isd.insured_name as insured_name, isd.contact->>'email' as email, quo.quote_terms
+            SELECT isd.insured_name as insured_name, isd.contact->>'email' as email, quo.quote_terms, quo.external_identifiers, quo.quote_parameters
             FROM reference.insured as isd 
             INNER JOIN funnel.application as app ON isd.insured_uid = app.insured_uid 
             INNER JOIN funnel.quote as quo ON quo.application_uid = app.application_uid
-            WHERE app.application_uid = :application_uid 
+            WHERE app.application_uid = :application_uid
             AND quo.accepted = TRUE
             LIMIT 1
             """)
@@ -150,11 +150,13 @@ class PaymentService:
             raise PassthroughException(status_code=validation_response.status_code, detail="Token validation failed")
 
     def create_token(self, application):
+        quote_number = self.get_quote_number(application)
+        
         body_data = {
             "payer": application.insured_name,
             "emailAddress": application.email,
             "attributeValues": {
-                "quoteNumber": 4321
+                "quoteNumber": quote_number
             }
         }
 
@@ -185,3 +187,9 @@ class PaymentService:
     async def get_transaction_fees(self, amount):
         response = self.api.make_request("GET", f"/transactionFees?amount={amount}")
         return response.json()
+    
+    def get_quote_number(self, application):
+        if application.quote_parameters.get("provider_short_name") in ["agile", "capital", "stetson"]:
+            quote_number = application.external_identifiers["quote_number"]
+          
+        return quote_number

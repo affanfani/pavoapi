@@ -8,3 +8,4 @@ class UserResponseDTO(BaseDTO):
     name: Optional[str] = ""
     email: str
     agencyUID: Optional[str] = ""
+    signatureUrl: Optional[str] = ""

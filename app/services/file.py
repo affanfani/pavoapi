@@ -11,7 +11,7 @@ from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
 
-from app.db.database import SessionLocalPortal
+from app.db.database import SessionLocal
 from app.models.referrals import Referral
 
 from sqlalchemy import create_engine, text
