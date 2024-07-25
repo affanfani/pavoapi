@@ -10,7 +10,7 @@ class Agency(Base):
     __table_args__ = {'schema': 'portal'}
 
     id = Column(Integer, primary_key=True, autoincrement=True, nullable=False)
-    agency_uid = Column(String(128), nullable=True, index=True)
+    agency_uid = Column(String(35), nullable=True, index=True)
     name = Column(String(128), nullable=False)
     license_number = Column(String(128), nullable=True)
     license_state = Column(String(2), nullable=True)

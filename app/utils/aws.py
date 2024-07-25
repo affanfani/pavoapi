@@ -4,13 +4,15 @@ from dotenv import load_dotenv
 from io import BytesIO
 from ksuid import KsuidMs
 
-from fastapi import File, UploadFile
+from fastapi import File, UploadFile, HTTPException
+from fastapi.responses import FileResponse
 
 load_dotenv()
 
 s3 = boto3.client('s3')
 
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
+LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH")
 
 async def upload_to_s3(file: UploadFile = File(...)):
     file_name = file.filename
@@ -36,3 +38,28 @@ async def upload_to_s3(file: UploadFile = File(...)):
         "message": f"Successfully uploaded {file_name} to {BUCKET_NAME}.",
         "fileName": f"{filename_with_plus}"
     }
+
+async def get_from_s3(file_name):
+    local_file = os.path.join(LOCAL_FILE_PATH, file_name)
+    try:
+        s3.download_file(BUCKET_NAME, file_name, local_file)
+    except Exception as e:
+        raise HTTPException(status_code=404, detail=f"File {file_name} not found in {BUCKET_NAME}.")
+    
+    if not os.path.exists(local_file):
+        raise HTTPException(status_code=404, detail=f"File {file_name} not found in temp storage.")
+    
+    extension = file_name.split('.')[-1]
+    extension_type = "text/plain"
+    if extension == "png":
+        extension_type = "image/png"
+    elif extension == "jpg":
+        extension_type = "image/jpg"
+    elif extension == "jpeg":
+        extension_type = "image/jpeg"
+    elif extension == "pdf":
+        extension_type = "application/pdf"
+    elif extension == "docx":
+        extension_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    
+    return FileResponse(local_file, media_type=extension_type)
