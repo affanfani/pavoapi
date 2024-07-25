@@ -8,5 +8,6 @@ from app.models import (
     roles,
     agency_users,
     user_roles,
+    signatures,
 )
 

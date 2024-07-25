@@ -4,7 +4,7 @@ import os
 from datetime import datetime
 
 from app.schemas.agency import AgencyDataDTO, UserUpdateRequestDTO, convert_request_to_response
-from app.utils.aws import upload_to_s3
+from app.utils.aws import upload_to_s3, get_from_s3
 from app.utils.exceptions import PassthroughException
 from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
@@ -27,3 +27,10 @@ class FileService:
         response_upload = await upload_to_s3(file)
 
         return response_upload
+    
+    async def get_file(self, file_name):
+
+        # Get file from S3
+        file = await get_from_s3(file_name)
+
+        return file

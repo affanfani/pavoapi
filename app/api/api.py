@@ -9,6 +9,7 @@ from .v1.routes import (
     files,
     payments,
     session,
+    signatures,
 )
 
 oauth_middleware = OAuthMiddleware()
@@ -22,6 +23,7 @@ router_v1_secured.include_router(agencies.router, prefix="/agencies", tags=["age
 router_v1_secured.include_router(applications.router, prefix="/applications", tags=["applications"])
 router_v1_secured.include_router(session.router, prefix="/session", tags=["session"])
 router_v1_secured.include_router(files.router, prefix="/files", tags=["files"])
+router_v1_secured.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
 
 # Below routes are publicly accessible witout OAuth Bearer Token authentication
 # =============================================================================

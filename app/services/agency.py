@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, aliased, contains_eager
 from app.models.referrals import Referral
 from app.models.agencies import Agency
 from app.models.users import User
+from app.models.signatures import Signature
 from app.models.agency_users import AgencyUser
 
 from sqlalchemy import create_engine, text
@@ -114,6 +115,17 @@ class AgencyService:
             print(f"User ID: {user_id}")
             self.db.commit()
 
+            signature_data = {
+                "email": agency.agent.email,
+                "signature_file": agency.signatureFileName,
+            }
+
+            # create signature record
+            new_signature = Signature(**signature_data)
+            self.db.add(new_signature)
+            self.db.flush()
+            self.db.commit()
+            
             agency_user_data = {
                 "agency_id": agency_id,
                 "user_id": user_id,

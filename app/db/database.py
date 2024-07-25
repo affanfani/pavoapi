@@ -39,7 +39,7 @@ def session_scope():
     except Exception as e:
         session.rollback()
         print(f"[INFO]Error during database operation: {e}")
-        raise InternalException(f"[ERROR] Error during database operation: {e}")
+        raise
     finally:
         print("[INFO]Closing session...")
         session.close()
