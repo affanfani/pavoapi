@@ -104,7 +104,6 @@ class AgencyService:
             user_data = {
                 "name": agency.agent.name,
                 "email": agency.agent.email,
-                "signature_file": agency.signatureFileName,
             }
 
             # create user record
