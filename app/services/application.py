@@ -566,24 +566,6 @@ class ApplicationService:
         response_data = {}
         response_data["agency_uid"] = agency_uid
 
-        for application in applications:
-            status = "created"
-            if application["status"]["cancelled"] == True:
-                status = "cancelled"
-            elif application["status"]["intentToCancel"] == True:
-                status = "intentToCancel"
-            elif application["status"]["latePayment"] == True:
-                status = "latePayment"
-            elif application["status"]["activated"] == True:
-                status = "activated"
-            elif application["status"]["insuredSigned"] and application["status"]["brokerSigned"] == True:
-                status = "pendingApproval"
-            elif application["status"]["quoteSelected"] == True:
-                status = "quoteAccepted"
-            
-            application.pop("status")
-            application["status"] = status
-
         response_data["applications"] = applications
 
         response_dto = ApplicationsResponseDTO.model_validate(response_data)
