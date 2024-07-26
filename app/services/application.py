@@ -464,18 +464,18 @@ class ApplicationService:
             body_data["insured"]["address"] = body_data["insured"]["addresses"]["business"]
             body_data["insured"].pop("addresses", None)
 
-        agreementStatus = body_data.get("agreementStatus", None)
+        #agreementStatus = body_data.get("agreementStatus", None)
         
-        print(f"Agreement Status: {agreementStatus}")
-        body_data["status"] = "created"        
-        if agreementStatus == "cancelled":
-            body_data["status"] = "cancelled"
-        elif agreementStatus == "intent_to_cancel":
-            body_data["status"] = "intentToCancel"
-        elif agreementStatus == "late_payment":
-            body_data["status"] = "latePayment"
-        elif agreementStatus == "activated":
-            body_data["status"] = "activated"
+        #print(f"Agreement Status: {agreementStatus}")
+        #body_data["status"] = "created"        
+        #if agreementStatus == "cancelled":
+        #    body_data["status"] = "cancelled"
+        #elif agreementStatus == "intent_to_cancel":
+        #    body_data["status"] = "intentToCancel"
+        #elif agreementStatus == "late_payment":
+        #    body_data["status"] = "latePayment"
+        #elif agreementStatus == "activated":
+        #    body_data["status"] = "activated"
         else:
             print("Get accepted quote")
             accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == body_data["uid"]).first()
@@ -488,7 +488,7 @@ class ApplicationService:
                 elif accepted_quote.broker_signature_id is not None:
                     body_data["status"] = "quoteAccpeted"
         
-        body_data.pop("agreementStatus", None)
+        #body_data.pop("agreementStatus", None)
         
         policies = []
         for policy in body_data["policies"]:
