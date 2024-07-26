@@ -40,6 +40,8 @@ class PaymentService:
             """)
             
             application = db_session.execute(sql_text, {"application_uid": application_uid}).fetchone()
+
+
             
             if application:
                 financing_details = {
@@ -186,10 +188,12 @@ class PaymentService:
 
     async def get_transaction_fees(self, amount):
         response = self.api.make_request("GET", f"/transactionFees?amount={amount}")
+        print(f"Response: {response.text}")
+        
         return response.json()
     
     def get_quote_number(self, application):
         if application.quote_parameters.get("provider_short_name") in ["agile", "capital", "stetson"]:
-            quote_number = application.external_identifiers["quote_number"]
+            quote_number = application.external_identifiers["QuoteNumber"]
           
         return quote_number

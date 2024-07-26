@@ -9,5 +9,6 @@ from app.models import (
     agency_users,
     user_roles,
     signatures,
+    accepted_quotes,
 )
 
