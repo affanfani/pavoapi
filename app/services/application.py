@@ -486,7 +486,7 @@ class ApplicationService:
                 if accepted_quote.insured_signature_id is not None:
                     body_data["status"] = "pendingApproval"
                 elif accepted_quote.broker_signature_id is not None:
-                    body_data["status"] = "quoteAccepeted"
+                    body_data["status"] = "quoteAccepted"
         
         #body_data.pop("agreementStatus", None)
         
