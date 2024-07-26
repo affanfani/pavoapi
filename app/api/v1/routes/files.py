@@ -11,7 +11,7 @@ router = APIRouter()
 @router.post("/")
 async def upload_file(
     file: UploadFile = File(...),
-    session_data: SimpleNamespace = Depends(oauth_middleware),
+#    session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     print("Uploading file...")
     fileService = FileService()
@@ -23,7 +23,7 @@ async def upload_file(
 @router.get("/{file_name}")
 async def get_file(
     file_name = str,
-    session_data: SimpleNamespace = Depends(oauth_middleware),
+#    session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     print("Getting file...")
     fileService = FileService()

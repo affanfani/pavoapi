@@ -39,6 +39,15 @@ async def upload_to_s3(file: UploadFile = File(...)):
         "fileName": f"{filename_with_plus}"
     }
 
+def download_from_s3(file_name):
+    local_file = os.path.join(LOCAL_FILE_PATH, file_name)
+    try:
+        s3.download_file(BUCKET_NAME, file_name, local_file)
+    except Exception as e:
+        print(f"Error downloading {e}")
+        raise HTTPException(status_code=404, detail=f"File {file_name} not found in {BUCKET_NAME}.")
+    return local_file
+
 async def get_from_s3(file_name):
     local_file = os.path.join(LOCAL_FILE_PATH, file_name)
     try:

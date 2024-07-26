@@ -1,18 +1,29 @@
-import requests, os, json
+import requests, os, json, fitz
 from datetime import datetime, timedelta
+from types import SimpleNamespace
+from PIL import Image
 
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.models.users import User
 from app.schemas.application import ApplicationRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO
-from app.services.auth import AuthService
-from app.utils.exceptions import PassthroughException
 
+from app.models.accepted_quotes import AcceptedQuote
+from app.models.signatures import Signature
+
+from app.services.auth import AuthService
+
+from app.utils.exceptions import PassthroughException
 from app.utils.pavo_api import PavoAPI
 from app.utils.airtable import AirTable
 from app.utils.slack import Slack
+from app.utils.aws import download_from_s3
 
 class ApplicationService:
     
-    def __init__(self):
-        self = self
+    def __init__(self, db: Session):
+        self.db = db
         self.api = PavoAPI()
 
     # ==============================================================================
@@ -69,9 +80,9 @@ class ApplicationService:
             airTable.update_record(airResponse["id"], recordData)
 
             if application.is_endorsement == True:
-                return create_endorsement_response(application, data["policies"])
+                return self.create_endorsement_response(application, data["policies"])
             else:
-                return create_application_response(application, data["uid"], data["quotes"])
+                return self.create_application_response(application, data["uid"], data["quotes"])
             
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
@@ -90,7 +101,7 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
-            return create_application_response(application, data["uid"], data["quotes"])
+            return self.create_application_response(application, data["uid"], data["quotes"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             return PassthroughException(response.status_code, f"Failed to update application, PAVO API Response: {response.text}")
@@ -109,7 +120,7 @@ class ApplicationService:
         if response.status_code == 200:
             data = response.json()
 
-            response_data = modify_application_response(data)
+            response_data = self.modify_application_response(data)
 
             return response_data
         else:
@@ -141,7 +152,7 @@ class ApplicationService:
     # Accept a quote
     # ==============================================================================
     
-    def accept_quote(self, quote_uid: str):
+    def accept_quote(self, quote_uid: str, session_data: SimpleNamespace):
         
         url = "/accept/"
 
@@ -152,10 +163,28 @@ class ApplicationService:
         # Make the GET request
         response = self.api.make_request("POST", url, body_data)
 
+        print(f"Response: {response.status_code}")
         if response.status_code == 204:
             slack_util = Slack()
             slack_message = f"Quote Accepted: {quote_uid}"
             slack_util.send_message(slack_message, "#portal-accepted-quotes")
+
+            signature = self.db.query(Signature).filter(Signature.email == session_data.email).first()
+            
+            sql_text = text("SELECT application_uid FROM funnel.quote WHERE quote_uid = :quote_uid")
+            quote = self.db.execute(sql_text, {"quote_uid": quote_uid}).fetchone()
+
+            print(f"Application UID: {quote.application_uid}")
+                        
+            accepted_quote_data = {
+                "application_uid": quote.application_uid,
+                "quote_uid": quote_uid,
+                "broker_signature_id": signature.id
+            }
+
+            accepted_quote = AcceptedQuote(**accepted_quote_data)
+            self.db.add(accepted_quote)
+            self.db.commit()
 
             return response
         else:
@@ -177,8 +206,6 @@ class ApplicationService:
         if status != "": 
             if status == "intentToCancel":
                 filters["status"] = "intent_to_cancel"
-            elif status == "quoteSelected":
-                filters["status"] = "created"
             elif status == "latePayment":
                 filters["status"] = "late_payment"
             elif status == "insuredSigned":
@@ -206,11 +233,97 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
-            return list_applications_response(agency_uid, data["applications"])
+            return self.list_applications_response(agency_uid, data["applications"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
+
+    def complete_pfa(self, application_uid: str):
+        application = self.get_application(application_uid)
         
+        quote = application["quotes"][0]
+        document_url = quote["pfa"]
+
+        pfa_file_path = os.environ.get("LOCAL_FILE_PATH")+"FinanceAgreement.pdf"
+        if os.path.exists(pfa_file_path) and os.path.isfile(pfa_file_path):
+            os.remove(pfa_file_path)
+
+        download_file(document_url, pfa_file_path)
+
+        accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == application_uid).first()
+        
+        broker_signature = self.db.query(Signature).filter(Signature.id == accepted_quote.broker_signature_id).first()
+        insured_signature = self.db.query(Signature).filter(Signature.id == accepted_quote.insured_signature_id).first()
+
+        broker_signature_file_name = broker_signature.signature_file
+        insured_signature_file_name = insured_signature.signature_file
+
+        broker_file_path = download_from_s3(broker_signature_file_name)
+        insured_file_path = download_from_s3(insured_signature_file_name)
+
+        positions = [
+            (0, 320, 530),
+            (0, 320, 690)
+        ]
+
+        output_sizes = [
+            (200, 100),  
+            (200, 100)   
+        ]
+
+        today = datetime.today()
+        day = today.day
+        month = today.strftime("%B")
+        year = str(today.year)[-2:]
+
+        day_suffix = "th"
+        if 4 <= day <= 20 or 24 <= day <= 30:
+            day_suffix = "th"
+        else:
+            day_suffix = ["st", "nd", "rd"][day % 10 - 1]
+
+        broker_user = self.db.query(User).filter(User.email == broker_signature.email).first()
+        
+        text_elements = [
+            (0, 48, 582, f"{day}{day_suffix}"),
+            (0, 130, 582, month),
+            (0, 200, 582, str(year)),
+            (0, 40, 600, application["insured"]["name"]),
+            (0, 40, 745, broker_user.name)
+        ]
+
+        merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
+
+        
+    def resize_image(self, image_path, output_size):
+        image = Image.open(image_path)
+        image = image.resize(output_size, Image.LANCZOS)
+        resized_image_path = os.path.join(os.environ.get("LOCAL_FILE_PATH"), f"resized_{os.path.basename(image_path)}")
+        image.save(resized_image_path)
+        
+        return resized_image_path
+    
+    def merge_pdf_with_signatures(self, pdf_path, signature_paths, positions, output_sizes, text_elements):
+        doc = fitz.open(pdf_path)
+        
+        # Insert signatures
+        for sig_path, (page_num, x, y), output_size in zip(signature_paths, positions, output_sizes):
+            resized_sig_path = self.resize_image(sig_path, output_size)
+            page = doc[page_num]
+            signature_image = Image.open(resized_sig_path)
+            signature_rect = fitz.Rect(x, y, x + signature_image.width, y + signature_image.height)
+            page.insert_image(signature_rect, filename=resized_sig_path)
+        
+        # Insert text
+        for page_num, x, y, text in text_elements:
+            page = doc[page_num]
+            page.insert_text((x, y), text, fontsize=12, fontname="helv", fill=(0, 0, 0))
+        
+        merged_pdf_path = os.path.join(os.environ.get("LOCAL_FILE_PATH"), "FinanceAgreement_signed.pdf")
+        doc.save(merged_pdf_path)
+        
+        return merged_pdf_path
+
 
     def create_application_body_data(self, application: ApplicationRequestDTO, application_uid: str = None):
         
@@ -343,6 +456,140 @@ class ApplicationService:
 
         return body_data
 
+    def modify_application_response(self, data):
+    
+        body_data = data
+
+        if "insured" in body_data and body_data["insured"] is not None:
+            body_data["insured"]["address"] = body_data["insured"]["addresses"]["business"]
+            body_data["insured"].pop("addresses", None)
+
+        agreementStatus = body_data.get("agreementStatus", None)
+        
+        print(f"Agreement Status: {agreementStatus}")
+        body_data["status"] = "created"        
+        if agreementStatus == "cancelled":
+            body_data["status"] = "cancelled"
+        elif agreementStatus == "intent_to_cancel":
+            body_data["status"] = "intentToCancel"
+        elif agreementStatus == "late_payment":
+            body_data["status"] = "latePayment"
+        elif agreementStatus == "activated":
+            body_data["status"] = "activated"
+        else:
+            print("Get accepted quote")
+            accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == body_data["uid"]).first()
+            print(f"Accepted Quote: {accepted_quote}")
+            if accepted_quote is None:
+                body_data["status"] = "created"
+            else:
+                if accepted_quote.insured_signature_id is not None:
+                    body_data["status"] = "pendingApproval"
+                elif accepted_quote.broker_signature_id is not None:
+                    body_data["status"] = "quoteAccpeted"
+        
+        body_data.pop("agreementStatus", None)
+        
+        policies = []
+        for policy in body_data["policies"]:
+            
+            policy["lobUID"] = policy["lob"]
+            policy.pop("lob", None)
+
+            carrier = policy["carrier"]
+            policy["carrierUID"] = carrier["uid"]
+            policy.pop("carrier", None)
+
+            intermediaries = policy.get("intermediaries", None)
+            if intermediaries is not None:
+                if intermediaries[0]:
+                    policy["intermediaryUID"] = intermediaries[0]["uid"] if len(intermediaries) > 0 else None
+                    policy.pop("intermediaries", None)
+            
+            policy_fee = policy["fees"]["policyFee"]["amount"] if "policyFee" in policy["fees"] else 0
+            tax_stamp_fee = policy["fees"]["taxStampFee"]["amount"] if "taxStampFee" in policy["fees"] else 0
+            broker_fee = policy["fees"]["brokerFee"]["amount"] if "brokerFee" in policy["fees"] else 0
+
+            fees = {
+                "policyFee": policy_fee,
+                "taxStampFee": tax_stamp_fee,
+                "brokerFee": broker_fee
+            }
+            
+            policy["fees"] = fees
+
+            policies.append(policy)
+        
+        body_data["policies"] = policies
+
+        quotes = []
+        for quote in body_data["quotes"]:
+            if quote["providerShortName"] in ["capital", "agile", "stetson"]:
+                # check if quote["agreements"] exists
+                if "agreements" in quote:
+                    if "unsigned" in quote["agreements"]:
+                        quote["pfa"] = quote["agreements"]["unsigned"]["url"]
+            
+            quote.pop("agreements", None)
+            quote.pop("policies", None)
+
+            quotes.append(quote)
+
+        body_data["quotes"] = quotes
+        
+        return body_data
+
+    # Functions to convert a request DTO to a response DTO
+    # ===================================================================================================
+        
+    def create_application_response(self, request_dto: ApplicationRequestDTO, application_uid: str, quotes: list) -> ApplicationResponseDTO:
+        
+        response_data = request_dto.model_dump()
+        response_data["uid"] = application_uid
+        response_data["quotes"] = quotes
+        
+        response_dto = ApplicationResponseDTO.model_validate(response_data)
+        return response_dto
+
+    def create_endorsement_response(self, request_dto: ApplicationRequestDTO, policies: list) -> ApplicationResponseDTO:
+        
+        response_data = request_dto.model_dump()
+        response_data["policies"] = policies
+
+        data = self.modify_application_response(response_data)
+
+        response_dto = ApplicationResponseDTO.model_validate(data)
+        return response_dto
+
+    def list_applications_response(self, agency_uid: str, applications: list) -> ApplicationsResponseDTO:
+    
+        response_data = {}
+        response_data["agency_uid"] = agency_uid
+
+        for application in applications:
+            status = "created"
+            if application["status"]["cancelled"] == True:
+                status = "cancelled"
+            elif application["status"]["intentToCancel"] == True:
+                status = "intentToCancel"
+            elif application["status"]["latePayment"] == True:
+                status = "latePayment"
+            elif application["status"]["activated"] == True:
+                status = "activated"
+            elif application["status"]["insuredSigned"] and application["status"]["brokerSigned"] == True:
+                status = "pendingApproval"
+            elif application["status"]["quoteSelected"] == True:
+                status = "quoteAccepted"
+            
+            application.pop("status")
+            application["status"] = status
+
+        response_data["applications"] = applications
+
+        response_dto = ApplicationsResponseDTO.model_validate(response_data)
+        return response_dto
+
+
 def get_policy_by_lob(policies, lob_uid):
         
         for policy in policies:
@@ -351,111 +598,11 @@ def get_policy_by_lob(policies, lob_uid):
         
         return None
 
-# Functions to convert a request DTO to a response DTO
-# ===================================================================================================
-    
-def create_application_response(request_dto: ApplicationRequestDTO, application_uid: str, quotes: list) -> ApplicationResponseDTO:
-    
-    response_data = request_dto.model_dump()
-    response_data["uid"] = application_uid
-    response_data["quotes"] = quotes
-    
-    response_dto = ApplicationResponseDTO.model_validate(response_data)
-    return response_dto
+def download_file(url, save_path):
+    with requests.get(url, stream=True) as r:
+        r.raise_for_status()
+        with open(save_path, "wb") as f:
+            for chunk in r.iter_content(chunk_size=8192):
+                f.write(chunk)
 
-def create_endorsement_response(request_dto: ApplicationRequestDTO, policies: list) -> ApplicationResponseDTO:
-    
-    response_data = request_dto.model_dump()
-    response_data["policies"] = policies
-
-    data = modify_application_response(response_data)
-
-    response_dto = ApplicationResponseDTO.model_validate(data)
-    return response_dto
-
-def list_applications_response(agency_uid: str, applications: list) -> ApplicationsResponseDTO:
-   
-    response_data = {}
-    response_data["agency_uid"] = agency_uid
-
-    for application in applications:
-        status = "created"
-        if application["status"]["cancelled"] == True:
-            status = "cancelled"
-        elif application["status"]["intentToCancel"] == True:
-            status = "intentToCancel"
-        elif application["status"]["latePayment"] == True:
-            status = "latePayment"
-        elif application["status"]["activated"] == True:
-            status = "activated"
-        elif application["status"]["insuredSigned"] and application["status"]["brokerSigned"] == True:
-            status = "completed"
-        elif application["status"]["quoteSelected"] == True:
-            status = "quoteSelected"
-        
-        application.pop("status")
-        application["status"] = status
-
-    response_data["applications"] = applications
-
-    response_dto = ApplicationsResponseDTO.model_validate(response_data)
-    return response_dto
-
-def modify_application_response(data):
-    
-    body_data = data
-
-    if "insured" in body_data and body_data["insured"] is not None:
-        body_data["insured"]["address"] = body_data["insured"]["addresses"]["business"]
-        body_data["insured"].pop("addresses", None)
-
-    agreementStatus = body_data.get("agreementStatus", None)
-    
-    # Status name change
-    if agreementStatus is None:
-        body_data["status"] = "created"
-    elif agreementStatus == "cancelled":
-        body_data["status"] = "cancelled"
-    elif agreementStatus == "intent_to_cancel":
-        body_data["status"] = "intentToCancel"
-    elif agreementStatus == "late_payment":
-        body_data["status"] = "latePayment"
-    elif agreementStatus == "activated":
-        body_data["status"] = "activated"
-    elif agreementStatus == "completed":
-        body_data["status"] = "completed"
-    elif agreementStatus == "insured_signed":
-        body_data["status"] = "insuredSigned"
-    else:
-        body_data["status"] = "quoteSelected"
-    body_data.pop("agreementStatus", None)
-    
-    for policy in body_data["policies"]:
-        
-        policy["lobUID"] = policy["lob"]
-        policy.pop("lob", None)
-
-        carrier = policy["carrier"]
-        policy["carrierUID"] = carrier["uid"]
-        policy.pop("carrier", None)
-
-        intermediaries = policy.get("intermediaries", None)
-        if intermediaries is not None:
-            if intermediaries[0]:
-                policy["intermediaryUID"] = intermediaries[0]["uid"] if len(intermediaries) > 0 else None
-                policy.pop("intermediaries", None)
-        
-        policy_fee = policy["fees"]["policyFee"]["amount"] if "policyFee" in policy["fees"] else 0
-        tax_stamp_fee = policy["fees"]["taxStampFee"]["amount"] if "taxStampFee" in policy["fees"] else 0
-        broker_fee = policy["fees"]["brokerFee"]["amount"] if "brokerFee" in policy["fees"] else 0
-
-        fees = {
-            "policyFee": policy_fee,
-            "taxStampFee": tax_stamp_fee,
-            "brokerFee": broker_fee
-        }
-        
-        policy["fees"] = fees
-    
-    return body_data
         

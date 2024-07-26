@@ -6,6 +6,7 @@ from app.core.middleware.oauth import oauth_middleware
 from sqlalchemy.orm import Session
 
 from app.models.users import User
+from app.models.signatures import Signature
 
 from app.schemas.session import SessionResponseDTO
 from app.schemas.user import UserResponseDTO
@@ -25,7 +26,8 @@ async def check_session(
 
     signature_file = ""
     if user:
-        signature_file = user.signature_file
+        signature = db.query(Signature).filter(Signature.email == session_data.email).first()
+        signature_file = signature.signature_file
     
     airTable = AirTable("Agents")
     record = airTable.search_record({"Email": session_data.email})

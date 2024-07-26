@@ -1,7 +1,11 @@
 from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, Body
+from sqlalchemy.orm import Session
+
 from app.core.middleware.oauth import oauth_middleware
+
+from app.db.database import session_scope
 
 from app.schemas.application import ApplicationRequestDTO, SendQuotesData
 from app.services.application import ApplicationService
@@ -11,9 +15,10 @@ router = APIRouter()
 @router.post("/")
 async def create_application(
     application: ApplicationRequestDTO,
+    db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService()
+    applicationService = ApplicationService(db)
 
     response = applicationService.create(application, session_data)
 
@@ -23,18 +28,20 @@ async def create_application(
 async def update_application(
     application_uid: str,
     application: ApplicationRequestDTO,
+    db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService()
+    applicationService = ApplicationService(db)
 
     return applicationService.update(application_uid, application)
 
 @router.get("/{application_uid}/")
 async def get_application(
     application_uid: str,
+    db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService()
+    applicationService = ApplicationService(db)
 
     return applicationService.get_application(application_uid)
 
@@ -42,20 +49,22 @@ async def get_application(
 async def send_quotes(
     application_uid: str,
     data: SendQuotesData = Body(...),
+    db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService()
+    applicationService = ApplicationService(db)
 
     return applicationService.send_quotes(application_uid, data.email)
 
 @router.post("/quote/{quote_uid}/accept")
 async def accept_quote(
     quote_uid: str,
+    db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService()
+    applicationService = ApplicationService(db)
 
-    return applicationService.accept_quote(quote_uid)
+    return applicationService.accept_quote(quote_uid, session_data)
 
 @router.get("/")
 async def list_applications(
@@ -66,9 +75,9 @@ async def list_applications(
     provider: str = "",
     limit: int = 100,
     count: bool = False,
-    
+    db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService()
+    applicationService = ApplicationService(db)
 
     return applicationService.list_applications(agency_uid, offset, limit, count, search, status, provider, session_data)

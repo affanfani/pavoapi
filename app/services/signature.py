@@ -3,20 +3,24 @@ import requests
 import os
 from datetime import datetime
 
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
+
+from app.db.database import SessionLocal
+
+from app.models.signatures import Signature
+from app.models.accepted_quotes import AcceptedQuote
+
 from app.schemas.agency import AgencyDataDTO, UserUpdateRequestDTO, convert_request_to_response
 from app.schemas.signature import SignatureRequestDTO
+
+from app.services.application import ApplicationService
 
 from app.utils.exceptions import PassthroughException
 from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
-
-from app.db.database import SessionLocal
-from app.models.signatures import Signature
-
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import Session
 
 class SignatureService:
     
@@ -59,8 +63,21 @@ class SignatureService:
                     "signature_file": signature.signature_file_name
                 }
                 new_signature = Signature(**signature_data)
+                signature_id = new_signature.id
                 self.db.add(new_signature)
                 self.db.commit()
             else:
                 signature_record.signature_file = signature.signature_file_name
+                signature_id = signature_record.id
                 self.db.commit()
+
+            # update accept_quote to add the insured signature
+            print("Updating accept_quote to add the insured signature")
+            accept_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == signature.application_uid).first()
+            print(f"Accept Quote: {accept_quote.id}")
+            accept_quote.insured_signature_id = signature_id
+
+            # Trigger merging of the pdf with signatures
+            print("Triggering merging of the pdf with signatures")
+            application_service = ApplicationService(self.db)
+            application_service.complete_pfa(signature.application_uid)
