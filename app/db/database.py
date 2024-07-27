@@ -19,6 +19,7 @@ enginePortal = create_engine(DATABASE_URL_PORTAL)
 print("[INFO]Connecting to database...")
 print(f"enginePortal: {enginePortal}")
 print(f"Using the following connection string: postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
+print(f"[DEBUG] Database URL portal string: {DATABASE_URL_PORTAL}") 
 #SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
 print("[INFO]SessionLocalPortal created...")
@@ -38,7 +39,7 @@ def session_scope():
         print("[INFO]Session committed...")
     except Exception as e:
         session.rollback()
-        print(f"[INFO]Error during database operation: {e}")
+        print(f"[INFO]Error during database operation: {e} DB String used {DATABASE_URL_PORTAL}")
         raise
     finally:
         print("[INFO]Closing session...")
