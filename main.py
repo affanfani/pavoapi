@@ -47,6 +47,7 @@ logging.info("Testing DB connection")
 tester = DBConnectionTester()
 tester.test_connection()
 logging.info("environment variables loaded successfully")
+print(f"[DEBUG] dump ENV: {os.environ.get('ENV')}")
 
 app.include_router(router_v1_public, prefix="/api/v1")
 app.include_router(router_v1_secured, prefix="/api/v1")
