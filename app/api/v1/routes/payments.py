@@ -18,7 +18,7 @@ async def create_payment(
 
     return response
 
-@router.get("/{application_uid}/")
+@router.get("/{application_uid}")
 async def get_payment_information(
     application_uid: str,
 ):
