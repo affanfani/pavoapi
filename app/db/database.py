@@ -39,7 +39,7 @@ def setup_db_env():
         print(f"[ERROR]Failed to retrieve SSM parameters: {e}")
         raise InternalException("Failed to retrieve SSM parameters for database connection.")
 
-setup_db_env()
+#setup_db_env()
 print("[INFO]Setting up database environment...")
 
 print("[DEBUG]Loading environment variables...database.py")
