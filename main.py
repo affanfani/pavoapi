@@ -37,12 +37,12 @@ app.add_middleware(
 
 logging.info("FastAPI app created")
 
-logging.info("Start loading environment variables from AWS SSM")
-env_manager = params.ParameterHelper()
-logging.info(f"{env_manager}")
-env_manager.load_env_variables()
-env_manager.update_environment_variables()
-env_manager.log_environment_variables()
+# logging.info("Start loading environment variables from AWS SSM")
+# env_manager = params.ParameterHelper()
+# logging.info(f"{env_manager}")
+# env_manager.load_env_variables()
+# env_manager.update_environment_variables()
+# env_manager.log_environment_variables()
 logging.info("Testing DB connection")
 tester = DBConnectionTester()
 tester.test_connection()
