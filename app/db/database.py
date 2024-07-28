@@ -13,6 +13,13 @@ import os
 
 load_dotenv()
 
+print("[DEBUG]Loading environment variables...database.py")
+print(f"DB_USER: {os.environ.get('DB_USER')}")
+print(f"DB_PASSWORD: {os.environ.get('DB_PASSWORD')}")
+print(f"DB_HOST: {os.environ.get('DB_HOST')}")
+print(f"DB_PORT: {os.environ.get('DB_PORT')}")
+print(f"DB_NAME: {os.environ.get('DB_NAME')}")
+
 DATABASE_URL_PORTAL = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
 enginePortal = create_engine(DATABASE_URL_PORTAL)
 #enginePortal = create_engine(f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
