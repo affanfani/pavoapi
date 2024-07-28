@@ -5,6 +5,7 @@ from datetime import datetime
 
 from app.schemas.payment import PaymentRequestDTO
 from app.utils.exceptions import PassthroughException, BadRequestException
+from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
 from app.utils.epay_api import EPayAPI
 
@@ -20,6 +21,7 @@ class PaymentService:
         self.headers = None
         self.payment = None
         self.api = EPayAPI()
+        self.pavoApi = PavoAPI()
 
     async def get_payment_information(self, application_uid):
             
@@ -145,6 +147,17 @@ class PaymentService:
                 print(f"An error occurred: {e}")
             finally:
                 db_session.close()
+
+                body_data_status = {
+                    "uid": application_uid,
+                    "status": "pendingApproval"
+                }
+                print(f"Updating application status to pendingApproval")
+                print(f"Body Data: {body_data_status}")
+
+                response = self.pavoApi.make_request("PATCH", "/application/status", body_data_status)
+                print(f"Response: {response.text}")
+                print(f"Response Status Code: {response.status_code}")
 
             return True
 

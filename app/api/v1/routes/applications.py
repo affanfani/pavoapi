@@ -25,7 +25,7 @@ async def create_application(
 
     return response
 
-@router.put("/{application_uid}/")
+@router.put("/{application_uid}")
 async def update_application(
     application_uid: str,
     application: ApplicationRequestDTO,
@@ -36,7 +36,7 @@ async def update_application(
 
     return applicationService.update(application_uid, application)
 
-@router.get("/{application_uid}/")
+@router.get("/{application_uid}")
 async def get_application(
     application_uid: str,
     db: Session = Depends(session_scope),
