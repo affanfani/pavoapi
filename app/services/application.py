@@ -285,9 +285,9 @@ class ApplicationService:
         broker_user = self.db.query(User).filter(User.email == broker_signature.email).first()
         
         text_elements = [
-            (0, 48, 582, f"{day}{day_suffix}"),
-            (0, 130, 582, month),
-            (0, 200, 582, str(year)),
+            (0, 48, 580, f"{day}{day_suffix}"),
+            (0, 130, 580, month),
+            (0, 200, 580, str(year)),
             (0, 40, 600, application["insured"]["name"]),
             (0, 40, 745, broker_user.name)
         ]

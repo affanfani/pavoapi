@@ -63,19 +63,22 @@ class SignatureService:
                     "signature_file": signature.signature_file_name
                 }
                 new_signature = Signature(**signature_data)
-                signature_id = new_signature.id
                 self.db.add(new_signature)
+                self.db.flush()
                 self.db.commit()
+                signature_id = new_signature.id
             else:
                 signature_record.signature_file = signature.signature_file_name
                 signature_id = signature_record.id
                 self.db.commit()
 
+            print(f"Signature ID: {signature_id}")
             # update accept_quote to add the insured signature
             print("Updating accept_quote to add the insured signature")
             accept_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == signature.application_uid).first()
             print(f"Accept Quote: {accept_quote.id}")
             accept_quote.insured_signature_id = signature_id
+            self.db.commit()
 
             # Trigger merging of the pdf with signatures
             print("Triggering merging of the pdf with signatures")
