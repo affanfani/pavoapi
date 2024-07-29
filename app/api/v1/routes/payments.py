@@ -8,7 +8,7 @@ from app.services.payment import PaymentService
 
 router = APIRouter()
 
-@router.post("/")
+@router.post("")
 async def create_payment(
     payment: PaymentRequestDTO,
 ):

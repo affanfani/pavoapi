@@ -13,7 +13,7 @@ from app.services.application import ApplicationService
 
 router = APIRouter()
 
-@router.post("/")
+@router.post("")
 async def create_application(
     application: ApplicationRequestDTO,
     db: Session = Depends(session_scope),
@@ -77,7 +77,7 @@ async def accept_quote(
 
     return applicationService.accept_quote(quote_uid, session_data)
 
-@router.get("/")
+@router.get("")
 async def list_applications(
     agency_uid: str, 
     offset: int = 0,
