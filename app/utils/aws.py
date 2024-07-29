@@ -39,6 +39,11 @@ async def upload_to_s3(file: UploadFile = File(...)):
         "fileName": f"{filename_with_plus}"
     }
 
+def upload_file(file_path):
+    file_name = file_path.split('/')[-1]
+    s3.upload_file(file_path, BUCKET_NAME, file_name)
+    return f"Successfully uploaded {file_name} to {BUCKET_NAME}."
+
 def download_from_s3(file_name):
     local_file = os.path.join(LOCAL_FILE_PATH, file_name)
     try:
