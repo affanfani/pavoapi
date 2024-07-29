@@ -12,7 +12,7 @@ load_dotenv()
 s3 = boto3.client('s3')
 
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
-LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH")
+LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH", "/tmp/")
 
 async def upload_to_s3(file: UploadFile = File(...)):
     file_name = file.filename
