@@ -12,7 +12,7 @@ from app.services.agency import AgencyService
 
 router = APIRouter()
 
-@router.post("/")
+@router.post("")
 async def create_agency(
     agencyData: AgencyDataDTO,  
     db: Session = Depends(session_scope),

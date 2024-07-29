@@ -11,7 +11,7 @@ from app.db.database import session_scope
 
 router = APIRouter()
 
-@router.post("/")
+@router.post("")
 async def add_signature(
     signature: SignatureRequestDTO,
     db: Session = Depends(session_scope),

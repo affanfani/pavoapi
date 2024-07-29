@@ -8,7 +8,7 @@ from app.services.file import FileService
 
 router = APIRouter()
 
-@router.post("/")
+@router.post("")
 async def upload_file(
     file: UploadFile = File(...),
 #    session_data: SimpleNamespace = Depends(oauth_middleware),
