@@ -244,7 +244,7 @@ class ApplicationService:
         quote = application["quotes"][0]
         document_url = quote["pfa"]
 
-        pfa_file_path = os.environ.get("LOCAL_FILE_PATH")+"FinanceAgreement.pdf"
+        pfa_file_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement.pdf"
         if os.path.exists(pfa_file_path) and os.path.isfile(pfa_file_path):
             os.remove(pfa_file_path)
 
@@ -298,7 +298,7 @@ class ApplicationService:
     def resize_image(self, image_path, output_size):
         image = Image.open(image_path)
         image = image.resize(output_size, Image.LANCZOS)
-        resized_image_path = os.path.join(os.environ.get("LOCAL_FILE_PATH"), f"resized_{os.path.basename(image_path)}")
+        resized_image_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "/tmp/"), f"resized_{os.path.basename(image_path)}")
         image.save(resized_image_path)
         
         return resized_image_path
@@ -319,7 +319,7 @@ class ApplicationService:
             page = doc[page_num]
             page.insert_text((x, y), text, fontsize=12, fontname="helv", fill=(0, 0, 0))
         
-        merged_pdf_path = os.path.join(os.environ.get("LOCAL_FILE_PATH"), "FinanceAgreement_signed.pdf")
+        merged_pdf_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "/tmp/"), "FinanceAgreement_signed.pdf")
         doc.save(merged_pdf_path)
         
         return merged_pdf_path
