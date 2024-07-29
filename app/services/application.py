@@ -240,17 +240,17 @@ class ApplicationService:
 
     def complete_pfa(self, application_uid: str):
         application = self.get_application(application_uid)
+
+        accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == application_uid).first()
         
         quote = application["quotes"][0]
         document_url = quote["pfa"]
 
-        pfa_file_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement.pdf"
+        pfa_file_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote.quote_uid+".pdf"
         if os.path.exists(pfa_file_path) and os.path.isfile(pfa_file_path):
             os.remove(pfa_file_path)
 
         download_file(document_url, pfa_file_path)
-
-        accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == application_uid).first()
         
         broker_signature = self.db.query(Signature).filter(Signature.id == accepted_quote.broker_signature_id).first()
         insured_signature = self.db.query(Signature).filter(Signature.id == accepted_quote.insured_signature_id).first()
@@ -296,6 +296,9 @@ class ApplicationService:
 
         # upload merged file to S3 bucket
         upload_file(merged_pdf_path)
+
+        # remove local files
+        os.remove(pfa_file_path)
         
     def resize_image(self, image_path, output_size):
         image = Image.open(image_path)
@@ -320,8 +323,10 @@ class ApplicationService:
         for page_num, x, y, text in text_elements:
             page = doc[page_num]
             page.insert_text((x, y), text, fontsize=12, fontname="helv", fill=(0, 0, 0))
-        
-        merged_pdf_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "/tmp/"), "FinanceAgreement_signed.pdf")
+
+        base, ext = os.path.splitext(pdf_path)
+        merged_pdf_path = f"{base}_signed{ext}"
+        #merged_pdf_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "/tmp/"), "FinanceAgreement_signed.pdf")
         doc.save(merged_pdf_path)
         
         return merged_pdf_path
