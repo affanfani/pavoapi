@@ -18,7 +18,7 @@ from app.utils.exceptions import PassthroughException
 from app.utils.pavo_api import PavoAPI
 from app.utils.airtable import AirTable
 from app.utils.slack import Slack
-from app.utils.aws import download_from_s3
+from app.utils.aws import download_from_s3, upload_file
 
 class ApplicationService:
     
@@ -294,6 +294,8 @@ class ApplicationService:
 
         merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
 
+        # upload merged file to S3 bucket
+        upload_file(merged_pdf_path)
         
     def resize_image(self, image_path, output_size):
         image = Image.open(image_path)
