@@ -9,6 +9,14 @@ logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 class EmailQueue:
     def __init__(self):
         self.queue_url = os.environ.get("AWS_SQS_URL")
+        if not self.queue_url:
+            region = os.environ.get("AWS_REGION")
+            account_id = os.environ.get("AWS_ACCOUNT_ID")
+            environment = os.environ.get("ENV")
+            sqs_queue_name = os.environ.get("SQS_QUEUE_NAME")
+            self.queue_url = f"https://sqs.{region}.amazonaws.com/{account_id}/{sqs_queue_name}"
+        logger.info(f"SQS_QUEUE_URL for {environment} env -{self.queue_url}")
+
         self.client = boto3.client('sqs', region_name=os.environ.get("AWS_REGION"))
 
     def send_message(self, recipient, subject, body):
