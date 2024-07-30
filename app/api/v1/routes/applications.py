@@ -101,7 +101,6 @@ async def send_link(
         insured_name=name, agency_name=agency_name, payment_link=payment_link
     )
     # Send email if both name and email are available
-    print(email_body)
     if name and email:
         response = email_queue.send_message(email, email_body, name)
         return JSONResponse(status_code=200, content={"message": response})
