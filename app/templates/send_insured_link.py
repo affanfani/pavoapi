@@ -1,4 +1,4 @@
-email_template = """
+email_body = """
 To our customer: {insured_name}
 
 {agency_name} has submitted a request to finance your insurance policy premiums to our office. We require your direct approval and down payment in order to finalize the financing transaction.
