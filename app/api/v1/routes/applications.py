@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.utils.email import EmailQueue
-from app.utils.email_template import email_template
+from app.templates.send_insured_link import email_body
 from app.core.middleware.oauth import oauth_middleware
 
 from app.db.database import session_scope
@@ -90,15 +90,19 @@ async def send_link(
     email = contact.get("email")
     agencyUID = application.get("agencyUID")
     # set payment link
-    payment_link = os.environ.get("PORTAL_URL") + 'payments/' + application_uid
+    payment_link = os.environ.get("PORTAL_URL") + "payments/" + application_uid
 
     # Fetching the Agency Name
-    if agencyUID:
-        agency = db.query(Agency).filter_by(agency_uid=agencyUID).first()
-        agency_name = agency.name if agency else "Agency not found"
+    if not agencyUID:
+        return JSONResponse(status_code=404, content={"message": "Agency not found"})
+    agency = db.query(Agency).filter_by(agency_uid=agencyUID).first()
+    if not agency:
+        return JSONResponse(
+            status_code=404, content={"message": "Agency does not exist"}
+        )
     # preparing email body
-    email_body = email_template.format(
-        insured_name=name, agency_name=agency_name, payment_link=payment_link
+    email_body = email_body.format(
+        insured_name=name, agency_name=agency.name, payment_link=payment_link
     )
     # Send email if both name and email are available
     if name and email:
