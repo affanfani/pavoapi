@@ -1,17 +1,23 @@
+import os
 from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, Body
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.utils.email import EmailQueue
+from app.utils.email_template import email_template
 from app.core.middleware.oauth import oauth_middleware
 
 from app.db.database import session_scope
+
+from app.models.agencies import Agency
 
 from app.schemas.application import ApplicationRequestDTO, SendQuotesData
 from app.services.application import ApplicationService
 
 router = APIRouter()
+
 
 @router.post("")
 async def create_application(
@@ -25,6 +31,7 @@ async def create_application(
 
     return response
 
+
 @router.put("/{application_uid}")
 async def update_application(
     application_uid: str,
@@ -36,6 +43,7 @@ async def update_application(
 
     return applicationService.update(application_uid, application)
 
+
 @router.get("/{application_uid}")
 async def get_application(
     application_uid: str,
@@ -45,6 +53,7 @@ async def get_application(
     applicationService = ApplicationService(db)
 
     return applicationService.get_application(application_uid)
+
 
 @router.post("/{application_uid}/quotes/send")
 async def send_quotes(
@@ -57,15 +66,51 @@ async def send_quotes(
 
     return applicationService.send_quotes(application_uid, data.email)
 
+
 @router.post("/{application_uid}/sendlink")
 async def send_link(
     application_uid: str,
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService(db)
+    application_service = ApplicationService(db)
+    email_queue = EmailQueue()
 
-    return JSONResponse(status_code=200, content={"message": "Link sent successfully"})
+    # Retrieve application details
+    application = application_service.get_application(application_uid)
+    if not application:
+        return JSONResponse(
+            status_code=404, content={"message": "Application not found"}
+        )
+
+    # Extract insured details
+    insured = application.get("insured", {})
+    name = insured.get("name")
+    contact = insured.get("contact", {})
+    email = contact.get("email")
+    agencyUID = application.get("agencyUID")
+    # set payment link
+    payment_link = os.environ.get("PORTAL_URL") + 'payments/' + application_uid
+
+    # Fetching the Agency Name
+    if agencyUID:
+        agency = db.query(Agency).filter_by(agency_uid=agencyUID).first()
+        agency_name = agency.name if agency else "Agency not found"
+    # preparing email body
+    email_body = email_template.format(
+        insured_name=name, agency_name=agency_name, payment_link=payment_link
+    )
+    # Send email if both name and email are available
+    print(email_body)
+    if name and email:
+        response = email_queue.send_message(email, email_body, name)
+        return JSONResponse(status_code=200, content={"message": response})
+    else:
+        return JSONResponse(
+            status_code=404,
+            content={"message": "Unable to find the Insured User email or name"},
+        )
+
 
 @router.post("/quote/{quote_uid}/accept")
 async def accept_quote(
@@ -77,9 +122,10 @@ async def accept_quote(
 
     return applicationService.accept_quote(quote_uid, session_data)
 
+
 @router.get("")
 async def list_applications(
-    agency_uid: str, 
+    agency_uid: str,
     offset: int = 0,
     search: str = "",
     status: str = "",
@@ -91,4 +137,6 @@ async def list_applications(
 ):
     applicationService = ApplicationService(db)
 
-    return applicationService.list_applications(agency_uid, offset, limit, count, search, status, provider, session_data)
+    return applicationService.list_applications(
+        agency_uid, offset, limit, count, search, status, provider, session_data
+    )
