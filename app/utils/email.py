@@ -10,7 +10,7 @@ class EmailQueue:
     def __init__(self):
         self.queue_url = os.environ.get("AWS_SQS_URL")
         if not self.queue_url:
-            region = os.environ.get("AWS_REGION")
+            region = os.environ.get("AWS_REGION", "us-east-1")
             account_id = os.environ.get("AWS_ACCOUNT_ID")
             environment = os.environ.get("ENV")
             sqs_queue_name = os.environ.get("SQS_QUEUE_NAME")
