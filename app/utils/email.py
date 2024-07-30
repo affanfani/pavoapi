@@ -15,7 +15,7 @@ class EmailQueue:
             environment = os.environ.get("ENV")
             sqs_queue_name = os.environ.get("SQS_QUEUE_NAME")
             self.queue_url = f"https://sqs.{region}.amazonaws.com/{account_id}/{sqs_queue_name}"
-        logger.info(f"SQS_QUEUE_URL for {environment} env -{self.queue_url}")
+        logger.info(f"SQS_QUEUE_URL for {environment} env - {self.queue_url}")
 
         self.client = boto3.client('sqs', region_name=os.environ.get("AWS_REGION"))
 
@@ -34,6 +34,8 @@ class EmailQueue:
                 QueueUrl=self.queue_url,
                 MessageBody=message_body
             )
+
+            logger.info(f"Message sent to SQS URL {self.queue_url} queue with message id: {response['MessageId']}")
 
             return response
 
