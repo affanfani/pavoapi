@@ -26,7 +26,6 @@ class EPayAPI:
             for key, value in headers.items():
                 self.headers[key] = value
 
-        
         if method == "POST":
             response = requests.post(url, headers=self.headers, json=body_data)
         elif method == "GET":
