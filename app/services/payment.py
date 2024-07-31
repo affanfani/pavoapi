@@ -193,8 +193,6 @@ class PaymentService:
     
     def get_headers(self):
         if self.impersonationKey is None:
-            
-            
             key = "EPAY_"+self.application.short_name.upper()+"_KEY"
             self.impersonationKey = os.environ.get(key)
         
@@ -220,7 +218,6 @@ class PaymentService:
             WHERE app.application_uid = :application_uid
             AND qte.accepted = TRUE
             AND qte.deleted_at IS NULL
-            AND app.deleted_at IS NULL
             LIMIT 1
         """)
         
