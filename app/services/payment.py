@@ -22,6 +22,7 @@ class PaymentService:
         self.payment = None
         self.api = EPayAPI()
         self.pavoApi = PavoAPI()
+        self.impersonationKey = None
 
     async def get_payment_information(self, application_uid):
             
@@ -121,7 +122,9 @@ class PaymentService:
             if payment.notes:
                 body_data["comments"] = payment.notes
 
-            response = self.api.make_request("POST", "/transactions", body_data)
+            headers = self.get_headers()
+            
+            response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
             
             if response.status_code != 201:
                 raise PassthroughException(status_code=response.status_code, detail=response.json()["message"])
@@ -166,7 +169,7 @@ class PaymentService:
 
     def create_token(self, application):
         quote_number = self.get_quote_number(application)
-        
+
         body_data = {
             "payer": application.insured_name,
             "emailAddress": application.email,
@@ -191,16 +194,25 @@ class PaymentService:
                 "year": self.payment.credit_card.expiration_year,
                 "postalCode": self.payment.credit_card.zip_code
             }
+        
+        headers = self.get_headers(application)
+        print(f"Headers: {headers}")
+        print(f"Body Data: {body_data}")
 
-        response = self.api.make_request("POST", "/tokens", body_data)
+        response = self.api.make_request("POST", "/tokens", body_data, headers)
+        print(f"Response: {response}")
         return response
     
     def validate_token(self, token_id):
-        response = self.api.make_request("GET", f"/tokens/{token_id}")
+        headers = self.get_headers()
+        
+        response = self.api.make_request("GET", f"/tokens/{token_id}", headers=headers)
         return response
 
     async def get_transaction_fees(self, amount):
-        response = self.api.make_request("GET", f"/transactionFees?amount={amount}")
+        headers = self.get_headers()
+        
+        response = self.api.make_request("GET", f"/transactionFees?amount={amount}", headers=headers)
         print(f"Response: {response.text}")
         
         return response.json()
@@ -210,3 +222,14 @@ class PaymentService:
             quote_number = application.external_identifiers["QuoteNumber"]
           
         return quote_number
+    
+    def get_headers(self, application = None):
+        if self.impersonationKey is None:
+            key = "EPAY_"+application.quote_parameters.get("provider_short_name").upper()+"_KEY"
+            self.impersonationKey = os.environ.get(key)
+        
+        headers = {
+            "impersonationAccountKey": self.impersonationKey
+        }
+        
+        return headers
