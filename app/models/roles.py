@@ -17,3 +17,4 @@ class Role(Base):
     deleted_at = Column(DateTime, nullable=True)
 
     # return relationships from other models
+    role_users = relationship("UserRole", back_populates="role")

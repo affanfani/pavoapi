@@ -2,6 +2,7 @@ import requests
 import os
 from datetime import datetime
 
+from app.models.user_roles import UserRole
 from app.schemas.agency import AgencyDataDTO, UserUpdateRequestDTO, convert_request_to_response
 from app.utils.exceptions import PassthroughException
 from app.utils.airtable import AirTable
@@ -21,6 +22,9 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 class AgencyService:
+    
+    AGENCY_ADMIN_ROLE = 2
+    AGENCY_MEMBER_ROLE = 3
     
     def __init__(self, db: Session):
         self.db = db
@@ -131,6 +135,16 @@ class AgencyService:
             }
             print(f"Agency User Data: {agency_user_data}")
 
+            # create user_role record
+            user_role_data = {
+                "user_id": user_id,
+                "role_id": self.AGENCY_ADMIN_ROLE,
+            }
+
+            new_user_role = UserRole(**user_role_data)
+            self.db.add(new_user_role)
+            self.db.commit()
+
             # create agency_user record
             new_agency_user = AgencyUser(**agency_user_data)
             self.db.add(new_agency_user)
@@ -199,6 +213,16 @@ class AgencyService:
                 self.db.add(AgencyUser(**agency_user_data))
                 self.db.commit()
 
+                # create user_role record
+                user_role_data = {
+                    "user_id": user_id,
+                    "role_id": self.AGENCY_MEMBER_ROLE,
+                }
+
+                new_user_role = UserRole(**user_role_data)
+                self.db.add(new_user_role)
+                self.db.commit()
+
                 # add each invite to airtable for Agents
                 airTable = AirTable("Agents")
                 #record = airTable.search_record({"UID": invites.agencyUID, "Email": invite.email})
@@ -262,192 +286,100 @@ class AgencyService:
                 update_data["Approval"] = True if data.user.is_approved else False
 
             airTable.update_record(uid, update_data)
+
+            user = self.db.query(User).filter_by(email=data.user.email).first()
+            if user is not None:
+                if data.user.name is not None:
+                    user.name = data.user.name
+                if data.user.is_admin is not None:
+                    role = self.db.query(UserRole).filter_by(user_id=user.id).first()
+                    if data.user.is_admin and role.role_id != self.AGENCY_ADMIN_ROLE:
+                        role.role_id = self.AGENCY_ADMIN_ROLE
+                    elif not data.user.is_admin and role.role_id == self.AGENCY_ADMIN_ROLE:
+                        role.role_id = self.AGENCY_MEMBER_ROLE
+                        
+                self.db.commit()
         
         except Exception as e:
             raise PassthroughException(500, f"Failed to update user, Error: {e}")
     
-    def build_signature_payload(self, agency, signer_role="Signer"):
-        now = datetime.now()
-        client_timestamp = int(now.timestamp())
-        
-        doc_payload = {
-            "texts": [
-                {
-                    "size": 12,
-                    "x": 46,
-                    "y": 214,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.agent.name,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 321,
-                    "y": 214,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.agent.email,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 46,
-                    "y": 283,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.agent.phone,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 321,
-                    "y": 283,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.license,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 46,
-                    "y": 352,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.name,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 321,
-                    "y": 351,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.address.address1,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 46,
-                    "y": 420,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.address.city,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 229,
-                    "y": 420,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.address.state,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 410,
-                    "y": 420,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.address.zip,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 46,
-                    "y": 489,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.yearsInBusiness,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 321,
-                    "y": 489,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.employees,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 46,
-                    "y": 557,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.annualVolume,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 321,
-                    "y": 557,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.annualPremium,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 34,
-                    "y": 605,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": "X" if agency.opt == "optIn" else " ",
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 34,
-                    "y": 647,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": "X" if agency.opt == "optOut" else " ",
-                    "client_timestamp": client_timestamp
-                }
-            ],
-            "fields": [
-                {
-                    "x": 135,
-                    "y": 701,
-                    "width": 185,
-                    "height": 45,
-                    "page_number": 0,
-                    "role": signer_role,
-                    "required": True,
-                    "type": "signature"
-                },
-                {
-                    "x": 355,
-                    "y": 733,
-                    "width": 156,
-                    "height": 13,
-                    "page_number": 0,
-                    "role": signer_role,
-                    "required": False,
-                    "type": "text",
-                    "label": "Date",
-                    "lock_to_sign_date": True,
-                    "validator_id": "13435fa6c2a17f83177fcbb5c4a9376ce85befeb",
-                }
-            ]
-        }
+    def seed_agencies(self):
+        # retrieve all agencies from Airtable
+        airTable = AirTable("Agents")
+        records = airTable.get_records()
 
-        return doc_payload
+        for record in records:
+            agency_uid = record["fields"]["UID"]
+            agency = self.db.query(Agency).filter_by(agency_uid=agency_uid).first()
+            # if the record is for an agency, create the agency
+            if record["fields"]["Type"] == "Admin":
+                if agency is None:
+                    agency_data = {
+                        "agency_uid": agency_uid,
+                        "license_number": record["fields"]["LicenseNo"],
+                        "license_state": record["fields"]["LicenseState"],
+                        "name": record["fields"]["Insurance Company"],
+                        "address": record["fields"]["Address"],
+                        "city": record["fields"]["City"],
+                        "state": record["fields"]["State"],
+                        "zip": record["fields"]["Zip"][:5],
+                        "phone": record["fields"]["Phone"][:16],
+                        "years_in_business": record["fields"]["YearsInBusiness"],
+                        "employees": record["fields"]["Employees"],
+                        "annual_volume": record["fields"]["AnnualVolume"],
+                        "annual_premiums": record["fields"]["AnnualPremiums"],
+                        "eo_file": None,
+                    }
+
+                    new_agency = Agency(**agency_data)
+                    self.db.add(new_agency)
+                    self.db.flush()
+                    agency_id = new_agency.id
+                    print(f"Agency ID: {agency_id}")
+                    self.db.commit()
+                else:
+                    agency_id = agency.id
+
+                role = self.AGENCY_ADMIN_ROLE
+            elif record["fields"]["Type"] == "Member":
+                if not agency is None:
+                    # get the agency id
+                    agency_id = agency.id
+                else:
+                    print("Agency not found")
+                    continue
+
+                role = self.AGENCY_MEMBER_ROLE
+                
+            if not agency is None:
+                user_data = {
+                    "name": record["fields"]["Name"],
+                    "email": record["fields"]["Email"],
+                }
+
+                new_user = User(**user_data)
+                self.db.add(new_user)
+                self.db.flush()
+                user_id = new_user.id
+                print(f"User ID: {user_id}")
+                self.db.commit()
+
+                agency_user_data = {
+                    "agency_id": agency_id,
+                    "user_id": user_id,
+                }
+                print(f"Agency User Data: {agency_user_data}")
+
+                new_agency_user = AgencyUser(**agency_user_data)
+                self.db.add(new_agency_user)
+                self.db.commit()
+
+                user_role_data = {
+                    "user_id": user_id,
+                    "role_id": role,
+                }
+                print(f"User Role Data: {user_role_data}")
+
+                new_user_role = UserRole(**user_role_data)
+                self.db.add(new_user_role)
+                self.db.commit()

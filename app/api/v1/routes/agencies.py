@@ -56,3 +56,13 @@ async def patch_user(
     response = agencyService.update_user(data)
 
     return response
+
+@router.post("/seed")
+async def seed_agencies(
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    agencyService = AgencyService(db)
+    response = agencyService.seed_agencies()
+
+    return response

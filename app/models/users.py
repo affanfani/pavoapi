@@ -18,3 +18,4 @@ class User(Base):
 
     # return relationships from other models
     agency_users = relationship("AgencyUser", back_populates="user")
+    role_users = relationship("UserRole", back_populates="user")
