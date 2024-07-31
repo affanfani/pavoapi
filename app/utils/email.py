@@ -22,12 +22,14 @@ class EmailQueue:
     def send_message(self, recipient, subject, body):
         try:
             message = {
-                'recipient': recipient,
+                'sender_email': "noreply@pavoinsure.com",
+                'recipient_email': recipient,
                 'subject': subject,
-                'body': body
+                'body_text': body
             }
             # Convert the message to a JSON string
             message_body = json.dumps(message)
+            logger.info(f"Message to be sent to SQS queue: {message_body}")
             
             # Send the message to the SQS queue
             response = self.client.send_message(
