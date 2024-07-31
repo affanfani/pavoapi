@@ -177,7 +177,7 @@ class PaymentService:
         response = self.api.make_request("GET", f"/tokens/{token_id}", headers=headers)
         return response
 
-    async def get_transaction_fees(self, application, amount):
+    async def get_transaction_fees(self, amount):
         headers = self.get_headers()
         
         response = self.api.make_request("GET", f"/transactionFees?amount={amount}", headers=headers)
