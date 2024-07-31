@@ -101,12 +101,12 @@ async def send_link(
             status_code=404, content={"message": "Agency does not exist"}
         )
     # preparing email body
-    email_body = email_body.format(
+    body = email_body.format(
         insured_name=name, agency_name=agency.name, payment_link=payment_link
     )
     # Send email if both name and email are available
     if name and email:
-        response = email_queue.send_message(email, email_body, name)
+        response = email_queue.send_message(email, body, name)
         return JSONResponse(status_code=200, content={"message": response})
     else:
         return JSONResponse(
