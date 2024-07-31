@@ -12,7 +12,7 @@ router = APIRouter()
 async def create_payment(
     payment: PaymentRequestDTO,
 ):
-    paymentService = PaymentService()
+    paymentService = PaymentService(payment.application_uid)
 
     response = await paymentService.make_payment(payment)
 
@@ -22,17 +22,18 @@ async def create_payment(
 async def get_payment_information(
     application_uid: str,
 ):
-    paymentService = PaymentService()
+    paymentService = PaymentService(application_uid)
 
-    response = await paymentService.get_payment_information(application_uid)
+    response = await paymentService.get_payment_information()
 
     return response
 
-@router.get("/fees/{amount}")
+@router.get("/fees/{application_uid}/{amount}")
 async def get_transaction_fees(
+    application_uid: str,
     amount: float,
 ):
-    paymentService = PaymentService()
+    paymentService = PaymentService(application_uid)
 
     response = await paymentService.get_transaction_fees(amount)
 
