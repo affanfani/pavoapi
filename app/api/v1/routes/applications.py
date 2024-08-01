@@ -102,7 +102,7 @@ async def send_link(
         )
     # preparing email body
     body = email_body.format(
-        insured_name=name, agency_name=agency.name, payment_link=payment_link
+        agency_name=agency.name, payment_link=payment_link
     )
 
     subject = f"{agency.name} requested your action for your Insurance Financing application"
