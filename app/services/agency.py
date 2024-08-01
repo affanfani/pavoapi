@@ -18,6 +18,8 @@ from app.models.users import User
 from app.models.signatures import Signature
 from app.models.agency_users import AgencyUser
 
+from app.templates.invite_user import email_body
+
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
@@ -238,7 +240,12 @@ class AgencyService:
                 airTable.create_record(recordData)
 
                 email_queue = EmailQueue()
-                response = email_queue.send_message(invite.email, "Invited user", invite.name)
+                subject = f"Welcome! {agency.name} has added you to PAVO!"
+                # preparing email body
+                body = email_body.format(
+                    agency_name=agency.name
+                )
+                response = email_queue.send_message(invite.email, subject, body)
 
     def get_users(self, agency_uid):
         print(f"Agency UID: {agency_uid}")

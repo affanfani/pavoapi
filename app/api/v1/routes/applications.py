@@ -105,7 +105,7 @@ async def send_link(
         insured_name=name, agency_name=agency.name, payment_link=payment_link
     )
 
-    subject = f"Welcome! {agency.name} has added you to PAVO!"
+    subject = f"{agency.name} requested your action for your Insurance Financing application"
     # Send email if both name and email are available
     if name and email:
         response = email_queue.send_message(email, subject, body)
