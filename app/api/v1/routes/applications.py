@@ -105,7 +105,7 @@ async def send_link(
         agency_name=agency.name, payment_link=payment_link
     )
 
-    subject = f"{agency.name} requested your action for your Insurance Financing application"
+    subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
     # Send email if both name and email are available
     if name and email:
         response = email_queue.send_message(email, subject, body)
