@@ -316,6 +316,7 @@ class AgencyService:
         records = airTable.get_records()
 
         for record in records:
+            print(f"Record: {record}")
             agency_uid = record["fields"]["UID"]
             agency = self.db.query(Agency).filter_by(agency_uid=agency_uid).first()
             # if the record is for an agency, create the agency
