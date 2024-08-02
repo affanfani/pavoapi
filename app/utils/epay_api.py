@@ -8,7 +8,7 @@ class EPayAPI:
     def __init__(self):
         self = self
 
-    def make_request(self, method: str, endpoint: str, body_data: dict = None):
+    def make_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
         
         url = os.environ.get("EPAY_API_URL") + "/api/v1" + endpoint
         
@@ -19,8 +19,12 @@ class EPayAPI:
         encoded_credentials = base64.b64encode(credentials.encode('utf-8')).decode('utf-8')
 
         self.headers = {
-            'Authorization': f'Basic {encoded_credentials}'
+            'Authorization': f'Basic {encoded_credentials}',
         }
+
+        if headers:
+            for key, value in headers.items():
+                self.headers[key] = value
 
         if method == "POST":
             response = requests.post(url, headers=self.headers, json=body_data)
