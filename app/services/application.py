@@ -238,6 +238,56 @@ class ApplicationService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
 
+    # ==============================================================================
+    # Get all applications Stats for an Agency
+    # ==============================================================================
+
+    def get_applications_stats(self, agency_uid, session_data = None):
+
+        url = "/applications/?agency_uid=" + agency_uid
+
+        # Make the GET request
+        body_data = {
+            "partnerUID": os.environ.get("PAVO_API_PARTNER"),
+            "agencyUID": agency_uid,
+            "limit": 100,
+            "offset": 0,
+            "count": False,
+            "filter": {}
+        }
+
+        auth_service = AuthService()
+        if auth_service.is_admin(session_data.email) == False:
+            body_data["broker_email"] = session_data.email
+
+        response = self.api.make_request("GETB", url, body_data)
+
+        if response.status_code == 200:
+            data = response.json()
+            final_data = self.list_applications_stats(data["applications"])
+            return final_data 
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
+
+    def list_applications_stats(self, applications):
+        '''
+        Counts the Status of applications.
+        '''
+        response = {
+            "created": 0,
+            "latePayment": 0,
+            "intentToCancel": 0,
+            "quoteSelected": 0,
+            "completed": 0
+        }
+        for application in applications:
+            try:
+                response[application["status"]] += 1
+            except:
+                continue
+        return response
+
     def complete_pfa(self, application_uid: str):
         application = self.get_application(application_uid)
 
