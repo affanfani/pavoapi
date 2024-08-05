@@ -27,7 +27,8 @@ async def check_session(
     signature_file = ""
     if user:
         signature = db.query(Signature).filter(Signature.email == session_data.email).first()
-        signature_file = signature.signature_file
+        if signature:
+            signature_file = signature.signature_file
     
     airTable = AirTable("Agents")
     record = airTable.search_record({"Email": session_data.email})
