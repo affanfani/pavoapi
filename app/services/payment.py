@@ -181,6 +181,9 @@ class PaymentService:
     async def get_transaction_fees(self, amount):
         headers = self.get_headers()
         
+        print(f"Amount: {amount}")
+        print(f"Headers: {headers}")
+        
         response = self.api.make_request("GET", f"/transactionFees?amount={amount}", headers=headers)
         print(f"Response: {response.text}")
         
