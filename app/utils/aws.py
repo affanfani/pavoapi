@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 
 load_dotenv()
 
-s3 = boto3.client('s3')
+s3 = boto3.client('s3', region_name=os.environ.get("AWS_REGION", "us-east-1"))
 
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH", "/tmp/")
@@ -77,3 +77,17 @@ async def get_from_s3(file_name):
         extension_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     
     return FileResponse(local_file, media_type=extension_type)
+
+async def generate_presigned_url(object_name, expiration=604800):
+        """Generate a presigned URL to share an S3 object"""
+        try:
+            response = s3.generate_presigned_url('get_object',
+                            Params={'Bucket': BUCKET_NAME,'Key': object_name},
+                            ExpiresIn=expiration
+                        )
+        except Exception as e:
+            print(f"error: {e}")
+            return None
+
+        # The response contains the presigned URL
+        return response

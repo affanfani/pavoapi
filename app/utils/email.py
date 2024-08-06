@@ -29,7 +29,7 @@ class EmailQueue:
             }
             # Convert the message to a JSON string
             message_body = json.dumps(message)
-            logger.info(f"Message to be sent to SQS queue: {message_body}")
+            
             
             # Send the message to the SQS queue
             response = self.client.send_message(
