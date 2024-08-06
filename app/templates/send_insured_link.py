@@ -124,7 +124,7 @@ email_body = """
 <p style="margin: 0; margin-bottom: 20px;">A link to your premium finance agreement, containing all financing terms and conditions, is added below. Please review this document carefully.</p>
 <p style="margin: 0; margin-bottom: 20px;"><a href="{presigned_url}" rel="noopener" style="text-decoration: underline; color: #006269;" target="_blank">Review Finance Agreement</a></p>
 
-<p style="margin: 0;"><span style="word-break: break-word; color: #000000;">Once you have reviewed the attached finance agreement, please click the button below to approve this transaction.</span></p>
+<p style="margin: 0;"><span style="word-break: break-word; color: #000000;">Once you have reviewed the finance agreement, please click the button below to approve this transaction.</span></p>
 </div>
 </td>
 </tr>
