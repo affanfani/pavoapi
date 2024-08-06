@@ -279,11 +279,11 @@ class ApplicationService:
             "latePayment": 0,
             "intentToCancel": 0,
             "needSignatures": 0,
-            "quoteSelected": 0
+            "completed": 0
         }
         for application in applications:
             status = application.get("status")
-            if status in ("insuredSigned", "brokerSigned"):
+            if status in ("qouteSelected", "insuredSigned", "brokerSigned"):
                 status_stats["needSignatures"] += 1
             elif status in status_stats:
                 status_stats[status] += 1
