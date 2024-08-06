@@ -2,6 +2,7 @@ import requests
 import os
 from datetime import datetime
 
+from app.models.user_roles import UserRole
 from app.schemas.agency import AgencyDataDTO, UserUpdateRequestDTO, convert_request_to_response
 from app.utils.exceptions import PassthroughException
 from app.utils.airtable import AirTable
@@ -9,47 +10,26 @@ from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
 
-from app.db.database import SessionLocalPortal
+from app.db.database import SessionLocal
+from sqlalchemy.orm import Session, aliased, contains_eager
 from app.models.referrals import Referral
+from app.models.agencies import Agency
+from app.models.users import User
+from app.models.signatures import Signature
+from app.models.agency_users import AgencyUser
+
+from app.templates.invite_user import email_body
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 class AgencyService:
     
-    def __init__(self):
-        self = self
-
-    async def signature(self, agency: AgencyDataDTO, agency_uid: str):
-        
-        signatureUtil = ESignature()
-        parameters = await signatureUtil.get_signnow_parameters()
-        signatureUtil.configure(parameters)
-        token = signatureUtil.create_access_token(parameters)
-        print(f"Token: {token}")
-
-        tmp_file_path = await signatureUtil.create_tmp_file(agency_uid)
-        
-        doc_id = signatureUtil.upload_document(token["access_token"], tmp_file_path)
-
-        try:
-            os.remove(tmp_file_path)
-        except OSError as e:
-            print(f"Error: {e.strerror} - {e.filename}")
-        
-        signer_role = "Signer"
-        doc_payload = self.build_signature_payload(agency, signer_role)
-        
-        put_doc_response = signatureUtil.update_document(token["access_token"], doc_id['id'], doc_payload)
-        document_data = signatureUtil.get_document(token["access_token"], doc_id['id'])
-        role_id = document_data['roles'][0]['unique_id']
-
-        embed_invite = signatureUtil.create_embed_invites(token["access_token"], document_data['id'], role_id, agency.agent.email, agency.agent.name)
-        
-        embed_link = signatureUtil.get_embed_link(token["access_token"], document_data['id'], embed_invite['data'][0]['id'])
-        embed_link['data']['document_id'] = document_data['id']
-
-        return embed_link
+    AGENCY_ADMIN_ROLE = 2
+    AGENCY_MEMBER_ROLE = 3
+    
+    def __init__(self, db: Session):
+        self.db = db
         
     async def create(self, agency: AgencyDataDTO):
         
@@ -59,21 +39,15 @@ class AgencyService:
             'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
         }
 
-        db_url = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
-        engine = create_engine(db_url)
-        Session = sessionmaker(bind=engine)
-        db_session = Session()
-
         sql_text = text("SELECT referral_id, email, referral_code FROM portal.referrals WHERE email = :email ORDER BY created_at DESC LIMIT 1")
-        referral = db_session.execute(sql_text, {"email": agency.agent.email}).fetchone()
+        referral = self.db.execute(sql_text, {"email": agency.agent.email}).fetchone()
         
         if referral:
             referral_code = referral.referral_code
         else:
             referral_code = None
 
-        db_session.commit()
-        db_session.close()
+        self.db.commit()
         
         body_data = {
             "name": agency.name,
@@ -106,10 +80,78 @@ class AgencyService:
                 slack_message += f" - Referral: {referral_code}"
             slack_util.send_message(slack_message, "#new-agencies")
 
-            signature = await self.signature(agency, data["uid"])
+            approved = True if agency.eoFileName is not None else False
 
-            approved = True if agency.eoUpload == True else False
+            agency_data = {
+                "agency_uid": data["uid"],
+                "name": agency.name,
+                "license_number": agency.license,
+                "license_state": agency.licenseState,
+                "address": agency.address.address1,
+                "city": agency.address.city,
+                "state": agency.address.state,
+                "zip": agency.address.zip,
+                "phone": agency.agent.phone,
+                "years_in_business": agency.yearsInBusiness,
+                "employees": agency.employees,
+                "annual_volume": agency.annualVolume,
+                "annual_premiums": agency.annualPremium,
+                "eo_file": agency.eoFileName,
+            }
 
+            # create agency record
+            new_agency = Agency(**agency_data)
+            self.db.add(new_agency)
+            self.db.flush()
+            agency_id = new_agency.id
+            print(f"Agency ID: {agency_id}")
+            self.db.commit()
+
+            user_data = {
+                "name": agency.agent.name,
+                "email": agency.agent.email,
+            }
+
+            # create user record
+            new_user = User(**user_data)
+            self.db.add(new_user)
+            self.db.flush()
+            user_id = new_user.id
+            print(f"User ID: {user_id}")
+            self.db.commit()
+
+            signature_data = {
+                "email": agency.agent.email,
+                "signature_file": agency.signatureFileName,
+            }
+
+            # create signature record
+            new_signature = Signature(**signature_data)
+            self.db.add(new_signature)
+            self.db.flush()
+            self.db.commit()
+            
+            agency_user_data = {
+                "agency_id": agency_id,
+                "user_id": user_id,
+            }
+            print(f"Agency User Data: {agency_user_data}")
+
+            # create user_role record
+            user_role_data = {
+                "user_id": user_id,
+                "role_id": self.AGENCY_ADMIN_ROLE,
+            }
+
+            new_user_role = UserRole(**user_role_data)
+            self.db.add(new_user_role)
+            self.db.commit()
+
+            # create agency_user record
+            new_agency_user = AgencyUser(**agency_user_data)
+            self.db.add(new_agency_user)
+            self.db.commit()
+            
             airTable = AirTable("Agents")
             recordData = {
                 "Email": agency.agent.email, 
@@ -128,29 +170,66 @@ class AgencyService:
                 "Employees": agency.employees,
                 "AnnualVolume": agency.annualVolume,
                 "AnnualPremiums": agency.annualPremium,
-                "OptIn": True if agency.opt == "In" else False,
-                "OptOut": True if agency.opt == "Out" else False,
-                "Signature": signature["data"]["link"],
-                "DocumentID": signature["data"]["document_id"],
                 "Referral": referral_code,
                 "Approval": approved
             }
-            
             airResponse = airTable.create_record(recordData)
             
-            return convert_request_to_response(agency, data["uid"], signature["data"]["link"])
+            return convert_request_to_response(agency, data["uid"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, f"Failed to create agency, PAVO API Response: {response.text}")
 
     def create_user(self, invites):
+        agency = self.db.query(Agency).filter_by(agency_uid=invites.agencyUID).first()
+        print(f"Agency ID: {agency.id}")
         # loop through the invites
         for invite in invites.invites:
-            # add each invite to airtable for Agents
-            airTable = AirTable("Agents")
-            record = airTable.search_record({"UID": invites.agencyUID, "Email": invite.email})
-            
-            if record is None:
+            print(f"Invite: {invite}")
+            agencyUser = aliased(AgencyUser)
+            user = self.db.query(User).join(
+                agencyUser, User.id == agencyUser.user_id
+            ).options(
+                contains_eager(User.agency_users, alias=agencyUser)
+            ).filter(
+                agencyUser.agency_id == agency.id, User.email == invite.email
+            ).first()
+
+            print(f"User: {user}")
+            if user is None:
+                user_data = {
+                    "name": invite.name,
+                    "email": invite.email,
+                }
+                new_user = User(**user_data)
+                self.db.add(new_user)
+                self.db.flush()
+                user_id = new_user.id
+                print(f"User ID: {user_id}")
+                self.db.commit()
+
+                agency_user_data = {
+                    "agency_id": agency.id,
+                    "user_id": user_id,
+                }
+                self.db.add(AgencyUser(**agency_user_data))
+                self.db.commit()
+
+                # create user_role record
+                user_role_data = {
+                    "user_id": user_id,
+                    "role_id": self.AGENCY_MEMBER_ROLE,
+                }
+
+                new_user_role = UserRole(**user_role_data)
+                self.db.add(new_user_role)
+                self.db.commit()
+
+                # add each invite to airtable for Agents
+                airTable = AirTable("Agents")
+                #record = airTable.search_record({"UID": invites.agencyUID, "Email": invite.email})
+                
+                #if record is None:
                 recordData = {
                     "Email": invite.email, 
                     "Name": invite.name,  
@@ -161,9 +240,26 @@ class AgencyService:
                 airTable.create_record(recordData)
 
                 email_queue = EmailQueue()
-                response = email_queue.send_message(invite.email, "Invited user", invite.name)
+                subject = f"Welcome! {agency.name} has added you to PAVO!"
+                # preparing email body
+                body = email_body.format(
+                    agency_name=agency.name
+                )
+                response = email_queue.send_message(invite.email, subject, body)
 
     def get_users(self, agency_uid):
+        print(f"Agency UID: {agency_uid}")
+        print("Get Users")
+        agency_users = self.db.query(User, AgencyUser, Agency).join(
+            AgencyUser, User.id == AgencyUser.user_id
+        ).join(
+            Agency, Agency.id == AgencyUser.agency_id
+        ).filter(
+            Agency.agency_uid == agency_uid
+        ).all()
+                
+        print(f"Agency Users: {agency_users}")
+        
         airTable = AirTable("Agents")
         records = airTable.search_records({"UID": agency_uid})
 
@@ -197,192 +293,100 @@ class AgencyService:
                 update_data["Approval"] = True if data.user.is_approved else False
 
             airTable.update_record(uid, update_data)
+
+            user = self.db.query(User).filter_by(email=data.user.email).first()
+            if user is not None:
+                if data.user.name is not None:
+                    user.name = data.user.name
+                if data.user.is_admin is not None:
+                    role = self.db.query(UserRole).filter_by(user_id=user.id).first()
+                    if data.user.is_admin and role.role_id != self.AGENCY_ADMIN_ROLE:
+                        role.role_id = self.AGENCY_ADMIN_ROLE
+                    elif not data.user.is_admin and role.role_id == self.AGENCY_ADMIN_ROLE:
+                        role.role_id = self.AGENCY_MEMBER_ROLE
+                        
+                self.db.commit()
         
         except Exception as e:
             raise PassthroughException(500, f"Failed to update user, Error: {e}")
     
-    def build_signature_payload(self, agency, signer_role="Signer"):
-        now = datetime.now()
-        client_timestamp = int(now.timestamp())
-        
-        doc_payload = {
-            "texts": [
-                {
-                    "size": 12,
-                    "x": 46,
-                    "y": 214,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.agent.name,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 321,
-                    "y": 214,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.agent.email,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 46,
-                    "y": 283,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.agent.phone,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 321,
-                    "y": 283,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.license,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 46,
-                    "y": 352,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.name,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 321,
-                    "y": 351,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.address.address1,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 46,
-                    "y": 420,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.address.city,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 229,
-                    "y": 420,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.address.state,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 410,
-                    "y": 420,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.address.zip,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 46,
-                    "y": 489,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.yearsInBusiness,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 321,
-                    "y": 489,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.employees,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 46,
-                    "y": 557,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.annualVolume,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 321,
-                    "y": 557,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": agency.annualPremium,
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 34,
-                    "y": 605,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": "X" if agency.opt == "optIn" else " ",
-                    "client_timestamp": client_timestamp
-                },
-                {
-                    "size": 12,
-                    "x": 34,
-                    "y": 647,
-                    "line_height": "9.00",
-                    "page_number": 0,
-                    "font": "Arial",
-                    "data": "X" if agency.opt == "optOut" else " ",
-                    "client_timestamp": client_timestamp
-                }
-            ],
-            "fields": [
-                {
-                    "x": 135,
-                    "y": 701,
-                    "width": 185,
-                    "height": 45,
-                    "page_number": 0,
-                    "role": signer_role,
-                    "required": True,
-                    "type": "signature"
-                },
-                {
-                    "x": 355,
-                    "y": 733,
-                    "width": 156,
-                    "height": 13,
-                    "page_number": 0,
-                    "role": signer_role,
-                    "required": False,
-                    "type": "text",
-                    "label": "Date",
-                    "lock_to_sign_date": True,
-                    "validator_id": "13435fa6c2a17f83177fcbb5c4a9376ce85befeb",
-                }
-            ]
-        }
+    def seed_agencies(self):
+        # retrieve all agencies from Airtable
+        airTable = AirTable("Agents")
+        records = airTable.get_records()
 
-        return doc_payload
+        for record in records:
+            agency_uid = record["fields"]["UID"]
+            agency = self.db.query(Agency).filter_by(agency_uid=agency_uid).first()
+            # if the record is for an agency, create the agency
+            if record["fields"]["Type"] == "Admin":
+                if agency is None:
+                    agency_data = {
+                        "agency_uid": agency_uid,
+                        "license_number": record["fields"]["LicenseNo"],
+                        "license_state": record["fields"]["LicenseState"],
+                        "name": record["fields"]["Insurance Company"],
+                        "address": record["fields"]["Address"],
+                        "city": record["fields"]["City"],
+                        "state": record["fields"]["State"],
+                        "zip": record["fields"]["Zip"][:5],
+                        "phone": record["fields"]["Phone"][:16],
+                        "years_in_business": record["fields"]["YearsInBusiness"],
+                        "employees": record["fields"]["Employees"],
+                        "annual_volume": record["fields"]["AnnualVolume"],
+                        "annual_premiums": record["fields"]["AnnualPremiums"],
+                        "eo_file": None,
+                    }
+
+                    new_agency = Agency(**agency_data)
+                    self.db.add(new_agency)
+                    self.db.flush()
+                    agency_id = new_agency.id
+                    print(f"Agency ID: {agency_id}")
+                    self.db.commit()
+                else:
+                    agency_id = agency.id
+
+                role = self.AGENCY_ADMIN_ROLE
+            elif record["fields"]["Type"] == "Member":
+                if not agency is None:
+                    # get the agency id
+                    agency_id = agency.id
+                else:
+                    print("Agency not found")
+                    continue
+
+                role = self.AGENCY_MEMBER_ROLE
+                
+            if not agency is None:
+                user_data = {
+                    "name": record["fields"]["Name"],
+                    "email": record["fields"]["Email"],
+                }
+
+                new_user = User(**user_data)
+                self.db.add(new_user)
+                self.db.flush()
+                user_id = new_user.id
+                print(f"User ID: {user_id}")
+                self.db.commit()
+
+                agency_user_data = {
+                    "agency_id": agency_id,
+                    "user_id": user_id,
+                }
+                print(f"Agency User Data: {agency_user_data}")
+
+                new_agency_user = AgencyUser(**agency_user_data)
+                self.db.add(new_agency_user)
+                self.db.commit()
+
+                user_role_data = {
+                    "user_id": user_id,
+                    "role_id": role,
+                }
+                print(f"User Role Data: {user_role_data}")
+
+                new_user_role = UserRole(**user_role_data)
+                self.db.add(new_user_role)
+                self.db.commit()
