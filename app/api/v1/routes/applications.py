@@ -16,6 +16,7 @@ from app.models.agencies import Agency
 from app.schemas.application import ApplicationRequestDTO, SendQuotesData
 from app.services.application import ApplicationService
 from app.services.file import FileService
+from app.utils.aws import generate_presigned_url, upload_file
 
 router = APIRouter()
 
@@ -104,18 +105,24 @@ async def send_link(
         return JSONResponse(
             status_code=404, content={"message": "Agency does not exist"}
         )
-    # preparing email body
-    body = email_body.format(
-        agency_name=agency.name, payment_link=payment_link
-    )
-
+    
     subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
     # Send email if both name and email are available
     if name and email:
         attachment_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote["uid"]+".pdf"
+        
         file_service = FileService()
         await file_service.get_file_from_url(accepted_quote["pfa"], attachment_path)
-        response = email_queue.send_message(email, subject, body, attachment_path)
+        upload_file(attachment_path)
+        
+        presigned_url = await generate_presigned_url("FinanceAgreement_"+accepted_quote["uid"]+".pdf")
+        
+        # preparing email body
+        body = email_body.format(
+            agency_name=agency.name, payment_link=payment_link, presigned_url=presigned_url
+        )
+
+        response = email_queue.send_message(email, subject, body)
         return JSONResponse(status_code=200, content={"message": response})
     else:
         return JSONResponse(

@@ -121,7 +121,9 @@ email_body = """
 <div style="color:#101112;direction:ltr;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:400;letter-spacing:0px;line-height:120%;text-align:left;mso-line-height-alt:19.2px;">
 <p style="margin: 0; margin-bottom: 20px;">To our customer:</p>
 <p style="margin: 0; margin-bottom: 20px;">{agency_name} has submitted a request to finance your insurance policy premiums to our system. We require your direct approval and down payment to finalize the financing transaction.</p>
-<p style="margin: 0; margin-bottom: 20px;">Your premium finance agreement, containing all financing terms and conditions, is attached to this email. Please review this document carefully.</p>
+<p style="margin: 0; margin-bottom: 20px;">A link to your premium finance agreement, containing all financing terms and conditions, is added below. Please review this document carefully.</p>
+<p style="margin: 0; margin-bottom: 20px;"><a href="{presigned_url}" rel="noopener" style="text-decoration: underline; color: #006269;" target="_blank">Review Finance Agreement</a></p>
+
 <p style="margin: 0;"><span style="word-break: break-word; color: #000000;">Once you have reviewed the attached finance agreement, please click the button below to approve this transaction.</span></p>
 </div>
 </td>
