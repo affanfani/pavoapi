@@ -264,29 +264,30 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
-            final_data = self.list_applications_stats(data["applications"])
-            return final_data 
+            application_stats = self.count_applications_stats(data["applications"])
+            return application_stats 
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
 
-    def list_applications_stats(self, applications):
+    def count_applications_stats(self, applications):
         '''
         Counts the Status of applications.
         '''
-        response = {
-            "created": 0,
+        status_stats = {
+            "activated": 0,
             "latePayment": 0,
             "intentToCancel": 0,
-            "quoteSelected": 0,
-            "completed": 0
+            "needSignatures": 0,
+            "quoteSelected": 0
         }
         for application in applications:
-            try:
-                response[application["status"]] += 1
-            except:
-                continue
-        return response
+            status = application.get("status")
+            if status in ("insuredSigned", "brokerSigned"):
+                status_stats["needSignatures"] += 1
+            elif status in status_stats:
+                status_stats[status] += 1
+        return status_stats
 
     def complete_pfa(self, application_uid: str):
         application = self.get_application(application_uid)
