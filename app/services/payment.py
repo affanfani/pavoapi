@@ -33,7 +33,8 @@ class PaymentService:
                 "down_payment": self.application.quote_terms["due_at_signing"],
                 "amount_financed": self.application.quote_terms["amount_financed"],
                 "number_of_payments": self.application.quote_terms["number_of_payments"],
-                "monthly_payment": self.application.quote_terms["payment_amount"]
+                "monthly_payment": self.application.quote_terms["payment_amount"],
+                "pfa": self.application.agreements["unsigned"]["url"]
             }
 
             fees = await self.get_transaction_fees(self.application.quote_terms["due_at_signing"])
@@ -182,7 +183,7 @@ class PaymentService:
         
         response = self.api.make_request("GET", f"/transactionFees?amount={amount}", headers=headers)
         print(f"Response: {response.text}")
-        
+
         return response.json()
     
     def get_quote_number(self, application):
@@ -214,7 +215,7 @@ class PaymentService:
         db_session = Session()
 
         sql_text = text("""
-            SELECT app.application_uid, isd.insured_name, isd.contact->>'email' as email, qte.external_identifiers, pro.short_name, qte.quote_terms, qte.quote_parameters, apy.transaction_id
+            SELECT app.application_uid, isd.insured_name, isd.contact->>'email' as email, qte.external_identifiers, pro.short_name, qte.quote_terms, qte.quote_parameters, qte.agreements, apy.transaction_id
             FROM funnel.application as app
             INNER JOIN reference.insured as isd ON app.insured_uid = isd.insured_uid
             INNER JOIN funnel.quote as qte ON qte.application_uid = app.application_uid
