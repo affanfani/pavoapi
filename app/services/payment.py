@@ -98,6 +98,10 @@ class PaymentService:
             if response.status_code != 201:
                 raise PassthroughException(status_code=response.status_code, detail=response.json()["message"])
             
+            slack_util = Slack()
+            slack_message = f"Down Payment received for Quote: {self.application.quote_uid} ({self.application.insured_name})"
+            slack_util.send_message(slack_message, "#portal-accepted-quotes")
+            
             transaction_id = response.headers["Location"].split("/")[-1]
 
             try:
@@ -215,7 +219,7 @@ class PaymentService:
         db_session = Session()
 
         sql_text = text("""
-            SELECT app.application_uid, isd.insured_name, isd.contact->>'email' as email, qte.external_identifiers, pro.short_name, qte.quote_terms, qte.quote_parameters, qte.agreements, apy.transaction_id
+            SELECT app.application_uid, isd.insured_name, isd.contact->>'email' as email, qte.quote_uid, qte.external_identifiers, pro.short_name, qte.quote_terms, qte.quote_parameters, qte.agreements, apy.transaction_id
             FROM funnel.application as app
             INNER JOIN reference.insured as isd ON app.insured_uid = isd.insured_uid
             INNER JOIN funnel.quote as qte ON qte.application_uid = app.application_uid
