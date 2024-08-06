@@ -163,7 +163,7 @@ class PaymentService:
                 "postalCode": self.payment.credit_card.zip_code
             }
         
-        headers = self.get_headers(application)
+        headers = self.get_headers()
         print(f"Headers: {headers}")
         print(f"Body Data: {body_data}")
 
@@ -194,11 +194,13 @@ class PaymentService:
     def get_headers(self):
         if self.impersonationKey is None:
             key = "EPAY_"+self.application.short_name.upper()+"_KEY"
-            self.impersonationKey = os.environ.get(key)
+            self.impersonationKey = os.environ.get(key, None)
+            print(f"Impersonation Key: {self.impersonationKey}")
         
-        headers = {
-            "impersonationAccountKey": self.impersonationKey
-        }
+        if not self.impersonationKey is None:
+            headers = {
+                "impersonationAccountKey": self.impersonationKey
+            }
         
         return headers
     
