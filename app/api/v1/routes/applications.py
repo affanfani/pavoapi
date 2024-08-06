@@ -15,6 +15,7 @@ from app.models.agencies import Agency
 
 from app.schemas.application import ApplicationRequestDTO, SendQuotesData
 from app.services.application import ApplicationService
+from app.services.file import FileService
 
 router = APIRouter()
 
@@ -92,6 +93,9 @@ async def send_link(
     # set payment link
     payment_link = os.environ.get("PORTAL_URL") + "payments/" + application_uid
 
+    # Extract the quote uid
+    accepted_quote = application.get("quotes", {})[0]
+    
     # Fetching the Agency Name
     if not agencyUID:
         return JSONResponse(status_code=404, content={"message": "Agency not found"})
@@ -108,7 +112,10 @@ async def send_link(
     subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
     # Send email if both name and email are available
     if name and email:
-        response = email_queue.send_message(email, subject, body)
+        attachment_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote["uid"]+".pdf"
+        file_service = FileService()
+        await file_service.get_file_from_url(accepted_quote["pfa"], attachment_path)
+        response = email_queue.send_message(email, subject, body, attachment_path)
         return JSONResponse(status_code=200, content={"message": response})
     else:
         return JSONResponse(
