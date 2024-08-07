@@ -238,6 +238,62 @@ class ApplicationService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
 
+    # ==============================================================================
+    # Get all finance companies Stats for an Agency
+    # ==============================================================================
+
+    def get_finance_companies_stats(self, agency_uid, session_data = None):
+
+        url = "/applications/?agency_uid=" + agency_uid
+
+        # Make the GET request
+        body_data = {
+            "partnerUID": os.environ.get("PAVO_API_PARTNER"),
+            "agencyUID": agency_uid,
+            "limit": 10000,
+            "offset": 0,
+            "count": False,
+            "filter": {}
+        }
+
+        auth_service = AuthService()
+        if auth_service.is_admin(session_data.email) == False:
+            body_data["broker_email"] = session_data.email
+
+        response = self.api.make_request("GETB", url, body_data)
+
+        if response.status_code == 200:
+            data = response.json()
+            return self.count_finance_companies_stats(data["applications"])
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
+    
+    def count_finance_companies_stats(self, applications):
+        '''
+        Counts the Status of Finance Companies.
+        '''
+        finance_stats = {
+            "Capital Premium Financing": [0, 0, 0],
+            "Agile Premium Finance": [0, 0, 0],
+            "Stetson Insurance Funding": [0, 0, 0]
+        }
+        # maps the index of status in finance_stats lists
+        status_index = {
+            "activated": 0,
+            "late_payment": 0,
+            "pending_cancelation": 1,
+            "canceled": 2
+        }
+        for application in applications:
+            provider = application.get("provider")
+            if provider not in finance_stats:
+                continue    
+            status = application.get("status")
+            if status in status_index:
+                finance_stats[provider][status_index[status]] += 1 
+        return finance_stats
+
     def complete_pfa(self, application_uid: str):
         application = self.get_application(application_uid)
 

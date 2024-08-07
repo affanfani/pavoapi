@@ -159,3 +159,15 @@ async def list_applications(
     return applicationService.list_applications(
         agency_uid, offset, limit, count, search, status, provider, session_data
     )
+
+@router.get("/finance-stats/")
+async def list_finance_companies_stats(
+    agency_uid: str,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    applicationService = ApplicationService(db)
+
+    return applicationService.get_finance_companies_stats(
+        agency_uid, session_data
+    )
