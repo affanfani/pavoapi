@@ -14,32 +14,6 @@ import os
 
 load_dotenv()
 
-
-
-def setup_db_env():
-    print("[INFO]Setting up database environment...")
-    ssm_client = boto3.client('ssm',region_name='us-east-1')
-
-    parameter_names = [f'{os.environ.get('DB_USER')}', f'{os.environ.get('DB_PASSWORD')}', f'{os.environ.get('DB_HOST')}', f'{os.environ.get('DB_NAME')}',f'{os.environ.get('DB_PORT')}']
-
-    try:
-        response = ssm_client.get_parameters(Names=parameter_names, WithDecryption=True)
-
-        parameter_values = {param['Name']: param['Value'] for param in response['Parameters']}
-
-        # Set the environment variables for the database connection
-        os.environ['DB_USER'] = parameter_values[f'{os.environ.get('DB_USER')}']
-        os.environ['DB_NAME'] = parameter_values[f'{os.environ.get('DB_NAME')}']
-        os.environ['DB_PASSWORD'] = parameter_values[f'{os.environ.get('DB_PASSWORD')}']
-        os.environ['DB_HOST'] = parameter_values[f'{os.environ.get('DB_HOST')}']
-        os.environ['DB_PORT'] = parameter_values[f'{os.environ.get('DB_PORT')}']
-
-        print("[INFO]Environment variables set successfully.")
-    except Exception as e:
-        print(f"[ERROR]Failed to retrieve SSM parameters: {e}")
-        raise InternalException("Failed to retrieve SSM parameters for database connection.")
-
-#setup_db_env()
 print("[INFO]Setting up database environment...")
 
 print("[DEBUG]Loading environment variables...database.py")
@@ -49,15 +23,13 @@ print(f"DB_HOST: {os.environ.get('DB_HOST')}")
 print(f"DB_PORT: {os.environ.get('DB_PORT')}")
 print(f"DB_NAME: {os.environ.get('DB_NAME')}")
 
-DATABASE_URL_PORTAL = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
-print(f"[INFO]Database URL portal: {DATABASE_URL_PORTAL}")
-enginePortal = create_engine(DATABASE_URL_PORTAL)
-#enginePortal = create_engine(f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
-print(f"[INFO]Connecting to database... {DATABASE_URL_PORTAL}")
+DATABASE_URL = f"mysql+mysqldb://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+print(f"[INFO]Database URL portal: {DATABASE_URL}")
+enginePortal = create_engine(DATABASE_URL)
+print(f"[INFO]Connecting to database... {DATABASE_URL}")
 print(f"enginePortal: {enginePortal}")
-print(f"Using the following connection string: postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
-print(f"[DEBUG] Database URL portal string: {DATABASE_URL_PORTAL}") 
-#SessionLocalPortal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
+print(f"Using the following connection string: mysql+pymysql://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}")
+print(f"[DEBUG] Database URL portal string: {DATABASE_URL}") 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=enginePortal, query_cls=SoftDeleteQuery)
 print("[INFO]SessionLocalPortal created...")
 
@@ -76,7 +48,7 @@ def session_scope():
         print("[INFO]Session committed...")
     except Exception as e:
         session.rollback()
-        print(f"[INFO]Error during database operation: {e} DB String used {DATABASE_URL_PORTAL}")
+        print(f"[INFO]Error during database operation: {e} DB String used {DATABASE_URL}")
         raise
     finally:
         print("[INFO]Closing session...")

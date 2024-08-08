@@ -56,10 +56,10 @@ class ApplicationService:
 
         airResponse = airTable.create_record(recordData)
         
-        body_data["customGUID"] = airResponse["id"]
+        body_data["customGuid"] = airResponse["id"]
 
         # Make the POST request
-        response = self.api.make_request("POST", "/application", body_data)
+        response = self.api.make_request("POST", "/applications", body_data)
 
         if response.status_code == 200:
             data = response.json()
@@ -97,7 +97,7 @@ class ApplicationService:
         body_data = self.create_application_body_data(application, application_uid)
 
         # Make the PUT request
-        response = self.api.make_request("PATCH", "/application", body_data)
+        response = self.api.make_request("PATCH", "/applications", body_data)
 
         if response.status_code == 200:
             data = response.json()
@@ -112,7 +112,7 @@ class ApplicationService:
     
     def get_application(self, application_uid: str):
         
-        url = "/application/" + application_uid + "/"
+        url = "/applications/" + application_uid + "/"
 
         # Make the GET request
         response = self.api.make_request("GET", url)
@@ -197,7 +197,7 @@ class ApplicationService:
     
     def list_applications(self, agency_uid: str, offset: int = 0, limit: int = 100, count: bool = False, search: str ="", status:str ="", provider:str = "", session_data = None):
         
-        url = "/applications/?agency_uid=" + agency_uid
+        url = "/applications/list"
 
         # Set the filters
         filters = {}
@@ -216,8 +216,8 @@ class ApplicationService:
 
         # set the body data
         body_data = {
-            "partnerUID": os.environ.get("PAVO_API_PARTNER"),
-            "agencyUID": agency_uid,
+            "partnerUid": os.environ.get("PAVO_API_PARTNER"),
+            "agencyUid": agency_uid,
             "limit": limit,
             "offset": offset,
             "count": count,
@@ -335,8 +335,8 @@ class ApplicationService:
     def create_application_body_data(self, application: ApplicationRequestDTO, application_uid: str = None):
         
         body_data = {
-            "partnerUID": os.environ.get("PAVO_API_PARTNER"),
-            "agencyUID": application.agency_uid,
+            "partnerUid": os.environ.get("PAVO_API_PARTNER"),
+            "agencyUid": application.agency_uid,
             "brokerSignatureEmail": application.broker_signature_email,
             "type": application.type,
             "insured": {
@@ -371,12 +371,10 @@ class ApplicationService:
             policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
             
             policy_data = {
-                "carrier": {
-                    "uid": policy.carrier_uid
-                },
+                "carrierUid": policy.carrier_uid,
                 "intermediaries": [],
                 "policyNumber": policy.policy_number,
-                "lob": policy.lob_uid,
+                "lobUid": policy.lob_uid,
                 "policyTerm": policy.policy_term,
                 "effectiveDate": policy.effective_date,
                 "expirationDate": policy.expiration_date,
@@ -387,7 +385,7 @@ class ApplicationService:
                 "hasShortRateTerms": policy.has_short_rate_terms,
                 "hasFilings": policy.has_filings,
                 "auditablePolicy": policy.auditable_policy,
-                "customGUID": policy.custom_guid
+                "customGuid": policy.custom_guid
             }
 
             policy_data["fees"] = {
@@ -417,8 +415,8 @@ class ApplicationService:
         
         body_data = {
             "uid": application_uid,
-            "partnerUID": os.environ.get("PAVO_API_PARTNER"),
-            "agencyUID": application.agency_uid,
+            "partnerUid": os.environ.get("PAVO_API_PARTNER"),
+            "agencyUid": application.agency_uid,
             "brokerSignatureEmail": response["brokerSignatureEmail"],
             "type": response["type"],
             "isEndorsement": True,
@@ -433,7 +431,7 @@ class ApplicationService:
             
             policy_data = {
                 "carrier": {
-                    "uid": response_policy["carrierUID"]
+                    "uid": response_policy["carrierUid"]
                 },
                 "intermediaries": [],
                 "lob": policy.lob_uid,
@@ -445,7 +443,7 @@ class ApplicationService:
             }
 
             if hasattr(policy_data, "intermediaries"):
-                policy_data["intermediaries"] = [{"uid": response_policy["intermediaryUID"]}]
+                policy_data["intermediaries"] = [{"uid": response_policy["intermediaryUid"]}]
 
             policy_data["fees"] = {
                 "taxStampFee": {
@@ -465,54 +463,39 @@ class ApplicationService:
 
     def modify_application_response(self, data):
     
+        print(f"Data: {data}")
+        
         body_data = data
 
         if "insured" in body_data and body_data["insured"] is not None:
             body_data["insured"]["address"] = body_data["insured"]["addresses"]["business"]
             body_data["insured"].pop("addresses", None)
 
-        #agreementStatus = body_data.get("agreementStatus", None)
-        
-        #print(f"Agreement Status: {agreementStatus}")
-        #body_data["status"] = "created"        
-        #if agreementStatus == "cancelled":
-        #    body_data["status"] = "cancelled"
-        #elif agreementStatus == "intent_to_cancel":
-        #    body_data["status"] = "intentToCancel"
-        #elif agreementStatus == "late_payment":
-        #    body_data["status"] = "latePayment"
-        #elif agreementStatus == "activated":
-        #    body_data["status"] = "activated"
-        else:
-            print("Get accepted quote")
-            accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == body_data["uid"]).first()
-            print(f"Accepted Quote: {accepted_quote}")
-            if accepted_quote is None:
-                body_data["status"] = "created"
-            else:
-                if accepted_quote.insured_signature_id is not None:
-                    body_data["status"] = "pendingApproval"
-                elif accepted_quote.broker_signature_id is not None:
-                    body_data["status"] = "quoteAccepted"
+        #else:
+        #    print("Get accepted quote")
+        #    accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == body_data["uid"]).first()
+        #    print(f"Accepted Quote: {accepted_quote}")
+        #    if accepted_quote is None:
+        #        body_data["status"] = "created"
+        #    else:
+        #        if accepted_quote.insured_signature_id is not None:
+        #            body_data["status"] = "pendingApproval"
+        #        elif accepted_quote.broker_signature_id is not None:
+        #            body_data["status"] = "quoteAccepted"
         
         #body_data.pop("agreementStatus", None)
         
         policies = []
         for policy in body_data["policies"]:
             
-            policy["lobUID"] = policy["lob"]
-            policy.pop("lob", None)
-
-            carrier = policy["carrier"]
-            policy["carrierUID"] = carrier["uid"]
-            policy.pop("carrier", None)
-
+            print(f"intermediaries: {policy.get('intermediaries', None)}")
             intermediaries = policy.get("intermediaries", None)
-            if intermediaries is not None:
+            if not intermediaries is None and len(intermediaries) > 0:
                 if intermediaries[0]:
-                    policy["intermediaryUID"] = intermediaries[0]["uid"] if len(intermediaries) > 0 else None
+                    policy["intermediaryUid"] = intermediaries[0]["uid"] if len(intermediaries) > 0 else None
                     policy.pop("intermediaries", None)
             
+            print(f"fees: {policy.get('fees', None)}")
             policy_fee = policy["fees"]["policyFee"]["amount"] if "policyFee" in policy["fees"] else 0
             tax_stamp_fee = policy["fees"]["taxStampFee"]["amount"] if "taxStampFee" in policy["fees"] else 0
             broker_fee = policy["fees"]["brokerFee"]["amount"] if "brokerFee" in policy["fees"] else 0
@@ -531,7 +514,7 @@ class ApplicationService:
 
         quotes = []
         for quote in body_data["quotes"]:
-            if quote["providerShortName"] in ["capital", "agile", "stetson"]:
+            if quote["providerShortName"] in ["capital", "agile", "stetson", "input1"]:
                 # check if quote["agreements"] exists
                 if "agreements" in quote:
                     if "unsigned" in quote["agreements"]:
@@ -570,10 +553,25 @@ class ApplicationService:
 
     def list_applications_response(self, agency_uid: str, applications: list) -> ApplicationsResponseDTO:
     
+        print(f"Applications: {applications}")
+        
         response_data = {}
         response_data["agency_uid"] = agency_uid
 
-        response_data["applications"] = applications
+        return_applications = []
+        for application in applications:
+            return_application = {}
+            return_application["uid"] = application["uid"]
+            return_application["insuredName"] = application["insured"]["name"]
+            return_application["carrierName"] = None
+            return_application["policyLobs"] = ", ".join([policy["lobUid"] for policy in application["policies"]])
+            return_application["carriers"] = ", ".join([policy["carrierUid"] for policy in application["policies"]])
+            return_application["provider"] = None
+            return_application["status"] = application["status"]
+
+            return_applications.append(return_application)
+
+        response_data["applications"] = return_applications
 
         response_dto = ApplicationsResponseDTO.model_validate(response_data)
         return response_dto
@@ -582,7 +580,7 @@ class ApplicationService:
 def get_policy_by_lob(policies, lob_uid):
         
         for policy in policies:
-            if policy["lobUID"] == lob_uid:
+            if policy["lobUid"] == lob_uid:
                 return policy
         
         return None
