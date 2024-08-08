@@ -7,5 +7,5 @@ from .base import BaseDTO
 class UserResponseDTO(BaseDTO):
     name: Optional[str] = ""
     email: str
-    agencyUID: Optional[str] = ""
+    agencyUid: Optional[str] = ""
     signatureFile: Optional[str] = ""

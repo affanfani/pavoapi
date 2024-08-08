@@ -90,7 +90,7 @@ async def send_link(
     name = insured.get("name")
     contact = insured.get("contact", {})
     email = contact.get("email")
-    agencyUID = application.get("agencyUID")
+    agencyUid = application.get("agencyUid")
     # set payment link
     payment_link = os.environ.get("PORTAL_URL") + "payments/" + application_uid
 
@@ -98,9 +98,9 @@ async def send_link(
     accepted_quote = application.get("quotes", {})[0]
     
     # Fetching the Agency Name
-    if not agencyUID:
+    if not agencyUid:
         return JSONResponse(status_code=404, content={"message": "Agency not found"})
-    agency = db.query(Agency).filter_by(agency_uid=agencyUID).first()
+    agency = db.query(Agency).filter_by(agency_uid=agencyUid).first()
     if not agency:
         return JSONResponse(
             status_code=404, content={"message": "Agency does not exist"}

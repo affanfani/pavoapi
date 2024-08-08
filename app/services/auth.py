@@ -35,7 +35,7 @@ class AuthService:
             slack_message = f"New portal Login: {login.email}"
             slack_util.send_message(slack_message, "#portal-login")
             
-            db_url = f"postgresql+psycopg2://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+            db_url = f"mysql+mysqldb://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
             engine = create_engine(db_url)
             Session = sessionmaker(bind=engine)
             db_session = Session()
