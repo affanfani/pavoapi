@@ -1,3 +1,4 @@
+import ast
 from fastapi import HTTPException
 
 class BadRequestException(HTTPException):
@@ -6,7 +7,8 @@ class BadRequestException(HTTPException):
 
 class PassthroughException(HTTPException):
     def __init__(self, status_code: int = 400, detail: str = None):
-        super().__init__(status_code=status_code, detail=detail)
+        detail_dict = ast.literal_eval(detail)
+        super().__init__(status_code=status_code, detail=detail_dict.get("detail"))
 
 class UnauthorizedException(HTTPException):
     def __init__(self, detail: str = None):

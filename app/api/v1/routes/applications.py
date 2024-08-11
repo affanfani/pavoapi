@@ -131,15 +131,16 @@ async def send_link(
         )
 
 
-@router.post("/quote/{quote_uid}/accept")
+@router.post("/{application_uid}/quote/{quote_uid}/accept")
 async def accept_quote(
+    application_uid: str,
     quote_uid: str,
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
 
-    return applicationService.accept_quote(quote_uid, session_data)
+    return applicationService.accept_quote(application_uid, quote_uid, session_data)
 
 
 @router.get("")

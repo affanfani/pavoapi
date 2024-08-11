@@ -10,7 +10,6 @@ from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
 
-from app.db.database import SessionLocal
 from sqlalchemy.orm import Session, aliased, contains_eager
 from app.models.referrals import Referral
 from app.models.agencies import Agency
@@ -178,7 +177,7 @@ class AgencyService:
             return convert_request_to_response(agency, data["agency_uid"])
         else:
             print(f"Failed to Create Agency. Status code: {response.status_code}, Response: {response.text}")
-            raise PassthroughException(response.status_code, f"Failed to create agency, PAVO API Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
 
     def create_user(self, invites):
         agency = self.db.query(Agency).filter_by(agency_uid=invites.agencyUid).first()

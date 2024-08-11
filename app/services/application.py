@@ -86,7 +86,7 @@ class ApplicationService:
             
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return PassthroughException(response.status_code, f"Failed to create application, PAVO API Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
     # Update an application
@@ -97,14 +97,14 @@ class ApplicationService:
         body_data = self.create_application_body_data(application, application_uid)
 
         # Make the PUT request
-        response = self.api.make_request("PATCH", "/applications", body_data)
+        response = self.api.make_request("PUT", "/applications", body_data)
 
         if response.status_code == 200:
             data = response.json()
             return self.create_application_response(application, data["uid"], data["quotes"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return PassthroughException(response.status_code, f"Failed to update application, PAVO API Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
 
     # ==============================================================================
     # Get detail of an application
@@ -125,7 +125,7 @@ class ApplicationService:
             return response_data
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return PassthroughException(response.status_code, f"Failed to get applications, PAVO API Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
     # Send quotes to the insured
@@ -133,7 +133,7 @@ class ApplicationService:
     
     def send_quotes(self, application_uid: str, email: str):
         
-        url = "/send_quotes/" + application_uid + "/"
+        url = "/applications/" + application_uid + "/sendquotes/"
 
         body_data = {
             "email": email,
@@ -142,23 +142,21 @@ class ApplicationService:
         # Make the GET request
         response = self.api.make_request("POST", url, body_data)
 
-        if response.status_code == 200:
+        if response.status_code == 204:
             return response
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return PassthroughException(response.status_code, f"Failed to get applications, PAVO API Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
     # Accept a quote
     # ==============================================================================
     
-    def accept_quote(self, quote_uid: str, session_data: SimpleNamespace):
+    def accept_quote(self, application_uid: str, quote_uid: str, session_data: SimpleNamespace):
         
-        url = "/accept/"
+        url = "/quotes/" + quote_uid + "/accept/"
 
-        body_data = {
-            "uid": quote_uid,
-        }
+        body_data = {}
 
         # Make the GET request
         response = self.api.make_request("POST", url, body_data)
@@ -171,13 +169,8 @@ class ApplicationService:
 
             signature = self.db.query(Signature).filter(Signature.email == session_data.email).first()
             
-            sql_text = text("SELECT application_uid FROM funnel.quote WHERE quote_uid = :quote_uid")
-            quote = self.db.execute(sql_text, {"quote_uid": quote_uid}).fetchone()
-
-            print(f"Application UID: {quote.application_uid}")
-                        
             accepted_quote_data = {
-                "application_uid": quote.application_uid,
+                "application_uid": application_uid,
                 "quote_uid": quote_uid,
                 "broker_signature_id": signature.id
             }
@@ -189,7 +182,7 @@ class ApplicationService:
             return response
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return PassthroughException(response.status_code, f"Failed to get applications, PAVO API Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
     
     # ==============================================================================
     # Get all applications for an Agency
@@ -236,7 +229,7 @@ class ApplicationService:
             return self.list_applications_response(agency_uid, data["applications"])
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            return PassthroughException(response.status_code, f"Failed to list applications, PAVO API Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
 
     def complete_pfa(self, application_uid: str):
         application = self.get_application(application_uid)
@@ -471,20 +464,6 @@ class ApplicationService:
             body_data["insured"]["address"] = body_data["insured"]["addresses"]["business"]
             body_data["insured"].pop("addresses", None)
 
-        #else:
-        #    print("Get accepted quote")
-        #    accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == body_data["uid"]).first()
-        #    print(f"Accepted Quote: {accepted_quote}")
-        #    if accepted_quote is None:
-        #        body_data["status"] = "created"
-        #    else:
-        #        if accepted_quote.insured_signature_id is not None:
-        #            body_data["status"] = "pendingApproval"
-        #        elif accepted_quote.broker_signature_id is not None:
-        #            body_data["status"] = "quoteAccepted"
-        
-        #body_data.pop("agreementStatus", None)
-        
         policies = []
         for policy in body_data["policies"]:
             
@@ -493,7 +472,10 @@ class ApplicationService:
             if not intermediaries is None and len(intermediaries) > 0:
                 if intermediaries[0]:
                     policy["intermediaryUid"] = intermediaries[0]["uid"] if len(intermediaries) > 0 else None
-                    policy.pop("intermediaries", None)
+            else:
+                policy["intermediaryUid"] = None
+
+            policy.pop("intermediaries", None)
             
             print(f"fees: {policy.get('fees', None)}")
             policy_fee = policy["fees"]["policyFee"]["amount"] if "policyFee" in policy["fees"] else 0

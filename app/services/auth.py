@@ -9,7 +9,6 @@ from app.utils.exceptions import BadRequestException
 from app.utils.slack import Slack
 from app.utils.airtable import AirTable
 
-from app.db.database import SessionLocal
 from app.models.referrals import Referral
 
 from sqlalchemy import create_engine, text
