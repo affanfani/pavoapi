@@ -63,3 +63,6 @@ class ApplicationResponseDTO(ApplicationRequestDTO):
 class ApplicationsResponseDTO(BaseDTO):
     agency_uid: str = Field(..., alias='agencyUID')
     applications: list[dict] = []
+    performance_stats: dict[str, int] = {}
+    applications_status_stats: dict[str, int] = {}    
+    finance_companies_stats: dict[str, list] = {}
