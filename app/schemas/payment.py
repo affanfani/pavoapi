@@ -1,24 +1,16 @@
+from datetime import datetime
 from typing import Optional
 from pydantic import field_validator, model_validator
+from pydantic_extra_types.payment import PaymentCardNumber
 from .base import BaseDTO
 
 class CreditCardDTO(BaseDTO):
     account_holder: str
-    card_number: str
+    card_number: PaymentCardNumber
     cvc: str
     expiration_month: str
     expiration_year: str
     zip_code: str
-
-    @field_validator('card_number')
-    def validate_card_number(cls, value):
-        # Ensure the card number is exactly 16 digits long
-        if len(value) != 16 or not value.isdigit():
-            raise ValueError('Card number must be exactly 16 digits long.')
-        # Ensure the card number starts with a specific digit (e.g., 4 for Visa)
-        if value[0] not in {'4', '5', '6'}:  # Example: 4 for Visa, 5 for MasterCard, 6 for Discover
-            raise ValueError('Card number must start with 4, 5, or 6.')
-        return value
 
     @field_validator('cvc')
     def validate_cvc(cls, value):
@@ -26,6 +18,23 @@ class CreditCardDTO(BaseDTO):
         if len(value) != 3 or not value.isdigit():
             raise ValueError('CVC must be exactly 3 digits long.')
         return value
+    
+    
+    @field_validator('expiration_month')
+    def validate_expiration_month(cls, value):
+        # Ensure the expiration_month is exactly 2 digits long and in the range of 01-12
+        if not (1 <= int(value) <= 12) or len(value) != 2 or not value.isdigit():
+            raise ValueError('Expiration month must be a valid month between 01 and 12.')
+        return value
+
+    @field_validator('expiration_year')
+    def validate_expiration_year(cls, value):
+        # Ensure the expiration_year is exactly 4 digits long and is in the future
+        current_year = datetime.now().year
+        if not (current_year <= int(value) <= current_year + 10) or len(value) != 4 or not value.isdigit():
+            raise ValueError('Expiration year must be a valid year between the current year and the next 10 years.')
+        return value
+ 
 
 class BankAccountDTO(BaseDTO):
     account_holder: str
