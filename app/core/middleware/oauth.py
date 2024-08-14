@@ -36,6 +36,7 @@ class OAuthMiddleware:
                 .first()
             )
 
+            print(f"User Token: {user_token}")
             if not user_token:
                 auth_token = self.check_stytch(token)
 
@@ -78,6 +79,11 @@ class OAuthMiddleware:
             return SimpleNamespace(**auth_token)
         
     def check_stytch(self, token: str):
+        print(f"Checking Stytch for token: {token}")
+        print(f"Stytch Project ID: {os.environ.get('STYTCH_PROJECT_ID')}")
+        print(f"Stytch Secret: {os.environ.get('STYTCH_SECRET')}")
+        print(f"ENV: {os.getenv('ENV')}")
+        
         client = stytch.Client(
             project_id=os.environ.get("STYTCH_PROJECT_ID"),
             secret=os.environ.get("STYTCH_SECRET"),
@@ -88,6 +94,7 @@ class OAuthMiddleware:
             resp = client.sessions.authenticate(
                 session_token=token
             )
+            print(f"Stytch Response: {resp}")
         except Exception as e:
             raise UnauthorizedException("Authentication failed")
         
