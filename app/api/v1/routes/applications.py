@@ -13,7 +13,7 @@ from app.db.database import session_scope
 
 from app.models.agencies import Agency
 
-from app.schemas.application import ApplicationRequestDTO, SendQuotesData
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData
 from app.services.application import ApplicationService
 from app.services.file import FileService
 from app.utils.aws import generate_presigned_url, upload_file
@@ -56,6 +56,20 @@ async def get_application(
 
     return applicationService.get_application(application_uid)
 
+@router.post("/{application_uid}/endorsement")
+async def create_endorsement(
+    application_uid: str,
+    endorsement: EndorsementRequestDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    applicationService = ApplicationService()
+
+    response = applicationService.create_endorsement(application_uid, endorsement, session_data)
+
+    return JSONResponse(
+        status_code=200, content=response.json()
+    )
 
 @router.post("/{application_uid}/quotes/send")
 async def send_quotes(

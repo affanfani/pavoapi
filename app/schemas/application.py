@@ -54,6 +54,18 @@ class ApplicationRequestDTO(BaseDTO):
     policies: list[PolicyDTO]
     custom_guid: Optional[str] = Field(default=None, alias='customGuid')
 
+class PolicyEndorsementDTO(BaseDTO):
+    lob_uid: str = Field(..., alias='lobUid')
+    effective_date: str
+    premium: Optional[float] = None
+    description: Optional[str] = None
+    fees: Optional[PolicyFeeDTO] = None
+
+class EndorsementRequestDTO(BaseDTO):
+    agency_uid: str = Field(..., alias='agencyUid')
+    is_cancelation: Optional[bool] = False
+    policies: list[PolicyEndorsementDTO]
+
 # RESPONSE SCHEMAS
 # ===================================================================================================
     

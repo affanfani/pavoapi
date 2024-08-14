@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.users import User
-from app.schemas.application import ApplicationRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO
 
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
@@ -22,7 +22,7 @@ from app.utils.aws import download_from_s3, upload_file
 
 class ApplicationService:
     
-    def __init__(self, db: Session):
+    def __init__(self, db: Session = None):
         self.db = db
         self.api = PavoAPI()
 
@@ -39,20 +39,13 @@ class ApplicationService:
             "response": ""
         }
 
-        if application.is_endorsement == True:
-            airTable = AirTable("Endorsements")
-            body_data = self.create_endorsement_body_data(application, application_uid)
-            body_data_json = json.dumps(body_data)
-            recordData["endorsement"] = body_data_json
-            recordData["applicationUID"] = application.uid
-        else:
-            airTable = AirTable("Applications")
-            body_data = self.create_application_body_data(application, application_uid)
-            body_data["broker_email"] = session_data.email
-            body_data_json = json.dumps(body_data)
-            recordData["application"] = body_data_json
-            recordData["broker_email"] = session_data.email
-            recordData["custom_guid"] = ""
+        airTable = AirTable("Applications")
+        body_data = self.create_application_body_data(application, application_uid)
+        body_data["broker_email"] = session_data.email
+        body_data_json = json.dumps(body_data)
+        recordData["application"] = body_data_json
+        recordData["broker_email"] = session_data.email
+        recordData["custom_guid"] = ""
 
         airResponse = airTable.create_record(recordData)
         
@@ -67,22 +60,56 @@ class ApplicationService:
             recordData["applicationUID"] = data["uid"]
             recordData["response"] = response.text
             
-            if application.is_endorsement == True:
-                airTable = AirTable("Endorsements")
-            else:
-                recordData["custom_guid"] = airResponse["id"]
-                airTable = AirTable("Applications")
+            recordData["custom_guid"] = airResponse["id"]
+            airTable = AirTable("Applications")
 
-                slack_util = Slack()
-                slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
-                slack_util.send_message(slack_message, "#portal-new-applications")
+            slack_util = Slack()
+            slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
+            slack_util.send_message(slack_message, "#portal-new-applications")
             
             airTable.update_record(airResponse["id"], recordData)
 
-            if application.is_endorsement == True:
-                return self.create_endorsement_response(application, data["policies"])
-            else:
-                return self.create_application_response(application, data["uid"], data["quotes"])
+            return self.create_application_response(application, data["uid"], data["quotes"])
+            
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+        
+    # ==============================================================================
+    # Create an endorsement
+    # ==============================================================================
+    
+    def create_endorsement(self, application_uid: str, endorsement: EndorsementRequestDTO, session_data):
+
+        recordData = {
+            "applicationUID": "", 
+            "response": ""
+        }
+
+        airTable = AirTable("Endorsements")
+        body_data = self.create_endorsement_body_data(endorsement, application_uid)
+        body_data_json = json.dumps(body_data)
+        recordData["endorsement"] = body_data_json
+        recordData["applicationUID"] = application_uid
+        
+        airResponse = airTable.create_record(recordData)
+        
+        body_data["customGuid"] = airResponse["id"]
+
+        # Make the POST request
+        response = self.api.make_request("POST", "/applications/" + application_uid + "/endorsement", body_data)
+
+        if response.status_code == 200:
+            data = response.json()
+
+            recordData["applicationUID"] = application_uid
+            recordData["response"] = response.text
+            
+            airTable = AirTable("Endorsements")
+            
+            airTable.update_record(airResponse["id"], recordData)
+
+            return response
             
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
@@ -402,41 +429,26 @@ class ApplicationService:
 
         return body_data
     
-    def create_endorsement_body_data(self, application: ApplicationRequestDTO, application_uid: str = None):
-        
-        response = self.get_application(application_uid)
+    def create_endorsement_body_data(self, endorsement: EndorsementRequestDTO, application_uid: str = None):
         
         body_data = {
-            "uid": application_uid,
-            "partnerUid": os.environ.get("PAVO_API_PARTNER"),
-            "agencyUid": application.agency_uid,
-            "brokerSignatureEmail": response["brokerSignatureEmail"],
-            "type": response["type"],
-            "isEndorsement": True,
+            "agencyUid": endorsement.agency_uid,
             "policies": []
         }
 
-        for policy in application.policies:
-            response_policy = get_policy_by_lob(response["policies"], policy.lob_uid)
-            
+        if endorsement.is_cancelation is not None:
+            body_data["isCancelation"] = endorsement.is_cancelation
+
+        for policy in endorsement.policies:
             effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
-            expiration_date = response_policy["expirationDate"]
             
             policy_data = {
-                "carrier": {
-                    "uid": response_policy["carrierUid"]
-                },
-                "intermediaries": [],
-                "lob": policy.lob_uid,
+                "lobUid": policy.lob_uid,
                 "effectiveDate": effective_date.isoformat()[:10],
-                "expirationDate": expiration_date,
                 "premium": policy.premium,
                 "description": policy.description,
                 "fees": {},
             }
-
-            if hasattr(policy_data, "intermediaries"):
-                policy_data["intermediaries"] = [{"uid": response_policy["intermediaryUid"]}]
 
             policy_data["fees"] = {
                 "taxStampFee": {
@@ -523,7 +535,7 @@ class ApplicationService:
         response_dto = ApplicationResponseDTO.model_validate(response_data)
         return response_dto
 
-    def create_endorsement_response(self, request_dto: ApplicationRequestDTO, policies: list) -> ApplicationResponseDTO:
+    def create_endorsement_response(self, request_dto: EndorsementRequestDTO, policies: list) -> ApplicationResponseDTO:
         
         response_data = request_dto.model_dump()
         response_data["policies"] = policies
