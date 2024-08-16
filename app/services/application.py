@@ -198,7 +198,7 @@ class ApplicationService:
         }
 
         auth_service = AuthService()
-        if auth_service.is_admin(session_data.email) == False:
+        if auth_service.is_admin(session_data.email) == False or session_data.email == "hello@pavoinsure.com":
             body_data["broker_email"] = session_data.email
         
         # Make the GET request
