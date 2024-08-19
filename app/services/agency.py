@@ -358,35 +358,34 @@ class AgencyService:
 
                 role = self.AGENCY_MEMBER_ROLE
                 
-            if not agency is None:
-                user_data = {
-                    "name": record["fields"]["Name"],
-                    "email": record["fields"]["Email"],
-                }
+            user_data = {
+                "name": record["fields"]["Name"],
+                "email": record["fields"]["Email"],
+            }
 
-                new_user = User(**user_data)
-                self.db.add(new_user)
-                self.db.flush()
-                user_id = new_user.id
-                print(f"User ID: {user_id}")
-                self.db.commit()
+            new_user = User(**user_data)
+            self.db.add(new_user)
+            self.db.flush()
+            user_id = new_user.id
+            print(f"User ID: {user_id}")
+            self.db.commit()
 
-                agency_user_data = {
-                    "agency_id": agency_id,
-                    "user_id": user_id,
-                }
-                print(f"Agency User Data: {agency_user_data}")
+            agency_user_data = {
+                "agency_id": agency_id,
+                "user_id": user_id,
+            }
+            print(f"Agency User Data: {agency_user_data}")
 
-                new_agency_user = AgencyUser(**agency_user_data)
-                self.db.add(new_agency_user)
-                self.db.commit()
+            new_agency_user = AgencyUser(**agency_user_data)
+            self.db.add(new_agency_user)
+            self.db.commit()
 
-                user_role_data = {
-                    "user_id": user_id,
-                    "role_id": role,
-                }
-                print(f"User Role Data: {user_role_data}")
+            user_role_data = {
+                "user_id": user_id,
+                "role_id": role,
+            }
+            print(f"User Role Data: {user_role_data}")
 
-                new_user_role = UserRole(**user_role_data)
-                self.db.add(new_user_role)
-                self.db.commit()
+            new_user_role = UserRole(**user_role_data)
+            self.db.add(new_user_role)
+            self.db.commit()
