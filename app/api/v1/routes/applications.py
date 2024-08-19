@@ -13,7 +13,7 @@ from app.db.database import session_scope
 
 from app.models.agencies import Agency
 
-from app.schemas.application import ApplicationRequestDTO, SendQuotesData
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData
 from app.services.application import ApplicationService
 from app.services.file import FileService
 from app.utils.aws import generate_presigned_url, upload_file
@@ -56,6 +56,20 @@ async def get_application(
 
     return applicationService.get_application(application_uid)
 
+@router.post("/{application_uid}/endorsement")
+async def create_endorsement(
+    application_uid: str,
+    endorsement: EndorsementRequestDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    applicationService = ApplicationService()
+
+    response = applicationService.create_endorsement(application_uid, endorsement, session_data)
+
+    return JSONResponse(
+        status_code=200, content=response.json()
+    )
 
 @router.post("/{application_uid}/quotes/send")
 async def send_quotes(
@@ -90,7 +104,7 @@ async def send_link(
     name = insured.get("name")
     contact = insured.get("contact", {})
     email = contact.get("email")
-    agencyUID = application.get("agencyUID")
+    agencyUid = application.get("agencyUid")
     # set payment link
     payment_link = os.environ.get("PORTAL_URL") + "payments/" + application_uid
 
@@ -98,9 +112,9 @@ async def send_link(
     accepted_quote = application.get("quotes", {})[0]
     
     # Fetching the Agency Name
-    if not agencyUID:
+    if not agencyUid:
         return JSONResponse(status_code=404, content={"message": "Agency not found"})
-    agency = db.query(Agency).filter_by(agency_uid=agencyUID).first()
+    agency = db.query(Agency).filter_by(agency_uid=agencyUid).first()
     if not agency:
         return JSONResponse(
             status_code=404, content={"message": "Agency does not exist"}
@@ -131,15 +145,16 @@ async def send_link(
         )
 
 
-@router.post("/quote/{quote_uid}/accept")
+@router.post("/{application_uid}/quote/{quote_uid}/accept")
 async def accept_quote(
+    application_uid: str,
     quote_uid: str,
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
 
-    return applicationService.accept_quote(quote_uid, session_data)
+    return applicationService.accept_quote(application_uid, quote_uid, session_data)
 
 
 @router.get("")

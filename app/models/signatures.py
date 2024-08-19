@@ -18,3 +18,4 @@ class Signature(Base):
     deleted_at = Column(DateTime, nullable=True)
 
     # return relationships from other models
+    user = relationship("User", back_populates="signatures", primaryjoin="foreign(Signature.email)==User.email")

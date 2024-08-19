@@ -10,7 +10,6 @@ from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
 
-from app.db.database import SessionLocal
 from sqlalchemy.orm import Session, aliased, contains_eager
 from app.models.referrals import Referral
 from app.models.agencies import Agency
@@ -33,7 +32,7 @@ class AgencyService:
         
     async def create(self, agency: AgencyDataDTO):
         
-        url = os.environ.get("PAVO_API_URL") + "/api/v1/agency"
+        url = os.environ.get("PAVO_API_URL") + "/api/v1/agencies"
 
         headers = {
             'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
@@ -83,7 +82,7 @@ class AgencyService:
             approved = True if agency.eoFileName is not None else False
 
             agency_data = {
-                "agency_uid": data["uid"],
+                "agency_uid": data["agency_uid"],
                 "name": agency.name,
                 "license_number": agency.license,
                 "license_state": agency.licenseState,
@@ -157,7 +156,7 @@ class AgencyService:
                 "Email": agency.agent.email, 
                 "Name": agency.agent.name,  
                 "Type": "Admin",
-                "UID": data["uid"], 
+                "UID": data["agency_uid"], 
                 "Insurance Company": agency.name,
                 "LicenseNo": agency.license,
                 "LicenseState": agency.licenseState,
@@ -175,13 +174,13 @@ class AgencyService:
             }
             airResponse = airTable.create_record(recordData)
             
-            return convert_request_to_response(agency, data["uid"])
+            return convert_request_to_response(agency, data["agency_uid"])
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            raise PassthroughException(response.status_code, f"Failed to create agency, PAVO API Response: {response.text}")
+            print(f"Failed to Create Agency. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
 
     def create_user(self, invites):
-        agency = self.db.query(Agency).filter_by(agency_uid=invites.agencyUID).first()
+        agency = self.db.query(Agency).filter_by(agency_uid=invites.agencyUid).first()
         print(f"Agency ID: {agency.id}")
         # loop through the invites
         for invite in invites.invites:
@@ -227,14 +226,14 @@ class AgencyService:
 
                 # add each invite to airtable for Agents
                 airTable = AirTable("Agents")
-                #record = airTable.search_record({"UID": invites.agencyUID, "Email": invite.email})
+                #record = airTable.search_record({"UID": invites.agencyUid, "Email": invite.email})
                 
                 #if record is None:
                 recordData = {
                     "Email": invite.email, 
                     "Name": invite.name,  
                     "Type": "Member",
-                    "UID": invites.agencyUID, 
+                    "UID": invites.agencyUid, 
                     "Approval": True,
                 }
                 airTable.create_record(recordData)
