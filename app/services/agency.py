@@ -82,7 +82,7 @@ class AgencyService:
             approved = True if agency.eoFileName is not None else False
 
             agency_data = {
-                "agency_uid": data["agency_uid"],
+                "agency_uid": data["agencyUid"],
                 "name": agency.name,
                 "license_number": agency.license,
                 "license_state": agency.licenseState,
@@ -156,7 +156,7 @@ class AgencyService:
                 "Email": agency.agent.email, 
                 "Name": agency.agent.name,  
                 "Type": "Admin",
-                "UID": data["agency_uid"], 
+                "UID": data["agencyUid"], 
                 "Insurance Company": agency.name,
                 "LicenseNo": agency.license,
                 "LicenseState": agency.licenseState,
@@ -174,7 +174,7 @@ class AgencyService:
             }
             airResponse = airTable.create_record(recordData)
             
-            return convert_request_to_response(agency, data["agency_uid"])
+            return convert_request_to_response(agency, data["agencyUid"])
         else:
             print(f"Failed to Create Agency. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
