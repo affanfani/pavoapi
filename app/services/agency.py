@@ -46,7 +46,10 @@ class AgencyService:
         else:
             referral_code = None
 
-        self.db.commit()
+        if agency.eoFileName:
+            approved = True
+        else:
+            approved = False
         
         body_data = {
             "name": agency.name,
@@ -65,6 +68,7 @@ class AgencyService:
                 "email": agency.agent.email
             },
             "referral": referral_code,
+            "approved": approved,
         }
 
         # Make the POST request
