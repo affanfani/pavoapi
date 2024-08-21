@@ -234,6 +234,10 @@ class ApplicationService:
         if provider != "":
             filters["provider"] = provider
 
+        auth_service = AuthService()
+        if auth_service.is_admin(session_data.email) == False or session_data.email == "hello@pavoinsure.com":
+            filters["broker_email"] = session_data.email
+
         # set the body data
         body_data = {
             "partnerUid": os.environ.get("PAVO_API_PARTNER"),
@@ -243,10 +247,6 @@ class ApplicationService:
             "count": count,
             "filter": filters
         }
-
-        auth_service = AuthService()
-        if auth_service.is_admin(session_data.email) == False:
-            body_data["broker_email"] = session_data.email
         
         # Make the GET request
         response = self.api.make_request("GETB", url, body_data)
