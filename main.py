@@ -8,8 +8,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 
 from app.api.api import router_v1_public, router_v1_secured
-from app.utils import params
-from app.utils.db_conn_test import DBConnectionTester
 
 from mangum import Mangum
 
@@ -37,15 +35,6 @@ app.add_middleware(
 
 logging.info("FastAPI app created")
 
-# logging.info("Start loading environment variables from AWS SSM")
-# env_manager = params.ParameterHelper()
-# logging.info(f"{env_manager}")
-# env_manager.load_env_variables()
-# env_manager.update_environment_variables()
-# env_manager.log_environment_variables()
-logging.info("Testing DB connection")
-tester = DBConnectionTester()
-tester.test_connection()
 logging.info("environment variables loaded successfully")
 print(f"[DEBUG] dump ENV: {os.environ.get('ENV')}")
 

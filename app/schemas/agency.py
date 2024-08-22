@@ -35,24 +35,24 @@ class AgencyRequestDTO(BaseDTO):
     agencyData: AgencyDataDTO
     
 class InviteRequestDTO(BaseDTO):
-    agencyUID: str
+    agencyUid: str
     invites: list[InviteDTO]
 
 class UserUpdateRequestDTO(BaseDTO):
-    agency_uid: str = Field(..., alias='agencyUID')
+    agency_uid: str = Field(..., alias='agencyUid')
     user: UserDTO
 
 # RESPONSE SCHEMAS
 # ===================================================================================================
     
 class AgencyResponseDTO(AgencyDataDTO):
-    agencyUID: str
+    agencyUid: str
 
 # Function to convert a request DTO to a response DTO
 def convert_request_to_response(request_dto: AgencyRequestDTO, agency_uid: str) -> AgencyResponseDTO:
     # Convert the request DTO to a dictionary and add the AgencyUID
     response_data = request_dto.model_dump()
-    response_data["agencyUID"] = agency_uid
+    response_data["agencyUid"] = agency_uid
     
     # Create an AgencyResponseDTO instance from the dictionary
     response_dto = AgencyResponseDTO.model_validate(response_data)

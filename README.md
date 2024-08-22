@@ -24,7 +24,7 @@ Load the changes to your .env file into your virtual environment
 `source .env`
 
 Start the app through:  
-`uvicorn main:app --reload`  
+`uvicorn main:app --reload -- 8000`  
 
 Your app will be accessible through `http://127.0.0.1:8000/`
 
