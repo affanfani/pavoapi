@@ -271,7 +271,7 @@ class ApplicationService:
         }
         for application in applications:
             status = application.get("status")
-            if status in ("qouteSelected", "insuredSigned", "brokerSigned"):
+            if status in ("qouteAccepted", "insuredSigned", "brokerSigned"):
                 status_stats["needSignatures"] += 1
             elif status in status_stats:
                 status_stats[status] += 1
@@ -282,9 +282,9 @@ class ApplicationService:
         counts the status of finance companies.
         '''
         finance_stats = {
-            "Capital Premium Financing": [0, 0, 0],
-            "Agile Premium Finance": [0, 0, 0],
-            "Stetson Insurance Funding": [0, 0, 0]
+            "capital": [0, 0, 0],
+            "agile": [0, 0, 0],
+            "stetson": [0, 0, 0]
         }
         # maps the index of status in finance_stats lists
         status_index = {
@@ -294,7 +294,9 @@ class ApplicationService:
             "canceled": 2
         }
         for application in applications:
-            provider = application.get("provider")
+            print(f"Application Provider: {application.get('provider_short_name')}")
+            print(f"Status: {application.get('status')}")
+            provider = application.get("provider_short_name")
             if provider not in finance_stats:
                 continue    
             status = application.get("status")
