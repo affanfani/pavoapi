@@ -11,7 +11,7 @@ class Slack:
         self.client = WebClient(token=os.environ.get("SLACK_TOKEN"))
     
     def send_message(self, message: str, channel: str = "#partner-signins"):
-        if os.environ.get("ENV") == "LOCAL":
+        if os.environ.get("ENV").lower() == "local":
             print(f"Message would be sent: {message}")
         else:
             try:
