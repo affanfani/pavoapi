@@ -263,18 +263,19 @@ class ApplicationService:
         counts the status of applications.
         '''
         status_stats = {
+            "created": 0,
+            "quoteAccepted": 0,
+            "pendingApproval": 0,
             "activated": 0,
             "latePayment": 0,
             "intentToCancel": 0,
-            "needSignatures": 0,
-            "completed": 0
+            "canceled": 0
         }
         for application in applications:
             status = application.get("status")
-            if status in ("qouteAccepted", "insuredSigned", "brokerSigned"):
-                status_stats["needSignatures"] += 1
-            elif status in status_stats:
-                status_stats[status] += 1
+            status_stats[status] += 1
+
+        print(f"Status Stats: {status_stats}")
         return status_stats 
 
     def count_finance_companies_stats(self, applications):
@@ -289,19 +290,22 @@ class ApplicationService:
         # maps the index of status in finance_stats lists
         status_index = {
             "activated": 0,
-            "late_payment": 0,
-            "pending_cancelation": 1,
+            "latePayment": 0,
+            "intentToCancel": 1,
             "canceled": 2
         }
         for application in applications:
-            print(f"Application Provider: {application.get('provider_short_name')}")
-            print(f"Status: {application.get('status')}")
-            provider = application.get("provider_short_name")
-            if provider not in finance_stats:
-                continue    
-            status = application.get("status")
-            if status in status_index:
-                finance_stats[provider][status_index[status]] += 1 
+            if application.get("status") == "created":
+                continue
+            else:
+                quote = application.get("quotes")[0]
+                provider = quote.get("providerShortName")
+                if provider not in finance_stats:
+                    continue    
+                status = application.get("status")
+                if status in status_index:
+                    finance_stats[provider][status_index[status]] += 1 
+
         return finance_stats
     
     def get_performance_stats(self, applications):
