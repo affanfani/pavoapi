@@ -100,6 +100,7 @@ class AgencyService:
                 "annual_volume": agency.annualVolume,
                 "annual_premiums": agency.annualPremium,
                 "eo_file": agency.eoFileName,
+                "approved": approved,
             }
 
             # create agency record
