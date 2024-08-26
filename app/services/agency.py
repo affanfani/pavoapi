@@ -10,7 +10,7 @@ from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
 from app.utils.pdf_form_filler import PDFFormFiller
-from app.utils.aws import download_from_s3
+from app.utils.aws import generate_presigned_url
 
 from sqlalchemy.orm import Session, aliased, contains_eager
 from app.models.referrals import Referral
@@ -20,6 +20,7 @@ from app.models.signatures import Signature
 from app.models.agency_users import AgencyUser
 
 from app.templates.invite_user import email_body
+from app.templates.send_attachments import generate_email_body
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -183,7 +184,7 @@ class AgencyService:
 
             # Pdf form filling starts from here
             input_pdf_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
-            output_pdf_path = f'{data["agencyUid"]}_new_agency.pdf'
+            output_pdf_path = f'/tmp/{data["agencyUid"]}_new_agency.pdf'
             pdf_form_inputs = {
                 "Text5": agency.name,
                 "Text4": agency.license,
@@ -210,16 +211,20 @@ class AgencyService:
 
             email_queue = EmailQueue()
             subject = f"A new agency, {agency.name} has signed up on PAVO!"
-            body = f"""
-            Hello,
-
-            A new agency, {agency.name} has signed up on PAVO. Please find the link to the filled PDF form below:
-
-            Best regards,
-            PAVO Team
-            """
             
+            eo_file = None
+            
+            if agency.eoFileName:
+                eo_file = await generate_presigned_url(agency.eoFileName)
+            sign_up_pdf = await generate_presigned_url(f"{data["agencyUid"]}_new_agency.pdf")
+                
+            body = generate_email_body(
+                    agency_name=agency.name,
+                    sign_up_pdf=sign_up_pdf,
+                    eo_file=eo_file
+                )
             response = email_queue.send_message("hassan@pavoinsure.com", subject, body)
+
             
             return convert_request_to_response(agency, data["agencyUid"])
         else:
