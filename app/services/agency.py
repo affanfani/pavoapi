@@ -9,6 +9,8 @@ from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
+from app.utils.pdf_form_filler import PDFFormFiller
+from app.utils.aws import download_from_s3
 
 from sqlalchemy.orm import Session, aliased, contains_eager
 from app.models.referrals import Referral
@@ -178,6 +180,46 @@ class AgencyService:
                 "Approval": approved
             }
             airResponse = airTable.create_record(recordData)
+
+            # Pdf form filling starts from here
+            input_pdf_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
+            output_pdf_path = f'{data["agencyUid"]}_new_agency.pdf'
+            pdf_form_inputs = {
+                "Text5": agency.name,
+                "Text4": agency.license,
+                "Text6": agency.address.address1,
+                "Text7": agency.address.city,
+                "Text8": agency.address.state,
+                "Text9": agency.address.zip,
+                "Text1": agency.agent.name,
+                "Text3": agency.agent.phone,
+                "Text2": agency.agent.email,
+                "Text10": str(agency.yearsInBusiness),
+                "Text11": str(agency.employees),
+                "Text12": str(agency.annualVolume),
+                "Text13": str(agency.annualPremium),
+                "Date15_af_date": str(datetime.today().date()),
+            }
+            image_data = {
+                "Text19": agency.signatureFileName
+            }
+            pdf_filler = PDFFormFiller(input_pdf_url, output_pdf_path, pdf_form_inputs, image_data)
+            pdf_filler.process_pdf()
+
+            # Sending filled pdf form Email to hello@pavoinsure.com
+
+            email_queue = EmailQueue()
+            subject = f"A new agency, {agency.name} has signed up on PAVO!"
+            body = f"""
+            Hello,
+
+            A new agency, {agency.name} has signed up on PAVO. Please find the link to the filled PDF form below:
+
+            Best regards,
+            PAVO Team
+            """
+            
+            response = email_queue.send_message("hassan@pavoinsure.com", subject, body)
             
             return convert_request_to_response(agency, data["agencyUid"])
         else:
