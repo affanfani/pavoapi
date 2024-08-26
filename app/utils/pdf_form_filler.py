@@ -1,0 +1,127 @@
+import fitz
+import requests
+import io
+import os  
+from PIL import Image
+from app.utils.aws import download_from_s3, upload_file
+
+
+class PDFFormFiller:
+    """
+    A class to handle PDF form filling operations.
+    """
+
+    def __init__(self, input_pdf_url, output_pdf_path, field_data, image_data):
+        """
+        Initialize the PDFFormFiller instance.
+
+        :param input_pdf_url: URL of the PDF file to download.
+        :param output_pdf_path: Path to save the modified PDF.
+        :param field_data: Dictionary containing field names and values to fill in the PDF.
+        :param image_data: Dictionary containing field names and image paths for insertion.
+        """
+        self.input_pdf_url = input_pdf_url
+        self.output_pdf_path = output_pdf_path
+        self.field_data = field_data
+        self.image_data = image_data
+
+    def download_pdf(self):
+        """
+        Download the PDF file from the specified URL.
+
+        :return: A byte stream containing the PDF content.
+        :raises Exception: If the download fails.
+        """
+        response = requests.get(self.input_pdf_url)
+        if response.status_code == 200:
+            return io.BytesIO(response.content)
+        else:
+            raise Exception(f"Failed to download PDF. Status code: {response.status_code}")
+    
+    def download_image(self, image_key):
+        """
+        Download an image from S3 and return its path.
+
+        :param image_key: The key (path) of the image in the S3 bucket.
+        :return: The local path to the downloaded image.
+        """
+        return download_from_s3(image_key)
+
+    def insert_image(self, page, image_path, rect):
+        """
+        Insert an image into the PDF at a specified rectangle.
+
+        :param page: The page object where the image will be inserted.
+        :param image_path: The local path to the image file.
+        :param rect: The rectangle (bounding box) specifying where to place the image.
+        """
+        try:
+            img = fitz.Pixmap(image_path)
+            page.insert_image(rect, stream=img.tobytes())
+        except Exception as e:
+            print(f"Error inserting image: {e}")
+        finally:
+            img = None
+
+    def fill_pdf_single_page(self, pdf_stream):
+        """
+        Fill the PDF form fields with the provided data and save the result to a file.
+
+        :param pdf_stream: A byte stream containing the PDF content.
+        """
+        print('Filling PDF form fields.')
+        doc = fitz.open(stream=pdf_stream, filetype='pdf')
+        page = doc.load_page(0)
+        fields = page.widgets()
+
+        for field in fields:
+            field_name = field.field_name
+            if field_name in self.field_data:
+                value = self.field_data[field_name]
+                rect = field.rect
+                fontsize_to_use = 12  
+                fontname_to_use = "helv"
+                
+                # Insert text into the field's bounding box
+                page.insert_textbox(
+                    rect, 
+                    value, 
+                    fontsize=fontsize_to_use,
+                    fontname=fontname_to_use,
+                    align=1
+                )
+                
+                print(f'Inserted text "{value}" into field "{field_name}" at rect {rect}')
+            
+            elif field_name in self.image_data:
+                rect = field.rect
+                # Handle image insertion
+                image_key = self.image_data[field_name]
+                image_path = self.download_image(image_key)
+                self.insert_image(page, image_path, rect)
+                print(f'Inserted image from "{image_key}" into field "{field_name}" at rect {rect}')
+
+        doc.save(self.output_pdf_path)
+        doc.close()
+    
+    def upload_filled_pdf(self):
+        """
+        Upload the filled PDF to S3.
+        """
+        # Print the full path of the filled PDF
+        full_path = os.path.abspath(self.output_pdf_path)
+        print(f"Full path of the output PDF: {full_path}")
+
+        # Use the provided upload_file function
+        upload_message = upload_file(full_path)
+        print(upload_message)
+
+    def process_pdf(self):
+        """
+        Download the PDF and fill the form fields.
+        """
+        pdf_stream = self.download_pdf()
+        self.fill_pdf_single_page(pdf_stream)
+
+        # After processing, upload the filled PDF to S3
+        self.upload_filled_pdf()
