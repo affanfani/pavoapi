@@ -1,649 +1,453 @@
-import requests, os, json, fitz
-from datetime import datetime, timedelta
-from types import SimpleNamespace
-from PIL import Image
+import requests
+import os
+from datetime import datetime
 
-from sqlalchemy import text
-from sqlalchemy.orm import Session
-
-from app.models.users import User
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO
-
-from app.models.accepted_quotes import AcceptedQuote
-from app.models.signatures import Signature
-
-from app.services.auth import AuthService
-
+from app.models.user_roles import UserRole
+from app.schemas.agency import AgencyDataDTO, UserUpdateRequestDTO, convert_request_to_response
 from app.utils.exceptions import PassthroughException
-from app.utils.pavo_api import PavoAPI
 from app.utils.airtable import AirTable
+from app.utils.signatures import ESignature
+from app.utils.email import EmailQueue
 from app.utils.slack import Slack
-from app.utils.aws import download_from_s3, upload_file
+from app.utils.pdf_form_filler import PDFFormFiller
+from app.utils.aws import generate_presigned_url
 
-class ApplicationService:
+from sqlalchemy.orm import Session, aliased, contains_eager
+from app.models.referrals import Referral
+from app.models.agencies import Agency
+from app.models.users import User
+from app.models.signatures import Signature
+from app.models.agency_users import AgencyUser
+
+from app.templates.invite_user import email_body as invite_user_email_body
+from app.templates.new_agency import email_body as new_agency_email_body
+from app.templates.send_attachments import generate_email_body
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+
+class AgencyService:
     
-    def __init__(self, db: Session = None):
+    AGENCY_ADMIN_ROLE = 2
+    AGENCY_MEMBER_ROLE = 3
+    
+    def __init__(self, db: Session):
         self.db = db
-        self.api = PavoAPI()
+        
+    async def create(self, agency: AgencyDataDTO):
+        
+        url = os.environ.get("PAVO_API_URL") + "/api/v1/agencies"
 
-    # ==============================================================================
-    # Create an application
-    # ==============================================================================
-    
-    def create(self, application: ApplicationRequestDTO, session_data):
-
-        application_uid = application.uid if application.is_endorsement == True else None
-
-        recordData = {
-            "applicationUID": "", 
-            "response": ""
+        headers = {
+            'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
         }
 
-        airTable = AirTable("Applications")
-        body_data = self.create_application_body_data(application, application_uid)
-        body_data["broker_email"] = session_data.email
-        body_data_json = json.dumps(body_data)
-        recordData["application"] = body_data_json
-        recordData["broker_email"] = session_data.email
-        recordData["custom_guid"] = ""
-
-        airResponse = airTable.create_record(recordData)
+        sql_text = text("SELECT referral_id, email, referral_code FROM portal.referrals WHERE email = :email ORDER BY created_at DESC LIMIT 1")
+        referral = self.db.execute(sql_text, {"email": agency.agent.email}).fetchone()
         
-        body_data["customGuid"] = airResponse["id"]
-
-        # Make the POST request
-        response = self.api.make_request("POST", "/applications", body_data)
-
-        if response.status_code == 200:
-            data = response.json()
-
-            recordData["applicationUID"] = data["uid"]
-            recordData["response"] = response.text
-            
-            recordData["custom_guid"] = airResponse["id"]
-            airTable = AirTable("Applications")
-
-            slack_util = Slack()
-            slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
-            slack_util.send_message(slack_message, "#portal-new-applications")
-            
-            airTable.update_record(airResponse["id"], recordData)
-
-            return self.create_application_response(application, data["uid"], data["quotes"])
-            
+        if referral:
+            referral_code = referral.referral_code
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            raise PassthroughException(response.status_code, response.text)
-        
-    # ==============================================================================
-    # Create an endorsement
-    # ==============================================================================
-    
-    def create_endorsement(self, application_uid: str, endorsement: EndorsementRequestDTO, session_data):
+            referral_code = None
 
-        recordData = {
-            "applicationUID": "", 
-            "response": ""
-        }
-
-        airTable = AirTable("Endorsements")
-        body_data = self.create_endorsement_body_data(endorsement, application_uid)
-        body_data_json = json.dumps(body_data)
-        recordData["endorsement"] = body_data_json
-        recordData["applicationUID"] = application_uid
-        
-        airResponse = airTable.create_record(recordData)
-        
-        body_data["customGuid"] = airResponse["id"]
-
-        # Make the POST request
-        response = self.api.make_request("POST", "/applications/" + application_uid + "/endorsement", body_data)
-
-        if response.status_code == 200:
-            data = response.json()
-
-            recordData["applicationUID"] = application_uid
-            recordData["response"] = response.text
-            
-            airTable = AirTable("Endorsements")
-            
-            airTable.update_record(airResponse["id"], recordData)
-
-            return response
-            
+        if agency.eoFileName:
+            approved = True
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            raise PassthroughException(response.status_code, response.text)
-        
-    # ==============================================================================
-    # Update an application
-    # ==============================================================================
-    
-    def update(self, application_uid, application: ApplicationRequestDTO):
-
-        body_data = self.create_application_body_data(application, application_uid)
-
-        # Make the PUT request
-        response = self.api.make_request("PUT", "/applications", body_data)
-
-        if response.status_code == 200:
-            data = response.json()
-            return self.create_application_response(application, data["uid"], data["quotes"])
-        else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            raise PassthroughException(response.status_code, response.text)
-
-    # ==============================================================================
-    # Get detail of an application
-    # ==============================================================================
-    
-    def get_application(self, application_uid: str):
-        
-        url = "/applications/" + application_uid + "/"
-
-        # Make the GET request
-        response = self.api.make_request("GET", url)
-
-        if response.status_code == 200:
-            data = response.json()
-
-            response_data = self.modify_application_response(data)
-
-            return response_data
-        else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            raise PassthroughException(response.status_code, response.text)
-        
-    # ==============================================================================
-    # Send quotes to the insured
-    # ==============================================================================
-    
-    def send_quotes(self, application_uid: str, email: str):
-        
-        url = "/applications/" + application_uid + "/sendquotes/"
-
-        body_data = {
-            "email": email,
-        }
-
-        # Make the GET request
-        response = self.api.make_request("POST", url, body_data)
-
-        if response.status_code == 204:
-            return response
-        else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            raise PassthroughException(response.status_code, response.text)
-        
-    # ==============================================================================
-    # Accept a quote
-    # ==============================================================================
-    
-    def accept_quote(self, application_uid: str, quote_uid: str, session_data: SimpleNamespace):
-        
-        url = "/quotes/" + quote_uid + "/accept/"
-
-        body_data = {}
-
-        # Make the GET request
-        response = self.api.make_request("POST", url, body_data)
-
-        print(f"Response: {response.status_code}")
-        if response.status_code == 204:
-            slack_util = Slack()
-            slack_message = f"Quote Accepted: {quote_uid}"
-            slack_util.send_message(slack_message, "#portal-accepted-quotes")
-
-            signature = self.db.query(Signature).filter(Signature.email == session_data.email).first()
-            
-            accepted_quote_data = {
-                "application_uid": application_uid,
-                "quote_uid": quote_uid,
-                "broker_signature_id": signature.id
-            }
-
-            accepted_quote = AcceptedQuote(**accepted_quote_data)
-            self.db.add(accepted_quote)
-            self.db.commit()
-
-            return response
-        else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            raise PassthroughException(response.status_code, response.text)
-    
-    # ==============================================================================
-    # Get all applications for an Agency
-    # ==============================================================================
-    
-    def list_applications(self, agency_uid: str, offset: int = 0, limit: int = 100, count: bool = False, search: str ="", status:str ="", provider:str = "", session_data = None):
-        
-        url = "/applications/list"
-
-        # Set the filters
-        filters = {}
-        if search != "":
-            filters["search"] = search
-        if status != "": 
-            filters["status"] = status
-        if provider != "":
-            filters["provider"] = provider
-
-        auth_service = AuthService()
-        if auth_service.is_admin(session_data.email) == False or session_data.email == "hello@pavoinsure.com":
-            filters["broker_email"] = session_data.email
-
-        # set the body data
-        body_data = {
-            "partnerUid": os.environ.get("PAVO_API_PARTNER"),
-            "agencyUid": agency_uid,
-            "limit": limit,
-            "offset": offset,
-            "count": count,
-            "filter": filters
-        }
-        
-        # Make the GET request
-        response = self.api.make_request("GETB", url, body_data)
-
-        if response.status_code == 200:
-            data = response.json()
-            return self.list_applications_response(agency_uid, data["applications"])
-        else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
-            raise PassthroughException(response.status_code, response.text)
-
-    def count_applications_stats(self, applications):
-        '''
-        counts the status of applications.
-        '''
-        status_stats = {
-            "created": 0,
-            "quoteAccepted": 0,
-            "pendingApproval": 0,
-            "activated": 0,
-            "latePayment": 0,
-            "intentToCancel": 0,
-            "canceled": 0
-        }
-        for application in applications:
-            status = application.get("status")
-            status_stats[status] += 1
-
-        print(f"Status Stats: {status_stats}")
-        return status_stats 
-
-    def count_finance_companies_stats(self, applications):
-        '''
-        counts the status of finance companies.
-        '''
-        finance_stats = {
-            "capital": [0, 0, 0],
-            "agile": [0, 0, 0],
-            "stetson": [0, 0, 0]
-        }
-        # maps the index of status in finance_stats lists
-        status_index = {
-            "activated": 0,
-            "latePayment": 0,
-            "intentToCancel": 1,
-            "canceled": 2
-        }
-        for application in applications:
-            if application.get("status") == "created":
-                continue
-            else:
-                quote = application.get("quotes")[0]
-                provider = quote.get("providerShortName")
-                if provider not in finance_stats:
-                    continue    
-                status = application.get("status")
-                if status in status_index:
-                    finance_stats[provider][status_index[status]] += 1 
-
-        return finance_stats
-    
-    def get_performance_stats(self, applications):
-        '''
-        gets the overall performance stats.
-        '''
-        performance_stats = {
-            "total_finance_premium": 0,
-            "active_loan_counts": 0
-        }
-        for application in applications:
-            finance_premium = application.get("finance_premium", 0)
-            performance_stats["total_finance_premium"] += finance_premium
-        return performance_stats
-
-    def complete_pfa(self, application_uid: str):
-        application = self.get_application(application_uid)
-
-        accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == application_uid).first()
-        
-        quote = application["quotes"][0]
-        document_url = quote["pfa"]
-
-        pfa_file_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote.quote_uid+".pdf"
-        if os.path.exists(pfa_file_path) and os.path.isfile(pfa_file_path):
-            os.remove(pfa_file_path)
-
-        download_file(document_url, pfa_file_path)
-        
-        broker_signature = self.db.query(Signature).filter(Signature.id == accepted_quote.broker_signature_id).first()
-        insured_signature = self.db.query(Signature).filter(Signature.id == accepted_quote.insured_signature_id).first()
-
-        broker_signature_file_name = broker_signature.signature_file
-        insured_signature_file_name = insured_signature.signature_file
-
-        broker_file_path = download_from_s3(broker_signature_file_name)
-        insured_file_path = download_from_s3(insured_signature_file_name)
-
-        positions = [
-            (0, 320, 530),
-            (0, 320, 690)
-        ]
-
-        output_sizes = [
-            (200, 100),  
-            (200, 100)   
-        ]
-
-        today = datetime.today()
-        day = today.day
-        month = today.strftime("%B")
-        year = str(today.year)[-2:]
-
-        day_suffix = "th"
-        if 4 <= day <= 20 or 24 <= day <= 30:
-            day_suffix = "th"
-        else:
-            day_suffix = ["st", "nd", "rd"][day % 10 - 1]
-
-        broker_user = self.db.query(User).filter(User.email == broker_signature.email).first()
-        
-        text_elements = [
-            (0, 48, 575, f"{day}{day_suffix}"),
-            (0, 130, 575, month),
-            (0, 200, 575, str(year)),
-            (0, 40, 600, application["insured"]["name"]),
-            (0, 40, 745, broker_user.name)
-        ]
-
-        merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
-
-        # upload merged file to S3 bucket
-        upload_file(merged_pdf_path)
-
-        # remove local files
-        os.remove(pfa_file_path)
-        
-    def resize_image(self, image_path, output_size):
-        image = Image.open(image_path)
-        image = image.resize(output_size, Image.LANCZOS)
-        resized_image_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "/tmp/"), f"resized_{os.path.basename(image_path)}")
-        image.save(resized_image_path)
-        
-        return resized_image_path
-    
-    def merge_pdf_with_signatures(self, pdf_path, signature_paths, positions, output_sizes, text_elements):
-        doc = fitz.open(pdf_path)
-        
-        # Insert signatures
-        for sig_path, (page_num, x, y), output_size in zip(signature_paths, positions, output_sizes):
-            resized_sig_path = self.resize_image(sig_path, output_size)
-            page = doc[page_num]
-            signature_image = Image.open(resized_sig_path)
-            signature_rect = fitz.Rect(x, y, x + signature_image.width, y + signature_image.height)
-            page.insert_image(signature_rect, filename=resized_sig_path)
-        
-        # Insert text
-        for page_num, x, y, text in text_elements:
-            page = doc[page_num]
-            page.insert_text((x, y), text, fontsize=12, fontname="helv", fill=(0, 0, 0))
-
-        base, ext = os.path.splitext(pdf_path)
-        merged_pdf_path = f"{base}_signed{ext}"
-        #merged_pdf_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "/tmp/"), "FinanceAgreement_signed.pdf")
-        doc.save(merged_pdf_path)
-        
-        return merged_pdf_path
-
-
-    def create_application_body_data(self, application: ApplicationRequestDTO, application_uid: str = None):
+            approved = False
         
         body_data = {
-            "partnerUid": os.environ.get("PAVO_API_PARTNER"),
-            "agencyUid": application.agency_uid,
-            "brokerSignatureEmail": application.broker_signature_email,
-            "type": application.type,
-            "insured": {
-                "name": application.insured.name,
-                "addresses": {
-                    "business": {
-                        "address1": application.insured.address.address1,
-                        "city": application.insured.address.city,
-                        "state": application.insured.address.state,
-                        "zip": application.insured.address.zip
-                    },
-                    "riskMatchesBusinessAddress": True
-                },
-                "contact": {
-                    "name": application.insured.contact.name,
-                    "phone": application.insured.contact.phone,
-                    "email": application.insured.contact.email
+            "name": agency.name,
+            "addresses": {
+                "business": {
+                    "address1": agency.address.address1,
+                    "address2": agency.address.address2,
+                    "city": agency.address.city,
+                    "state": agency.address.state,
+                    "zip": agency.address.zip
                 }
             },
-            "policies": []
+            "contact": {
+                "name": agency.agent.name,
+                "phone": agency.agent.phone,
+                "email": agency.agent.email
+            },
+            "referral": referral_code,
+            "approved": approved,
         }
 
-        if application_uid is not None:
-            body_data["uid"] = application_uid
-        
-        if application.is_endorsement is not None:
-            body_data["isEndorsement"] = application.is_endorsement
+        # Make the POST request
+        response = requests.post(url, headers=headers, json=body_data)
 
-        for policy in application.policies:
-            effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
-            expiration_date = effective_date.replace(year=effective_date.year + policy.policy_term // 12, month=effective_date.month + policy.policy_term % 12)
-            policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
-            
-            policy_data = {
-                "carrierUid": policy.carrier_uid,
-                "intermediaries": [],
-                "policyNumber": policy.policy_number,
-                "lobUid": policy.lob_uid,
-                "policyTerm": policy.policy_term,
-                "effectiveDate": policy.effective_date,
-                "expirationDate": policy.expiration_date,
-                "premium": policy.premium,
-                "fees": [],
-                "minimumEarnedPercent": policy.minimum_earned_percent,
-                "daysToCancel": policy.days_to_cancel,
-                "hasShortRateTerms": policy.has_short_rate_terms,
-                "hasFilings": policy.has_filings,
-                "auditablePolicy": policy.auditable_policy,
-                "customGuid": policy.custom_guid
+        if response.status_code == 200:
+            data = response.json()
+
+            slack_util = Slack()
+            slack_message = f"New Agency Created: {agency.name} - {agency.agent.email}"
+            if referral:
+                slack_message += f" - Referral: {referral_code}"
+            slack_util.send_message(slack_message, "#new-agencies")
+
+            approved = True if agency.eoFileName is not None else False
+
+            agency_data = {
+                "agency_uid": data["agencyUid"],
+                "name": agency.name,
+                "license_number": agency.license,
+                "license_state": agency.licenseState,
+                "address": agency.address.address1,
+                "city": agency.address.city,
+                "state": agency.address.state,
+                "zip": agency.address.zip,
+                "phone": agency.agent.phone,
+                "years_in_business": agency.yearsInBusiness,
+                "employees": agency.employees,
+                "annual_volume": agency.annualVolume,
+                "annual_premiums": agency.annualPremium,
+                "eo_file": agency.eoFileName,
+                "approved": approved,
             }
 
-            policy_data["fees"] = {
-                "taxStampFee": {
-                    "amount": policy.fees.policyFee
-                },
-                "policyFee": {
-                    "amount": policy.fees.taxStampFee
-                },
-                "brokerFee": {
-                    "amount": policy.fees.brokerFee
+            # create agency record
+            new_agency = Agency(**agency_data)
+            self.db.add(new_agency)
+            self.db.flush()
+            agency_id = new_agency.id
+            print(f"Agency ID: {agency_id}")
+            self.db.commit()
+
+            user_data = {
+                "name": agency.agent.name,
+                "email": agency.agent.email,
+            }
+
+            # create user record
+            new_user = User(**user_data)
+            self.db.add(new_user)
+            self.db.flush()
+            user_id = new_user.id
+            print(f"User ID: {user_id}")
+            self.db.commit()
+
+            signature_data = {
+                "email": agency.agent.email,
+                "signature_file": agency.signatureFileName,
+            }
+
+            # create signature record
+            new_signature = Signature(**signature_data)
+            self.db.add(new_signature)
+            self.db.flush()
+            self.db.commit()
+            
+            agency_user_data = {
+                "agency_id": agency_id,
+                "user_id": user_id,
+            }
+            print(f"Agency User Data: {agency_user_data}")
+
+            # create user_role record
+            user_role_data = {
+                "user_id": user_id,
+                "role_id": self.AGENCY_ADMIN_ROLE,
+            }
+
+            new_user_role = UserRole(**user_role_data)
+            self.db.add(new_user_role)
+            self.db.commit()
+
+            # create agency_user record
+            new_agency_user = AgencyUser(**agency_user_data)
+            self.db.add(new_agency_user)
+            self.db.commit()
+            
+            airTable = AirTable("Agents")
+            recordData = {
+                "Email": agency.agent.email, 
+                "Name": agency.agent.name,  
+                "Type": "Admin",
+                "UID": data["agencyUid"], 
+                "Insurance Company": agency.name,
+                "LicenseNo": agency.license,
+                "LicenseState": agency.licenseState,
+                "Address": agency.address.address1,
+                "City": agency.address.city,
+                "State": agency.address.state,
+                "Zip": agency.address.zip,
+                "Phone": agency.agent.phone,
+                "YearsInBusiness": agency.yearsInBusiness,
+                "Employees": agency.employees,
+                "AnnualVolume": agency.annualVolume,
+                "AnnualPremiums": agency.annualPremium,
+                "Referral": referral_code,
+                "Approval": approved
+            }
+            airResponse = airTable.create_record(recordData)
+
+            # Pdf form filling starts from here
+            input_pdf_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
+            output_pdf_path = f'/tmp/{data["agencyUid"]}_new_agency.pdf'
+
+            # Needs to be more dynamic TODO 
+            pdf_form_inputs = {
+                "Text5": agency.name,
+                "Text4": agency.license,
+                "Text6": agency.address.address1,
+                "Text7": agency.address.city,
+                "Text8": agency.address.state,
+                "Text9": agency.address.zip,
+                "Text1": agency.agent.name,
+                "Text3": agency.agent.phone,
+                "Text2": agency.agent.email,
+                "Text10": str(agency.yearsInBusiness),
+                "Text11": str(agency.employees),
+                "Text12": str(agency.annualVolume),
+                "Text13": str(agency.annualPremium),
+                "Date15_af_date": str(datetime.today().date()),
+            }
+            image_data = {
+                "Text19": agency.signatureFileName
+            }
+            pdf_filler = PDFFormFiller(input_pdf_url, output_pdf_path, pdf_form_inputs, image_data)
+            pdf_filler.process_pdf()
+
+            # Sending filled pdf form Email to hello@pavoinsure.com
+
+            email_queue = EmailQueue()
+            subject = f"A new agency, {agency.name} has signed up on PAVO!"
+            
+            eo_file = None
+            
+            if agency.eoFileName:
+                eo_file = await generate_presigned_url(agency.eoFileName)
+            sign_up_pdf = await generate_presigned_url(f"{data["agencyUid"]}_new_agency.pdf")
+                
+            body = generate_email_body(
+                    agency_name=agency.name,
+                    sign_up_pdf=sign_up_pdf,
+                    eo_file=eo_file
+                )
+            response = email_queue.send_message("hello@pavoinsure.com", subject, body)
+
+
+            if approved:
+                email_queue = EmailQueue()
+                subject = f'"You\'re approved!" Welcome to PAVO \U0001F4A5'
+                # preparing email body
+                body = new_agency_email_body
+                response = email_queue.send_message(agency.agent.email, subject, body)
+            
+            return convert_request_to_response(agency, data["agencyUid"])
+        else:
+            print(f"Failed to Create Agency. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+
+    def create_user(self, invites):
+        agency = self.db.query(Agency).filter_by(agency_uid=invites.agencyUid).first()
+        print(f"Agency ID: {agency.id}")
+        # loop through the invites
+        for invite in invites.invites:
+            print(f"Invite: {invite}")
+            agencyUser = aliased(AgencyUser)
+            user = self.db.query(User).join(
+                agencyUser, User.id == agencyUser.user_id
+            ).options(
+                contains_eager(User.agency_users, alias=agencyUser)
+            ).filter(
+                agencyUser.agency_id == agency.id, User.email == invite.email
+            ).first()
+
+            print(f"User: {user}")
+            if user is None:
+                user_data = {
+                    "name": invite.name,
+                    "email": invite.email,
                 }
-            }
+                new_user = User(**user_data)
+                self.db.add(new_user)
+                self.db.flush()
+                user_id = new_user.id
+                print(f"User ID: {user_id}")
+                self.db.commit()
 
-            policy_data["intermediaries"].append({
-                "uid": policy.intermediary_uid,
-                "placement": 1
-            }) 
-
-            body_data["policies"].append(policy_data)
-
-        return body_data
-    
-    def create_endorsement_body_data(self, endorsement: EndorsementRequestDTO, application_uid: str = None):
-        
-        body_data = {
-            "agencyUid": endorsement.agency_uid,
-            "policies": []
-        }
-
-        if endorsement.is_cancelation is not None:
-            body_data["isCancelation"] = endorsement.is_cancelation
-
-        for policy in endorsement.policies:
-            effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
-            
-            policy_data = {
-                "lobUid": policy.lob_uid,
-                "effectiveDate": effective_date.isoformat()[:10],
-                "premium": policy.premium,
-                "description": policy.description,
-                "fees": {},
-            }
-
-            policy_data["fees"] = {
-                "taxStampFee": {
-                    "amount": policy.fees.policyFee
-                },
-                "policyFee": {
-                    "amount": policy.fees.taxStampFee
-                },
-                "brokerFee": {
-                    "amount": policy.fees.brokerFee
+                agency_user_data = {
+                    "agency_id": agency.id,
+                    "user_id": user_id,
                 }
+                self.db.add(AgencyUser(**agency_user_data))
+                self.db.commit()
+
+                # create user_role record
+                user_role_data = {
+                    "user_id": user_id,
+                    "role_id": self.AGENCY_MEMBER_ROLE,
+                }
+
+                new_user_role = UserRole(**user_role_data)
+                self.db.add(new_user_role)
+                self.db.commit()
+
+                # add each invite to airtable for Agents
+                airTable = AirTable("Agents")
+                #record = airTable.search_record({"UID": invites.agencyUid, "Email": invite.email})
+                
+                #if record is None:
+                recordData = {
+                    "Email": invite.email, 
+                    "Name": invite.name,  
+                    "Type": "Member",
+                    "UID": invites.agencyUid, 
+                    "Approval": True,
+                }
+                airTable.create_record(recordData)
+
+                email_queue = EmailQueue()
+                subject = f"Welcome! {agency.name} has added you to PAVO!"
+                # preparing email body
+                body = invite_user_email_body.format(
+                    agency_name=agency.name
+                )
+                response = email_queue.send_message(invite.email, subject, body)
+
+    def get_users(self, agency_uid):
+        print(f"Agency UID: {agency_uid}")
+        print("Get Users")
+        agency_users = self.db.query(User, AgencyUser, Agency).join(
+            AgencyUser, User.id == AgencyUser.user_id
+        ).join(
+            Agency, Agency.id == AgencyUser.agency_id
+        ).filter(
+            Agency.agency_uid == agency_uid
+        ).all()
+                
+        print(f"Agency Users: {agency_users}")
+        
+        airTable = AirTable("Agents")
+        records = airTable.search_records({"UID": agency_uid})
+
+        response = []
+        for record in records:
+            
+            data = {
+                "name": record["fields"]["Name"],
+                "email": record["fields"]["Email"],
+                "isAdmin": True if record["fields"]["Type"] == "Admin" else False,
+                "isApproved": True if "Approval" in record["fields"] else False,
             }
             
-            body_data["policies"].append(policy_data)
-
-        return body_data
-
-    def modify_application_response(self, data):
-    
-        print(f"Data: {data}")
+            response.append(data)
         
-        body_data = data
+        return response
+    
+    def update_user(self, data = UserUpdateRequestDTO):
+        try:
+            airTable = AirTable("Agents")
+            record = airTable.search_record({"UID": data.agency_uid, "Email": data.user.email})
 
-        if "insured" in body_data and body_data["insured"] is not None:
-            body_data["insured"]["address"] = body_data["insured"]["addresses"]["business"]
-            body_data["insured"].pop("addresses", None)
+            uid = record["id"]
 
-        policies = []
-        for policy in body_data["policies"]:
-            
-            print(f"intermediaries: {policy.get('intermediaries', None)}")
-            intermediaries = policy.get("intermediaries", None)
-            if not intermediaries is None and len(intermediaries) > 0:
-                if intermediaries[0]:
-                    policy["intermediaryUid"] = intermediaries[0]["uid"] if len(intermediaries) > 0 else None
-            else:
-                policy["intermediaryUid"] = None
+            update_data = {}
+            if data.user.name is not None:
+                update_data["Name"] = data.user.name
+            if data.user.is_admin is not None:
+                update_data["Type"] = "Admin" if data.user.is_admin else "Member"
+            if data.user.is_approved is not None:
+                update_data["Approval"] = True if data.user.is_approved else False
 
-            policy.pop("intermediaries", None)
-            
-            print(f"fees: {policy.get('fees', None)}")
-            policy_fee = policy["fees"]["policyFee"]["amount"] if "policyFee" in policy["fees"] else 0
-            tax_stamp_fee = policy["fees"]["taxStampFee"]["amount"] if "taxStampFee" in policy["fees"] else 0
-            broker_fee = policy["fees"]["brokerFee"]["amount"] if "brokerFee" in policy["fees"] else 0
+            airTable.update_record(uid, update_data)
 
-            fees = {
-                "policyFee": policy_fee,
-                "taxStampFee": tax_stamp_fee,
-                "brokerFee": broker_fee
+            user = self.db.query(User).filter_by(email=data.user.email).first()
+            if user is not None:
+                if data.user.name is not None:
+                    user.name = data.user.name
+                if data.user.is_admin is not None:
+                    role = self.db.query(UserRole).filter_by(user_id=user.id).first()
+                    if data.user.is_admin and role.role_id != self.AGENCY_ADMIN_ROLE:
+                        role.role_id = self.AGENCY_ADMIN_ROLE
+                    elif not data.user.is_admin and role.role_id == self.AGENCY_ADMIN_ROLE:
+                        role.role_id = self.AGENCY_MEMBER_ROLE
+                        
+                self.db.commit()
+        
+        except Exception as e:
+            raise PassthroughException(500, f"Failed to update user, Error: {e}")
+    
+    def seed_agencies(self):
+        # retrieve all agencies from Airtable
+        airTable = AirTable("Agents")
+        records = airTable.get_records()
+
+        for record in records:
+            print(f"Record: {record}")
+            agency_uid = record["fields"]["UID"]
+            agency = self.db.query(Agency).filter_by(agency_uid=agency_uid).first()
+            # if the record is for an agency, create the agency
+            if record["fields"]["Type"] == "Admin":
+                if agency is None:
+                    agency_data = {
+                        "agency_uid": agency_uid,
+                        "license_number": record["fields"]["LicenseNo"],
+                        "license_state": record["fields"]["LicenseState"],
+                        "name": record["fields"]["Insurance Company"],
+                        "address": record["fields"]["Address"],
+                        "city": record["fields"]["City"],
+                        "state": record["fields"]["State"],
+                        "zip": record["fields"]["Zip"][:5],
+                        "phone": record["fields"]["Phone"][:16],
+                        "years_in_business": record["fields"]["YearsInBusiness"],
+                        "employees": record["fields"]["Employees"],
+                        "annual_volume": record["fields"]["AnnualVolume"],
+                        "annual_premiums": record["fields"]["AnnualPremiums"],
+                        "eo_file": None,
+                    }
+
+                    new_agency = Agency(**agency_data)
+                    self.db.add(new_agency)
+                    self.db.flush()
+                    agency_id = new_agency.id
+                    print(f"Agency ID: {agency_id}")
+                    self.db.commit()
+                else:
+                    agency_id = agency.id
+
+                role = self.AGENCY_ADMIN_ROLE
+            elif record["fields"]["Type"] == "Member":
+                if not agency is None:
+                    # get the agency id
+                    agency_id = agency.id
+                else:
+                    print("Agency not found")
+                    continue
+
+                role = self.AGENCY_MEMBER_ROLE
+                
+            user_data = {
+                "name": record["fields"]["Name"],
+                "email": record["fields"]["Email"],
             }
-            
-            policy["fees"] = fees
 
-            policies.append(policy)
-        
-        body_data["policies"] = policies
+            new_user = User(**user_data)
+            self.db.add(new_user)
+            self.db.flush()
+            user_id = new_user.id
+            print(f"User ID: {user_id}")
+            self.db.commit()
 
-        quotes = []
-        for quote in body_data["quotes"]:
-            if quote["providerShortName"] in ["capital", "agile", "stetson", "input1"]:
-                # check if quote["agreements"] exists
-                if "agreements" in quote:
-                    if "unsigned" in quote["agreements"]:
-                        quote["pfa"] = quote["agreements"]["unsigned"]["url"]
-            
-            quote.pop("agreements", None)
-            quote.pop("policies", None)
+            agency_user_data = {
+                "agency_id": agency_id,
+                "user_id": user_id,
+            }
+            print(f"Agency User Data: {agency_user_data}")
 
-            quotes.append(quote)
+            new_agency_user = AgencyUser(**agency_user_data)
+            self.db.add(new_agency_user)
+            self.db.commit()
 
-        body_data["quotes"] = quotes
-        
-        return body_data
+            user_role_data = {
+                "user_id": user_id,
+                "role_id": role,
+            }
+            print(f"User Role Data: {user_role_data}")
 
-    # Functions to convert a request DTO to a response DTO
-    # ===================================================================================================
-        
-    def create_application_response(self, request_dto: ApplicationRequestDTO, application_uid: str, quotes: list) -> ApplicationResponseDTO:
-        
-        response_data = request_dto.model_dump()
-        response_data["uid"] = application_uid
-        response_data["quotes"] = quotes
-        
-        response_dto = ApplicationResponseDTO.model_validate(response_data)
-        return response_dto
-
-    def create_endorsement_response(self, request_dto: EndorsementRequestDTO, policies: list) -> ApplicationResponseDTO:
-        
-        response_data = request_dto.model_dump()
-        response_data["policies"] = policies
-
-        data = self.modify_application_response(response_data)
-
-        response_dto = ApplicationResponseDTO.model_validate(data)
-        return response_dto
-
-    def list_applications_response(self, agency_uid: str, applications: list) -> ApplicationsResponseDTO:
-    
-        print(f"Applications: {applications}")
-        
-        response_data = {}
-        response_data["agency_uid"] = agency_uid
-
-        return_applications = []
-        for application in applications:
-            return_application = {}
-            return_application["uid"] = application["uid"]
-            return_application["insuredName"] = application["insured"]["name"]
-            return_application["carrierName"] = None
-            return_application["policyLobs"] = ", ".join([policy["lobUid"] for policy in application["policies"]])
-            return_application["carriers"] = ", ".join([policy["carrierUid"] for policy in application["policies"]])
-            return_application["provider"] = None
-            return_application["status"] = application["status"]
-
-            return_applications.append(return_application)
-
-        response_data["applications"] = return_applications
-        response_data["performanceStats"] = self.get_performance_stats(applications)
-        response_data["applicationsStatusStats"] = self.count_applications_stats(applications)
-        response_data["financeCompaniesStats"] = self.count_finance_companies_stats(applications)
-
-        response_dto = ApplicationsResponseDTO.model_validate(response_data)
-        return response_dto
-
-
-def get_policy_by_lob(policies, lob_uid):
-        
-        for policy in policies:
-            if policy["lobUid"] == lob_uid:
-                return policy
-        
-        return None
-
-def download_file(url, save_path):
-    with requests.get(url, stream=True) as r:
-        r.raise_for_status()
-        with open(save_path, "wb") as f:
-            for chunk in r.iter_content(chunk_size=8192):
-                f.write(chunk)
-
-        
+            new_user_role = UserRole(**user_role_data)
+            self.db.add(new_user_role)
+            self.db.commit()
