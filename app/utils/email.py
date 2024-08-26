@@ -27,6 +27,10 @@ class EmailQueue:
                 'subject': subject,
                 'body_text': body
             }
+
+            if not os.environ.get("ENV").lower() == "local":
+                message['cc_email'] = "hello@pavoinsure.com"
+            
             # Convert the message to a JSON string
             message_body = json.dumps(message)
             
