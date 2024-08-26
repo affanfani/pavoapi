@@ -182,7 +182,7 @@ class AgencyService:
 
             if approved:
                 email_queue = EmailQueue()
-                subject = f"\“You're approved!\” Welcome to PAVO :boom:"
+                subject = f'"You\'re approved!" Welcome to PAVO \U0001F4A5'
                 # preparing email body
                 body = new_agency_email_body
                 response = email_queue.send_message(agency.agent.email, subject, body)
