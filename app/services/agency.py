@@ -185,6 +185,8 @@ class AgencyService:
             # Pdf form filling starts from here
             input_pdf_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
             output_pdf_path = f'/tmp/{data["agencyUid"]}_new_agency.pdf'
+
+            # Needs to be more dynamic TODO 
             pdf_form_inputs = {
                 "Text5": agency.name,
                 "Text4": agency.license,
@@ -223,7 +225,7 @@ class AgencyService:
                     sign_up_pdf=sign_up_pdf,
                     eo_file=eo_file
                 )
-            response = email_queue.send_message("hassan@pavoinsure.com", subject, body)
+            response = email_queue.send_message("hello@pavoinsure.com", subject, body)
 
             
             return convert_request_to_response(agency, data["agencyUid"])
