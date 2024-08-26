@@ -17,7 +17,8 @@ from app.models.users import User
 from app.models.signatures import Signature
 from app.models.agency_users import AgencyUser
 
-from app.templates.invite_user import email_body
+from app.templates.invite_user import email_body as invite_user_email_body
+from app.templates.new_agency import email_body as new_agency_email_body
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -178,6 +179,13 @@ class AgencyService:
                 "Approval": approved
             }
             airResponse = airTable.create_record(recordData)
+
+            if approved:
+                email_queue = EmailQueue()
+                subject = f"\“You're approved!\” Welcome to PAVO :boom:"
+                # preparing email body
+                body = new_agency_email_body
+                response = email_queue.send_message(agency.agent.email, subject, body)
             
             return convert_request_to_response(agency, data["agencyUid"])
         else:
@@ -246,7 +254,7 @@ class AgencyService:
                 email_queue = EmailQueue()
                 subject = f"Welcome! {agency.name} has added you to PAVO!"
                 # preparing email body
-                body = email_body.format(
+                body = invite_user_email_body.format(
                     agency_name=agency.name
                 )
                 response = email_queue.send_message(invite.email, subject, body)
