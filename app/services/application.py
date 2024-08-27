@@ -629,7 +629,6 @@ class ApplicationService:
             return_applications.append(return_application)
 
         response_data["applications"] = return_applications
-        response_data["applications"] = applications
         response_data["performanceStats"] = self.get_performance_stats(applications)
         response_data["applicationsStatusStats"] = self.count_applications_stats(applications)
         response_data["financeCompaniesStats"] = self.count_finance_companies_stats(applications)
