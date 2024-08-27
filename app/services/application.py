@@ -258,6 +258,69 @@ class ApplicationService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
+    def count_applications_stats(self, applications):
+        '''
+        counts the status of applications.
+        '''
+        status_stats = {
+            "created": 0,
+            "quoteAccepted": 0,
+            "pendingApproval": 0,
+            "activated": 0,
+            "latePayment": 0,
+            "intentToCancel": 0,
+            "canceled": 0
+        }
+        for application in applications:
+            status = application.get("status")
+            status_stats[status] += 1
+
+        print(f"Status Stats: {status_stats}")
+        return status_stats 
+
+    def count_finance_companies_stats(self, applications):
+        '''
+        counts the status of finance companies.
+        '''
+        finance_stats = {
+            "capital": [0, 0, 0],
+            "agile": [0, 0, 0],
+            "stetson": [0, 0, 0]
+        }
+        # maps the index of status in finance_stats lists
+        status_index = {
+            "activated": 0,
+            "latePayment": 0,
+            "intentToCancel": 1,
+            "canceled": 2
+        }
+        for application in applications:
+            if application.get("status") == "created":
+                continue
+            else:
+                quote = application.get("quotes")[0]
+                provider = quote.get("providerShortName")
+                if provider not in finance_stats:
+                    continue    
+                status = application.get("status")
+                if status in status_index:
+                    finance_stats[provider][status_index[status]] += 1 
+
+        return finance_stats
+    
+    def get_performance_stats(self, applications):
+        '''
+        gets the overall performance stats.
+        '''
+        performance_stats = {
+            "total_finance_premium": 0,
+            "active_loan_counts": 0
+        }
+        for application in applications:
+            finance_premium = application.get("finance_premium", 0)
+            performance_stats["total_finance_premium"] += finance_premium
+        return performance_stats
+
     def complete_pfa(self, application_uid: str):
         application = self.get_application(application_uid)
 
@@ -566,6 +629,9 @@ class ApplicationService:
             return_applications.append(return_application)
 
         response_data["applications"] = return_applications
+        response_data["performanceStats"] = self.get_performance_stats(applications)
+        response_data["applicationsStatusStats"] = self.count_applications_stats(applications)
+        response_data["financeCompaniesStats"] = self.count_finance_companies_stats(applications)
 
         response_dto = ApplicationsResponseDTO.model_validate(response_data)
         return response_dto

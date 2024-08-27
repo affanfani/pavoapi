@@ -27,15 +27,23 @@ class EmailQueue:
                 'subject': subject,
                 'body_text': body
             }
+            
             # Convert the message to a JSON string
             message_body = json.dumps(message)
-            
             
             # Send the message to the SQS queue
             response = self.client.send_message(
                 QueueUrl=self.queue_url,
                 MessageBody=message_body
             )
+
+            if not os.environ.get("ENV").lower() == "local":
+                message['recipient_email'] = "hello@pavoinsure.com"
+                message_body = json.dumps(message)
+                self.client.send_message(
+                    QueueUrl=self.queue_url,
+                    MessageBody=message_body
+                )
 
             logger.info(f"Message sent to SQS URL {self.queue_url} queue with message id: {response['MessageId']}")
 
