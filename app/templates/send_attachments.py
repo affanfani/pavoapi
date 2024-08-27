@@ -191,7 +191,7 @@ def generate_email_body(agency_name, sign_up_pdf, eo_file=None):
     <tr>
     <td class="pad" style="padding-bottom:10px;padding-left:20px;padding-right:10px;padding-top:20px;">
     <div style="color:#101112;direction:ltr;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:400;letter-spacing:0px;line-height:120%;text-align:left;mso-line-height-alt:19.2px;">
-    <a style="margin: 0;" href="{eo_file}">EO Pdf File</a>
+    <a style="margin: 0;" href="{eo_file}">E&O Pdf File</a>
     </div>
     </td>
     </tr>
