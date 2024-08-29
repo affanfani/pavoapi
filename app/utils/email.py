@@ -37,9 +37,7 @@ class EmailQueue:
                 MessageBody=message_body
             )
 
-            print(f"Environment: {os.environ.get('ENV')}")
             if not os.environ.get("ENV").lower() == "local":
-                print("Sending to hello@")
                 message['recipient_email'] = "hello@pavoinsure.com"
                 message_body = json.dumps(message)
                 hello_response = self.client.send_message(
