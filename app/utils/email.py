@@ -37,13 +37,16 @@ class EmailQueue:
                 MessageBody=message_body
             )
 
+            print(f"Environment: {os.environ.get('ENV')}")
             if not os.environ.get("ENV").lower() == "local":
+                print("Sending to hello@")
                 message['recipient_email'] = "hello@pavoinsure.com"
                 message_body = json.dumps(message)
-                self.client.send_message(
+                hello_response = self.client.send_message(
                     QueueUrl=self.queue_url,
                     MessageBody=message_body
                 )
+                print(f"Message sent to SQS URL {self.queue_url} queue with message id: {hello_response['MessageId']}")
 
             logger.info(f"Message sent to SQS URL {self.queue_url} queue with message id: {response['MessageId']}")
 
