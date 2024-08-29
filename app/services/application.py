@@ -224,13 +224,7 @@ class ApplicationService:
         if search != "":
             filters["search"] = search
         if status != "": 
-            if status == "intentToCancel":
-                filters["status"] = "intent_to_cancel"
-            elif status == "latePayment":
-                filters["status"] = "late_payment"
-            elif status == "insuredSigned":
-                filters["status"] = "insured_signed"
-            else: filters["status"] = status
+            filters["status"] = status
         if provider != "":
             filters["provider"] = provider
 
