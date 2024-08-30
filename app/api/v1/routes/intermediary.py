@@ -19,7 +19,7 @@ async def list_intermediaries(
     limit: int = 100,
     count: bool = False,
     db: Session = Depends(session_scope),
-    # session_data: SimpleNamespace = Depends(oauth_middleware),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     intermediaryService = IntermediaryService(db)
 
