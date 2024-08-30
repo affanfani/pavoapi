@@ -203,6 +203,7 @@ class AgencyService:
                 "Text12": str(agency.annualVolume),
                 "Text13": str(agency.annualPremium),
                 "Date15_af_date": str(datetime.today().date()),
+                "Check Box20": "1",
             }
             image_data = {
                 "Text19": agency.signatureFileName

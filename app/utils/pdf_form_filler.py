@@ -79,19 +79,29 @@ class PDFFormFiller:
             if field_name in self.field_data:
                 value = self.field_data[field_name]
                 rect = field.rect
-                fontsize_to_use = 12  
-                fontname_to_use = "helv"
+                if field.field_type == 2:
+                    # Properly set the checkbox value
+                    if value:
+                        field.field_value = "Yes"
+                    else:
+                        field.field_value = "Off"
+                    field.update()
+                    print(f'Set checkbox "{field_name}" to {"checked" if value else "unchecked"}')
+
+                else:
+                    fontsize_to_use = 12  
+                    fontname_to_use = "helv"
+                    
+                    # Insert text into the field's bounding box
+                    page.insert_textbox(
+                        rect, 
+                        value, 
+                        fontsize=fontsize_to_use,
+                        fontname=fontname_to_use,
+                        align=1
+                    )
                 
-                # Insert text into the field's bounding box
-                page.insert_textbox(
-                    rect, 
-                    value, 
-                    fontsize=fontsize_to_use,
-                    fontname=fontname_to_use,
-                    align=1
-                )
-                
-                print(f'Inserted text "{value}" into field "{field_name}" at rect {rect}')
+                    print(f'Inserted text "{value}" into field "{field_name}" at rect {rect}')
             
             elif field_name in self.image_data:
                 rect = field.rect
