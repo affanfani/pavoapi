@@ -233,7 +233,9 @@ class AgencyService:
                 email_queue = EmailQueue()
                 subject = f'"You\'re approved!" Welcome to PAVO \U0001F4A5'
                 # preparing email body
-                body = new_agency_email_body
+                body = new_agency_email_body.format(
+                    agent_name=agency.agent.name
+                )
                 response = email_queue.send_message(agency.agent.email, subject, body)
             
             return convert_request_to_response(agency, data["agencyUid"])
