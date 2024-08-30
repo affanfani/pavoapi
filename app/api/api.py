@@ -10,6 +10,7 @@ from .v1.routes import (
     payments,
     session,
     signatures,
+    intermediary,
 )
 
 oauth_middleware = OAuthMiddleware()
@@ -22,6 +23,7 @@ router_v1_secured = APIRouter(dependencies=[Depends(is_authenticated)])
 router_v1_secured.include_router(agencies.router, prefix="/agencies", tags=["agencies"])
 router_v1_secured.include_router(applications.router, prefix="/applications", tags=["applications"])
 router_v1_secured.include_router(session.router, prefix="/session", tags=["session"])
+router_v1_secured.include_router(intermediary.router, prefix="/intermediary", tags=["intermediary"])
 #router_v1_secured.include_router(files.router, prefix="/files", tags=["files"])
 #router_v1_secured.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
 
