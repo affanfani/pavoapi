@@ -54,6 +54,7 @@ def download_from_s3(file_name):
     return local_file
 
 async def get_from_s3(file_name):
+    file_name = file_name.replace("+", " ")
     local_file = os.path.join(LOCAL_FILE_PATH, file_name)
     try:
         s3.download_file(BUCKET_NAME, file_name, local_file)

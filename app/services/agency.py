@@ -11,6 +11,8 @@ from app.utils.email import EmailQueue
 from app.utils.slack import Slack
 from app.utils.pdf_form_filler import PDFFormFiller
 from app.utils.aws import generate_presigned_url
+from app.services.file import FileService
+from app.utils.validate_file import validate_file_content
 
 from sqlalchemy.orm import Session, aliased, contains_eager
 from app.models.referrals import Referral
@@ -50,10 +52,11 @@ class AgencyService:
         else:
             referral_code = None
 
-        if agency.eoFileName:
-            approved = True
-        else:
-            approved = False
+        approved = False
+        eoFile = False if agency.eoFileName is None else await FileService().get_file(agency.eoFileName)
+
+        if eoFile:
+            approved = validate_file_content(eoFile.path) 
         
         body_data = {
             "name": agency.name,
@@ -77,7 +80,6 @@ class AgencyService:
 
         # Make the POST request
         response = requests.post(url, headers=headers, json=body_data)
-
         if response.status_code == 200:
             data = response.json()
 
@@ -86,8 +88,6 @@ class AgencyService:
             if referral:
                 slack_message += f" - Referral: {referral_code}"
             slack_util.send_message(slack_message, "#new-agencies")
-
-            approved = True if agency.eoFileName is not None else False
 
             agency_data = {
                 "agency_uid": data["agencyUid"],
