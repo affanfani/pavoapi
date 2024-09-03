@@ -9,6 +9,10 @@ from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
+from app.utils.pdf_form_filler import PDFFormFiller
+from app.utils.aws import generate_presigned_url
+from app.services.file import FileService
+from app.utils.validate_file import validate_file_content
 
 from sqlalchemy.orm import Session, aliased, contains_eager
 from app.models.referrals import Referral
@@ -19,6 +23,7 @@ from app.models.agency_users import AgencyUser
 
 from app.templates.invite_user import email_body as invite_user_email_body
 from app.templates.new_agency import email_body as new_agency_email_body
+from app.templates.send_attachments import generate_email_body
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -47,10 +52,11 @@ class AgencyService:
         else:
             referral_code = None
 
-        if agency.eoFileName:
-            approved = True
-        else:
-            approved = False
+        approved = False
+        eoFile = False if agency.eoFileName is None else await FileService().get_file(agency.eoFileName)
+
+        if eoFile:
+            approved = validate_file_content(eoFile.path) 
         
         body_data = {
             "name": agency.name,
@@ -74,7 +80,6 @@ class AgencyService:
 
         # Make the POST request
         response = requests.post(url, headers=headers, json=body_data)
-
         if response.status_code == 200:
             data = response.json()
 
@@ -83,8 +88,6 @@ class AgencyService:
             if referral:
                 slack_message += f" - Referral: {referral_code}"
             slack_util.send_message(slack_message, "#new-agencies")
-
-            approved = True if agency.eoFileName is not None else False
 
             agency_data = {
                 "agency_uid": data["agencyUid"],
@@ -180,11 +183,60 @@ class AgencyService:
             }
             airResponse = airTable.create_record(recordData)
 
+            # Pdf form filling starts from here
+            input_pdf_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
+            output_pdf_path = f'/tmp/{data["agencyUid"]}_new_agency.pdf'
+
+            # Needs to be more dynamic TODO 
+            pdf_form_inputs = {
+                "Text5": agency.name,
+                "Text4": agency.license,
+                "Text6": agency.address.address1,
+                "Text7": agency.address.city,
+                "Text8": agency.address.state,
+                "Text9": agency.address.zip,
+                "Text1": agency.agent.name,
+                "Text3": agency.agent.phone,
+                "Text2": agency.agent.email,
+                "Text10": str(agency.yearsInBusiness),
+                "Text11": str(agency.employees),
+                "Text12": str(agency.annualVolume),
+                "Text13": str(agency.annualPremium),
+                "Date15_af_date": str(datetime.today().date()),
+                "Check Box20": "1",
+            }
+            image_data = {
+                "Text19": agency.signatureFileName
+            }
+            pdf_filler = PDFFormFiller(input_pdf_url, output_pdf_path, pdf_form_inputs, image_data)
+            pdf_filler.process_pdf()
+
+            # Sending filled pdf form Email to hello@pavoinsure.com
+
+            email_queue = EmailQueue()
+            subject = f"A new agency, {agency.name} has signed up on PAVO!"
+            
+            eo_file = None
+            
+            if agency.eoFileName:
+                eo_file = await generate_presigned_url(agency.eoFileName)
+            sign_up_pdf = await generate_presigned_url(f"{data["agencyUid"]}_new_agency.pdf")
+                
+            body = generate_email_body(
+                    agency_name=agency.name,
+                    sign_up_pdf=sign_up_pdf,
+                    eo_file=eo_file
+                )
+            response = email_queue.send_message("hello@pavoinsure.com", subject, body)
+
+
             if approved:
                 email_queue = EmailQueue()
                 subject = f'"You\'re approved!" Welcome to PAVO \U0001F4A5'
                 # preparing email body
-                body = new_agency_email_body
+                body = new_agency_email_body.format(
+                    agent_name=agency.agent.name
+                )
                 response = email_queue.send_message(agency.agent.email, subject, body)
             
             return convert_request_to_response(agency, data["agencyUid"])

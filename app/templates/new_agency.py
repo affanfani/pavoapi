@@ -118,7 +118,7 @@ email_body = """
         <tr>
         <td class="pad" style="padding-bottom:10px;padding-left:25px;padding-right:10px;padding-top:10px;">
         <div style="color:#61697a;font-family:Montserrat, Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif;font-size:14px;line-height:120%;text-align:left;mso-line-height-alt:16.8px;">
-        <p style="margin: 0; word-break: break-word;">Hi Geoff,</p>
+        <p style="margin: 0; word-break: break-word;">Hi {agent_name},</p>
         </div>
         </td>
         </tr>
