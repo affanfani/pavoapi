@@ -37,7 +37,7 @@ class IntermediaryDTO(BaseDTO):
 class PolicyDTO(BaseDTO):
     carrier_uid: Optional[str] = Field(None, alias="carrierUid")
     intermediary_uid: Optional[str] = Field(None, alias="intermediaryUid")
-    intermediary: IntermediaryDTO
+    intermediary: Optional[IntermediaryDTO] = None
     policy_number: Optional[str] = None
     is_endorsement: Optional[bool] = False
     lob_uid: str = Field(..., alias="lobUid")

@@ -480,7 +480,7 @@ class ApplicationService:
             policy_data["intermediaries"].append(
                 {
                     "uid": policy.intermediary_uid,
-                    "name": policy.intermediary.name if policy.intermediary else "",
+                    "name": policy.intermediary.name if policy.intermediary else None,
                     "address": (
                         {
                             "address1": policy.intermediary.address.address1,
@@ -489,7 +489,7 @@ class ApplicationService:
                             "zip": policy.intermediary.address.zip,
                         }
                         if policy.intermediary
-                        else {}
+                        else None
                     ),
                     "placement": 1,
                 }
