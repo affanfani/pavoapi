@@ -11,6 +11,7 @@ from .v1.routes import (
     session,
     signatures,
     intermediary,
+    admin
 )
 
 oauth_middleware = OAuthMiddleware()
@@ -27,10 +28,11 @@ router_v1_secured.include_router(intermediary.router, prefix="/intermediary", ta
 #router_v1_secured.include_router(files.router, prefix="/files", tags=["files"])
 #router_v1_secured.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
 
-# Below routes are publicly accessible witout OAuth Bearer Token authentication
+# Below routes are publicly accessible without OAuth Bearer Token authentication
 # =============================================================================
 router_v1_public = APIRouter()
 router_v1_public.include_router(auth.router, prefix="/auth", tags=["authorization"])
 router_v1_public.include_router(payments.router, prefix="/payments", tags=["payments"])
 router_v1_public.include_router(files.router, prefix="/files", tags=["files"])
 router_v1_public.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
+router_v1_public.include_router(admin.router, prefix="/admin", tags=["admin"])
