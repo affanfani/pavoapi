@@ -477,10 +477,23 @@ class ApplicationService:
                 }
             }
 
-            policy_data["intermediaries"].append({
-                "uid": policy.intermediary_uid,
-                "placement": 1
-            }) 
+            policy_data["intermediaries"].append(
+                {
+                    "uid": policy.intermediary_uid,
+                    "name": policy.intermediary.name if policy.intermediary else None,
+                    "address": (
+                        {
+                            "address1": policy.intermediary.address.address1,
+                            "city": policy.intermediary.address.city,
+                            "state": policy.intermediary.address.state,
+                            "zip": policy.intermediary.address.zip,
+                        }
+                        if policy.intermediary
+                        else None
+                    ),
+                    "placement": 1,
+                }
+            )
 
             body_data["policies"].append(policy_data)
 
