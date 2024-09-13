@@ -2,6 +2,7 @@ from typing import Optional
 
 from pydantic import Field
 from .base import BaseDTO
+from datetime import datetime
 
 from .address import AddressDTO, ContactDTO
 
@@ -57,3 +58,25 @@ def convert_request_to_response(request_dto: AgencyRequestDTO, agency_uid: str) 
     # Create an AgencyResponseDTO instance from the dictionary
     response_dto = AgencyResponseDTO.model_validate(response_data)
     return response_dto
+
+
+# Admin Agency RESPONSE SCHEMAS
+# ===================================================================================================
+
+class AdminAgencyDTO(BaseDTO):
+    name: str
+    city: str
+    address: str
+    state: str
+    approved: bool
+    hasEOFile: bool
+    signupDate: datetime
+
+class AdminAgenciesResponseDTO(BaseDTO):
+    agencies: list[AdminAgencyDTO]
+
+
+# Admin update Agency RESPONSE SCHEMAS
+# ===================================================================================================
+class ApprovalUpdate(BaseDTO):
+    approved: bool
