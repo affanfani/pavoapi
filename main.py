@@ -21,6 +21,7 @@ app = FastAPI(
 origins = [
     "*",
     os.environ.get("PORTAL_URL"),  # The frontend's origin
+    os.environ.get("ADMIN_DASHBOARD_URL")
 ]
 
 app.add_middleware(
