@@ -11,8 +11,10 @@ from .v1.routes import (
     session,
     signatures,
     intermediary,
-    admin
 )
+
+from .v1.routes.admin import auth as admin_auth, session as admin_session
+
 
 oauth_middleware = OAuthMiddleware()
 def is_authenticated(authenticated: dict = Depends(oauth_middleware)):
@@ -35,4 +37,8 @@ router_v1_public.include_router(auth.router, prefix="/auth", tags=["authorizatio
 router_v1_public.include_router(payments.router, prefix="/payments", tags=["payments"])
 router_v1_public.include_router(files.router, prefix="/files", tags=["files"])
 router_v1_public.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
-router_v1_public.include_router(admin.router, prefix="/admin", tags=["admin"])
+
+# Admin Routes
+#  =============================================================================
+router_v1_public.include_router(admin_auth.router, prefix="/admin", tags=["admin", "auth"])
+router_v1_secured.include_router(admin_session.router, prefix="/admin/session", tags=["session", "admin"])

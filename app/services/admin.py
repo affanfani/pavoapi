@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from app.schemas.auth import LoginRequestDTO, TokenRequestDTO, TokenResponseDTO
 from app.utils.exceptions import BadRequestException
 from app.utils.slack import Slack
+from app.utils.exceptions import UnauthorizedException
 
 
 class AdminAuthService:
@@ -56,13 +57,13 @@ class AdminAuthService:
             )
         
         else:
-            raise BadRequestException("Access denied. Admins only.")
+            raise UnauthorizedException("Access denied. Admins only.")
 
     def gettoken(self, token: TokenRequestDTO = None):
         
         if token.token is None:
             # If token is not provided, raise BadRequestException
-            raise BadRequestException("Token is required")
+            raise UnauthorizedException("Token is required")
         else:
             # If token is provided, retrieve session token through Stytch
             
