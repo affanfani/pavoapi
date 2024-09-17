@@ -1,8 +1,9 @@
-from typing import Optional
+from typing import Optional, List
 
 from pydantic import Field
 from .base import BaseDTO
 from datetime import datetime
+from app.schemas.user import UserAgencyResponseDTO
 
 from .address import AddressDTO, ContactDTO
 
@@ -80,3 +81,26 @@ class AdminAgenciesResponseDTO(BaseDTO):
 # ===================================================================================================
 class ApprovalUpdate(BaseDTO):
     approved: bool
+
+class AgencyDetailResponseDTO:
+    id: int
+    agency_uid: Optional[str]
+    name: str
+    license_number: str
+    license_state: str
+    address: str
+    city: str
+    state: str
+    zip: str
+    phone: str
+    years_in_business: int
+    employees: int
+    annual_volume: str
+    annual_premiums: str
+    eo_file: Optional[str]
+    referral_code: Optional[str]
+    approved: int
+    created_at: datetime
+    updated_at: Optional[datetime]
+    deleted_at: Optional[datetime]
+    users: List[UserAgencyResponseDTO]
