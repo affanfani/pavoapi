@@ -229,7 +229,7 @@ class ApplicationService:
             filters["provider"] = provider
 
         auth_service = AuthService()
-        if auth_service.is_admin(session_data.email) == False or session_data.email == "hello@pavoinsure.com":
+        if session_data.email == "hello@pavoinsure.com" or auth_service.is_admin(session_data.email) == False:
             filters["broker_email"] = session_data.email
 
         # set the body data
