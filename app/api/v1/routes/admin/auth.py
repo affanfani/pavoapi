@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Response
 
 from app.schemas.auth import LoginRequestDTO, TokenRequestDTO
-from app.services.admin import AdminAuthService
+from app.services.admin.admin import AdminAuthService
 
 router = APIRouter()
 

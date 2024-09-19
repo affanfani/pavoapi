@@ -9,3 +9,9 @@ class UserResponseDTO(BaseDTO):
     email: str
     agencyUid: Optional[str] = ""
     signatureFile: Optional[str] = ""
+
+class UserAgencyResponseDTO(BaseDTO):
+    id: int
+    name: str
+    email: str
+    role: int
