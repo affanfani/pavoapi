@@ -179,9 +179,8 @@ class ApplicationService:
     # Accept a quote
     # ==============================================================================
     
-    def accept_quote(self, application_uid: str, quote_uid: str, session_data: SimpleNamespace):
-        
-        url = "/quotes/" + quote_uid + "/accept/"
+    def accept_quote(self, application_uid: str, quote_uid: str, application_status:str, session_data: SimpleNamespace):
+        url = "/quotes/" + quote_uid + "/accept/" + "?application_status=" + application_status
 
         body_data = {}
 

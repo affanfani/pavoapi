@@ -1,7 +1,7 @@
 import os
 from types import SimpleNamespace
 
-from fastapi import APIRouter, Depends, Body
+from fastapi import APIRouter, Depends, Body, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -149,12 +149,12 @@ async def send_link(
 async def accept_quote(
     application_uid: str,
     quote_uid: str,
+    application_status: str = Query(...),
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
-
-    return applicationService.accept_quote(application_uid, quote_uid, session_data)
+    return applicationService.accept_quote(application_uid, quote_uid, application_status, session_data)
 
 
 @router.get("")
