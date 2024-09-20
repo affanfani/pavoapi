@@ -70,7 +70,8 @@ class OAuthMiddleware:
                         "expires_at": user_token.expires_at,
                         "email": user_token.user.email,
                     }
-                    
+
+            if user_token:        
                 # Check if the user has an admin role
                 user_roles = (
                     db_session.query(UserRole)
