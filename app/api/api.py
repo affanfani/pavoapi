@@ -13,7 +13,12 @@ from .v1.routes import (
     intermediary
 )
 
-from .v1.routes.admin import auth as admin_auth, session as admin_session, agencies as admin_agencies
+from .v1.routes.admin import( 
+    auth as admin_auth, 
+    session as admin_session, 
+    agencies as admin_agencies,
+    applications as admin_applications
+)
 
 
 oauth_middleware = OAuthMiddleware()
@@ -43,3 +48,4 @@ router_v1_public.include_router(signatures.router, prefix="/signatures", tags=["
 router_v1_public.include_router(admin_auth.router, prefix="/admin", tags=["admin", "auth"])
 router_v1_secured.include_router(admin_session.router, prefix="/admin/session", tags=["session", "admin"])
 router_v1_secured.include_router(admin_agencies.router, prefix="/admin/agencies", tags=["agencies", "admin"])
+router_v1_secured.include_router(admin_applications.router, prefix="/admin/applications", tags=["applications", "admin"])
