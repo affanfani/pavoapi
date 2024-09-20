@@ -70,22 +70,23 @@ class OAuthMiddleware:
                         "expires_at": user_token.expires_at,
                         "email": user_token.user.email,
                     }
-            
-            # Check if the user has an admin role
-            user_roles = (
-                db_session.query(UserRole)
-                .filter(UserRole.user_id == user_token.user_id)
-                .all()
-            )
-            roles = [role.role_id for role in user_roles]
-            is_admin = 1 in roles
-            
-            if is_admin:
-                # Include roles in the response
-                auth_token["roles"] = roles
-            else:
-                auth_token["roles"] = []
 
+            if user_token:        
+                # Check if the user has an admin role
+                user_roles = (
+                    db_session.query(UserRole)
+                    .filter(UserRole.user_id == user_token.user_id)
+                    .all()
+                )
+                roles = [role.role_id for role in user_roles]
+                is_admin = 1 in roles
+                
+                if is_admin:
+                    # Include roles in the response
+                    auth_token["roles"] = roles
+                else:
+                    auth_token["roles"] = []
+                
             
             return SimpleNamespace(**auth_token)
         
