@@ -1,4 +1,5 @@
 from typing import Optional, List
+from datetime import datetime
 
 from pydantic import Field
 from .base import BaseDTO
@@ -97,6 +98,7 @@ class ApplicationsResponseDTO(BaseDTO):
     finance_companies_stats: dict[str, list] = {}
 
 class AdminInsuredDTO(BaseDTO):
+    uid: str
     name: str
 
 class AdminPartnerDTO(BaseDTO): 
@@ -107,25 +109,29 @@ class AdminAgencyDTO(BaseDTO):
     uid: str 
     name: str
 
-
 class AdminCarrierDTO(BaseDTO): 
     uid: Optional[str]
     name: Optional[str]
 
-
-
 class AdminApplicationResponseDTO(BaseDTO):
+    id: int
     uid: str  
     type: str  
+    version: int
     partner: AdminPartnerDTO
     agency: AdminAgencyDTO
     insured: AdminInsuredDTO
     carrier: Optional[AdminCarrierDTO]
     status: Optional[str]
+    status_created_at: Optional[datetime]  
+    status_updated_at: Optional[datetime]  
     broker_signature_email: Optional[str]
     insured_signature_email: Optional[str]
     abandoned: bool
+    created_at: datetime  
+    updated_at: Optional[datetime]
     is_deleted: Optional[bool]
+    selected_quotes: int
 
 class AdminApplicationsListResponseDTO(BaseDTO):
     count: int
