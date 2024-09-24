@@ -106,7 +106,7 @@ async def send_link(
     email = contact.get("email")
     agencyUid = application.get("agencyUid")
     # set payment link
-    payment_link = os.environ.get("PORTAL_URL") + "payments/" + application_uid
+    payment_link = os.environ.get("PORTAL_URL") + "insured/dashboard/" + application_uid
 
     # Extract the quote uid
     accepted_quote = application.get("quotes", {})[0]
