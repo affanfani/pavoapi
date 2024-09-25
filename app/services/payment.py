@@ -9,8 +9,8 @@ class PaymentService:
         self.application_uid = application_uid
         self.api = PavoAPI()
 
-    async def get_payment_information(self):
-        url = "/payments/" + self.application_uid
+    async def get_payment_information(self, custom_amount):
+        url = "/payments/" + self.application_uid + f"?custom_amount={custom_amount}"
 
         # Make the GET request
         response = self.api.make_request("GET", url)
