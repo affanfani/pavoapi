@@ -1,5 +1,6 @@
-from typing import Optional, List
+from typing import Optional, List, Union
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import Field
 from .base import BaseDTO
@@ -97,6 +98,11 @@ class ApplicationsResponseDTO(BaseDTO):
     applications_status_stats: dict[str, int] = {}
     finance_companies_stats: dict[str, list] = {}
 
+
+
+# ADMIN SCHEMAS
+# ===================================================================================================
+
 class AdminInsuredDTO(BaseDTO):
     uid: str
     name: str
@@ -136,3 +142,74 @@ class AdminApplicationResponseDTO(BaseDTO):
 class AdminApplicationsListResponseDTO(BaseDTO):
     count: int
     applications: List[AdminApplicationResponseDTO]
+
+
+# application Id Response
+class AdminQuoteIdDTO(BaseDTO):
+    quote_uid: str
+    quote_id: str
+    apr: Optional[Union[Decimal, float, str]]
+    interest_rate: Optional[Union[Decimal, float, str]]
+    finance_charge: Optional[Union[Decimal, float, str]]
+    fee: Optional[Union[Decimal, float, str]]
+    due_at_signing: Optional[Union[Decimal, float, str]]
+    amount_financed: Optional[Union[Decimal, float, str]]
+    payment_amount: Optional[Union[Decimal, float, str]]
+    number_of_payments: Optional[int]
+    first_payment_due: Optional[datetime]
+    quote_url: Optional[str]
+    status: Optional[str]
+
+class AdminAddressIdDTO(BaseDTO):
+    address1: Optional[str]
+    address2: Optional[str]
+    zip: Optional[str]
+    city: Optional[str]
+    state: Optional[str]
+    country: Optional[str]
+
+class AdminInsuredIdDTO(BaseDTO):
+    insured_uid: str
+    name: str
+    dba: Optional[str]
+    business_address_uid: str
+    contact_uid: str
+    contact_name: Optional[str]
+    contact_email: Optional[str]
+    contact_phone: Optional[str]
+    contact_fax: Optional[str]
+    business_address: AdminAddressIdDTO
+
+class AdminPolicyIdDTO(BaseDTO):
+    policy_uid: str
+    policy_number: Optional[str]
+    line_of_business_uid: str
+    effective_date: datetime
+    expiration_date: datetime
+    premium: Decimal
+    policy_term: int
+    policy_term_unit: str
+    has_short_rate_terms: bool
+    has_filings: bool
+    auditable_policy: bool
+
+class AdminApplicationDTO(BaseDTO):
+    id: int
+    application_uid: str
+    version_id: int
+    custom_guid: Optional[str]
+    application_type: str
+    agency_uid: str
+    agency_name: str
+    insured_uid: str
+    carrier_uid: Optional[str]
+    abandoned: bool
+    broker_signature_email: str
+    insured_signature_email: str
+    broker_email: Optional[str]
+    created_at: datetime
+    updated_at: Optional[datetime]
+    deleted_at: Optional[datetime]
+    insured: AdminInsuredIdDTO
+    policies: List[AdminPolicyIdDTO]
+    quotes: List[AdminQuoteIdDTO]

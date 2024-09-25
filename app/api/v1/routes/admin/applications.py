@@ -22,3 +22,17 @@ async def get_applications(
 
     # Call the get_all_application method from the service
     return await applicationService.get_all_application(None, None)
+
+
+@router.get("/{application_id}")
+async def get_application(
+    application_id: int,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    roles = getattr(session_data, "roles", [])
+    if 1 not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")   
+
+    applicationService = ApplicationService(db)
+    return await applicationService.get_application_by_id(application_id)
