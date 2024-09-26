@@ -168,6 +168,18 @@ class AdminAddressIdDTO(BaseDTO):
     state: Optional[str]
     country: Optional[str]
 
+class AdminCarrierIdDTO(BaseDTO):
+    uid: str
+    name: str
+
+class AdminIntermediaryIdDTO(BaseDTO):
+    uid: str
+    name: str
+
+class AdminLineOfBusinessIdDTO(BaseDTO):
+    line_of_business_uid: str
+    name: str
+
 class AdminInsuredIdDTO(BaseDTO):
     insured_uid: str
     name: str
@@ -183,9 +195,11 @@ class AdminInsuredIdDTO(BaseDTO):
 class AdminPolicyIdDTO(BaseDTO):
     policy_uid: str
     policy_number: Optional[str]
-    line_of_business_uid: str
+    line_of_business: AdminLineOfBusinessIdDTO
+    intermediary: AdminIntermediaryIdDTO
     effective_date: datetime
     expiration_date: datetime
+    carrier: AdminCarrierIdDTO
     premium: Decimal
     policy_term: int
     policy_term_unit: str
@@ -202,7 +216,6 @@ class AdminApplicationDTO(BaseDTO):
     agency_uid: str
     agency_name: str
     insured_uid: str
-    carrier_uid: Optional[str]
     abandoned: bool
     broker_signature_email: str
     insured_signature_email: str
