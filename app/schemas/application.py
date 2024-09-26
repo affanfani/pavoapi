@@ -53,6 +53,7 @@ class PolicyDTO(BaseDTO):
     has_short_rate_terms: Optional[bool] = False
     has_filings: Optional[bool] = False
     auditable_policy: Optional[bool] = False
+    direct_appointment: Optional[bool] = False
     description: Optional[str] = None
     custom_guid: Optional[str] = Field(None, alias="customGuid")
 
