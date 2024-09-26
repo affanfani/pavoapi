@@ -179,10 +179,12 @@ class ApplicationService:
     # Accept a quote
     # ==============================================================================
     
-    def accept_quote(self, application_uid: str, quote_uid: str, application_status:str, session_data: SimpleNamespace):
-        url = "/quotes/" + quote_uid + "/accept/" + "?application_status=" + application_status
+    def accept_quote(self, application_uid: str, quote_uid: str, application_status: str, session_data: SimpleNamespace):
+        url = "/quotes/" + quote_uid + "/accept/"
 
-        body_data = {}
+        body_data = {
+            "application_status": application_status,
+        }
 
         # Make the GET request
         response = self.api.make_request("POST", url, body_data)

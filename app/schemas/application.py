@@ -12,6 +12,9 @@ from .address import AddressDTO, ContactDTO
 class SendQuotesData(BaseDTO):
     email: str
 
+class AcceptQuoteDTO(BaseDTO):
+    application_status: str
+
 
 class InsuredDTO(BaseDTO):
     name: str
