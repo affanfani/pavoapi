@@ -26,11 +26,6 @@ class AdminAuthService:
         if login.email is None:
             raise BadRequestException("Email is required")
         
-        slack_util = Slack()
-        slack_message = f"New portal Login: {login.email}"
-        print("---->", slack_message)
-        slack_util.send_message(slack_message, "#portal-login")
-            
         db_url = f"mysql+mysqldb://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
         engine = create_engine(db_url)
         Session = sessionmaker(bind=engine)
@@ -73,10 +68,6 @@ class AdminAuthService:
                     token=token.token,
                     session_duration_minutes=240
                 )
-                slack_util = Slack()
-                slack_message = f"New portal Login (SSO): {resp.user.emails[0].email}"
-                print("----->", slack_message)
-                slack_util.send_message(slack_message, "#portal-login")
             # Else do magic link
             else:
                 resp = self.client.magic_links.authenticate(
