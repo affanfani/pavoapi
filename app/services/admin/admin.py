@@ -45,11 +45,12 @@ class AdminAuthService:
         if result: 
             print("----> admin role found")
         # Generate magic link through Stytch for dashboard access
-            self.client.magic_links.email.send(
-            email=login.email,
-            login_magic_link_url=os.environ.get("ADMIN_DASHBOARD_URL") + "auth/magiclink",
-            signup_magic_link_url=os.environ.get("ADMIN_DASHBOARD_URL") + "auth/magiclink"
+            response = self.client.magic_links.email.send(
+                email=login.email,
+                login_magic_link_url=os.environ.get("ADMIN_DASHBOARD_URL") + "auth/magiclink",
+                signup_magic_link_url=os.environ.get("ADMIN_DASHBOARD_URL") + "auth/magiclink"
             )
+            print("---> response: ", response)
         
         else:
             raise UnauthorizedException("Access denied. Admins only.")
