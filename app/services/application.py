@@ -462,6 +462,7 @@ class ApplicationService:
                 "daysToCancel": policy.days_to_cancel,
                 "hasShortRateTerms": policy.has_short_rate_terms,
                 "hasFilings": policy.has_filings,
+                "directAppointment": policy.direct_appointment,
                 "auditablePolicy": policy.auditable_policy,
                 "customGuid": policy.custom_guid
             }
