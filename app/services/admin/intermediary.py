@@ -1,0 +1,55 @@
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+# from typing import List
+
+from app.schemas.intermediaries import (
+    IntermediariesResponseDTO,
+    ProviderDTO,
+    IntermediaryDTO
+)
+
+
+
+class IntermediaryServices:
+    def __init__(self, db: Session = None) -> None:
+        self.db = db
+
+    def get_all_intermediaries(self) -> IntermediariesResponseDTO:
+        query_str: str = '''
+        SELECT 
+            i.intermediary_uid,
+            i.name AS intermediary_name,
+            pi.reference AS provider_intermediary_reference,
+            p.provider_uid,
+            p.name AS provider_name,
+            p.short_name AS provider_short_name
+        FROM 
+            intermediaries i
+        INNER JOIN 
+            provider_intermediaries pi ON i.intermediary_uid = pi.intermediary_uid
+        INNER JOIN 
+            providers p ON pi.provider_uid = p.provider_uid
+        where
+			pi.deleted_at is null
+        ''' 
+
+        results = self.db.execute(text(query_str)).fetchall()
+        intermediaries_dict = {}
+
+        for row in results:
+            intermediary_uid = row.intermediary_uid
+            if intermediary_uid not in intermediaries_dict:
+                intermediaries_dict[intermediary_uid] = IntermediaryDTO(
+                    uid=intermediary_uid,
+                    name=row.intermediary_name,
+                    providers=[]
+                )
+            
+            intermediaries_dict[intermediary_uid].providers.append(ProviderDTO(
+                uid=row.provider_uid,
+                name=row.provider_name,
+                short_name=row.provider_short_name,
+                reference=row.provider_intermediary_reference
+            ))
+
+        return IntermediariesResponseDTO(intermediaries=list(intermediaries_dict.values()))
