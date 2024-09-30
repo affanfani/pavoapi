@@ -25,7 +25,10 @@ async def check_session(
     
     user = (
         db.query(User)
-        .filter(User.email == session_data.email)
+        .filter(
+            User.email == session_data.email,
+            UserRole.role_id == ADMIN
+        )
         .options(
             joinedload(User.role_users).joinedload(UserRole.role)
         )
@@ -33,10 +36,10 @@ async def check_session(
     )
 
     if user:
-        isAdmin = False
-        for role_user in user.role_users:
-            role = role_user.role
-            isAdmin = True if role.id == ADMIN else False
+        isAdmin = True
+    #    for role_user in user.role_users:
+    #        role = role_user.role
+    #        isAdmin = True if role.id == ADMIN else False
         
 
     else:
