@@ -293,13 +293,14 @@ class ApplicationService:
             if application.get("status") == "created":
                 continue
             else:
-                quote = application.get("quotes")[0]
-                provider = quote.get("providerShortName")
-                if provider not in finance_stats:
-                    continue    
-                status = application.get("status")
-                if status in status_index:
-                    finance_stats[provider][status_index[status]] += 1 
+                if len(application.get("quotes")) > 0:
+                    quote = application.get("quotes")[0]
+                    provider = quote.get("providerShortName")
+                    if provider not in finance_stats:
+                        continue    
+                    status = application.get("status")
+                    if status in status_index:
+                        finance_stats[provider][status_index[status]] += 1 
 
         return finance_stats
     
@@ -462,6 +463,7 @@ class ApplicationService:
                 "daysToCancel": policy.days_to_cancel,
                 "hasShortRateTerms": policy.has_short_rate_terms,
                 "hasFilings": policy.has_filings,
+                "directAppointment": policy.direct_appointment,
                 "auditablePolicy": policy.auditable_policy,
                 "customGuid": policy.custom_guid
             }

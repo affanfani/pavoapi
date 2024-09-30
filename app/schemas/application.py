@@ -1,4 +1,6 @@
-from typing import Optional
+from typing import Optional, List, Union
+from datetime import datetime
+from decimal import Decimal
 
 from pydantic import Field
 from .base import BaseDTO
@@ -54,6 +56,7 @@ class PolicyDTO(BaseDTO):
     has_short_rate_terms: Optional[bool] = False
     has_filings: Optional[bool] = False
     auditable_policy: Optional[bool] = False
+    direct_appointment: Optional[bool] = False
     description: Optional[str] = None
     custom_guid: Optional[str] = Field(None, alias="customGuid")
 
@@ -98,3 +101,132 @@ class ApplicationsResponseDTO(BaseDTO):
     performance_stats: dict[str, int] = {}
     applications_status_stats: dict[str, int] = {}
     finance_companies_stats: dict[str, list] = {}
+
+
+
+# ADMIN SCHEMAS
+# ===================================================================================================
+
+class AdminInsuredDTO(BaseDTO):
+    uid: str
+    name: str
+
+class AdminPartnerDTO(BaseDTO): 
+    uid: str 
+    name: str
+
+class AdminAgencyDTO(BaseDTO): 
+    uid: str 
+    name: str
+
+class AdminCarrierDTO(BaseDTO): 
+    uid: Optional[str]
+    name: Optional[str]
+
+class AdminApplicationResponseDTO(BaseDTO):
+    id: int
+    uid: str  
+    type: str  
+    version: int
+    partner: AdminPartnerDTO
+    agency: AdminAgencyDTO
+    insured: AdminInsuredDTO
+    carrier: Optional[AdminCarrierDTO]
+    status: Optional[str]
+    status_created_at: Optional[datetime]  
+    status_updated_at: Optional[datetime]  
+    broker_signature_email: Optional[str]
+    insured_signature_email: Optional[str]
+    abandoned: bool
+    created_at: datetime  
+    updated_at: Optional[datetime]
+    is_deleted: Optional[bool]
+    selected_quotes: int
+
+class AdminApplicationsListResponseDTO(BaseDTO):
+    count: int
+    applications: List[AdminApplicationResponseDTO]
+
+
+# application Id Response
+class AdminQuoteIdDTO(BaseDTO):
+    quote_uid: str
+    quote_id: str
+    apr: Optional[Union[Decimal, float, str]]
+    interest_rate: Optional[Union[Decimal, float, str]]
+    finance_charge: Optional[Union[Decimal, float, str]]
+    fee: Optional[Union[Decimal, float, str]]
+    due_at_signing: Optional[Union[Decimal, float, str]]
+    amount_financed: Optional[Union[Decimal, float, str]]
+    payment_amount: Optional[Union[Decimal, float, str]]
+    number_of_payments: Optional[int]
+    first_payment_due: Optional[datetime]
+    quote_url: Optional[str]
+    status: Optional[str]
+
+class AdminAddressIdDTO(BaseDTO):
+    address1: Optional[str]
+    address2: Optional[str]
+    zip: Optional[str]
+    city: Optional[str]
+    state: Optional[str]
+    country: Optional[str]
+
+class AdminCarrierIdDTO(BaseDTO):
+    uid: str
+    name: str
+
+class AdminIntermediaryIdDTO(BaseDTO):
+    uid: str
+    name: str
+
+class AdminLineOfBusinessIdDTO(BaseDTO):
+    line_of_business_uid: str
+    name: str
+
+class AdminInsuredIdDTO(BaseDTO):
+    insured_uid: str
+    name: str
+    dba: Optional[str]
+    business_address_uid: str
+    contact_uid: str
+    contact_name: Optional[str]
+    contact_email: Optional[str]
+    contact_phone: Optional[str]
+    contact_fax: Optional[str]
+    business_address: AdminAddressIdDTO
+
+class AdminPolicyIdDTO(BaseDTO):
+    policy_uid: str
+    policy_number: Optional[str]
+    line_of_business: AdminLineOfBusinessIdDTO
+    intermediary: AdminIntermediaryIdDTO
+    effective_date: datetime
+    expiration_date: datetime
+    carrier: AdminCarrierIdDTO
+    premium: Decimal
+    policy_term: int
+    policy_term_unit: str
+    has_short_rate_terms: bool
+    has_filings: bool
+    auditable_policy: bool
+
+class AdminApplicationDTO(BaseDTO):
+    id: int
+    application_uid: str
+    version_id: int
+    custom_guid: Optional[str]
+    application_type: str
+    agency_uid: str
+    agency_name: str
+    insured_uid: str
+    abandoned: bool
+    broker_signature_email: str
+    insured_signature_email: str
+    broker_email: Optional[str]
+    created_at: datetime
+    updated_at: Optional[datetime]
+    deleted_at: Optional[datetime]
+    insured: AdminInsuredIdDTO
+    policies: List[AdminPolicyIdDTO]
+    quotes: List[AdminQuoteIdDTO]
