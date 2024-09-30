@@ -15,6 +15,9 @@ class AdminAuthService:
     
     def __init__(self):
         print("dashboard AuthService initialized")
+        print("STYTCH_PROJECT_ID: ", os.environ.get("STYTCH_PROJECT_ID"))
+        print("STYTCH_SECRET: ", os.environ.get("STYTCH_SECRET"))
+        print("ENV: ", os.getenv("ENV"))
         
         self.client = stytch.Client(
             project_id=os.environ.get("STYTCH_PROJECT_ID"),
@@ -26,11 +29,6 @@ class AdminAuthService:
         if login.email is None:
             raise BadRequestException("Email is required")
         
-        slack_util = Slack()
-        slack_message = f"New portal Login: {login.email}"
-        print("---->", slack_message)
-        slack_util.send_message(slack_message, "#portal-login")
-            
         db_url = f"mysql+mysqldb://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
         engine = create_engine(db_url)
         Session = sessionmaker(bind=engine)
@@ -50,11 +48,15 @@ class AdminAuthService:
         if result: 
             print("----> admin role found")
         # Generate magic link through Stytch for dashboard access
-            self.client.magic_links.email.send(
-            email=login.email,
-            login_magic_link_url=os.environ.get("ADMIN_DASHBOARD_URL") + "auth/magiclink",
-            signup_magic_link_url=os.environ.get("ADMIN_DASHBOARD_URL") + "auth/magiclink"
+            print("----> generating magic link")
+            print("----> login.email: ", login.email)
+            print("----> ADMIN_DASHBOARD_URL: ", os.environ.get("ADMIN_DASHBOARD_URL"))
+            response = self.client.magic_links.email.login_or_create(
+                email=login.email,
+                login_magic_link_url=os.environ.get("ADMIN_DASHBOARD_URL") + "auth/magiclink",
+                signup_magic_link_url=os.environ.get("ADMIN_DASHBOARD_URL") + "auth/magiclink"
             )
+            print("---> response: ", response)
         
         else:
             raise UnauthorizedException("Access denied. Admins only.")
@@ -73,10 +75,6 @@ class AdminAuthService:
                     token=token.token,
                     session_duration_minutes=240
                 )
-                slack_util = Slack()
-                slack_message = f"New portal Login (SSO): {resp.user.emails[0].email}"
-                print("----->", slack_message)
-                slack_util.send_message(slack_message, "#portal-login")
             # Else do magic link
             else:
                 resp = self.client.magic_links.authenticate(
