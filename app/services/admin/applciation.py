@@ -15,6 +15,7 @@ from app.schemas.application import (
     AdminCarrierIdDTO,
     AdminIntermediaryIdDTO,
     AdminLineOfBusinessIdDTO,
+    AdminProviderIdDTO
 )
 from fastapi import HTTPException
 
@@ -35,6 +36,15 @@ class ApplicationService:
                         applications
                     GROUP BY 
                         application_uid
+                ),
+                version_1_created_at AS (
+                    SELECT
+                        application_uid,
+                        created_at
+                    FROM
+                        applications
+                    WHERE
+                        version_id = 1
                 ),
                 latest_status AS (
                     SELECT 
@@ -233,6 +243,7 @@ class ApplicationService:
             pcy.auditable_policy,
             qt.quote_uid,
             qt.quote_id,
+            qt.external_identifiers,
             qt.apr,
             qt.interest_rate,
             qt.finance_charge,
@@ -251,6 +262,8 @@ class ApplicationService:
             car.name AS carrier_name,         
             car.state AS carrier_state,
             lob.name AS line_of_business_name,
+            p.provider_uid,
+            p.name AS provider_name,
             intm.intermediary_uid AS intermediary_uid,
             intm.name AS intermediary_name       
             FROM 
@@ -277,6 +290,8 @@ class ApplicationService:
                 policy_intermediaries pi ON pcy.policy_uid = pi.policy_uid  
             LEFT JOIN
                 intermediaries intm ON pi.intermediary_uid = intm.intermediary_uid  
+            LEFT JOIN
+                providers p ON qt.provider_uid = p.provider_uid
 
             WHERE 
                 a.id = :application_id
@@ -374,6 +389,11 @@ class ApplicationService:
                 quote = AdminQuoteIdDTO(
                     quote_uid=application.quote_uid,
                     quote_id=application.quote_id,
+                    provider=AdminProviderIdDTO(
+                        uid=application.provider_uid,
+                        name=application.provider_name
+                    ),
+                    external_identifiers=application.external_identifiers,
                     apr=application.apr,
                     interest_rate=application.interest_rate,
                     finance_charge=application.finance_charge,
