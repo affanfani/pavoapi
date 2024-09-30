@@ -15,6 +15,9 @@ class AdminAuthService:
     
     def __init__(self):
         print("dashboard AuthService initialized")
+        print("STYTCH_PROJECT_ID: ", os.environ.get("STYTCH_PROJECT_ID"))
+        print("STYTCH_SECRET: ", os.environ.get("STYTCH_SECRET"))
+        print("ENV: ", os.getenv("ENV"))
         
         self.client = stytch.Client(
             project_id=os.environ.get("STYTCH_PROJECT_ID"),
@@ -45,7 +48,10 @@ class AdminAuthService:
         if result: 
             print("----> admin role found")
         # Generate magic link through Stytch for dashboard access
-            response = self.client.magic_links.email.login_or_create_async(
+            print("----> generating magic link")
+            print("----> login.email: ", login.email)
+            print("----> ADMIN_DASHBOARD_URL: ", os.environ.get("ADMIN_DASHBOARD_URL"))
+            response = self.client.magic_links.email.login_or_create(
                 email=login.email,
                 login_magic_link_url=os.environ.get("ADMIN_DASHBOARD_URL") + "auth/magiclink",
                 signup_magic_link_url=os.environ.get("ADMIN_DASHBOARD_URL") + "auth/magiclink"

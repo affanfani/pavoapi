@@ -20,6 +20,9 @@ async def check_session(
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware)
 ):  
+    print("--> checking session")
+    print(session_data)
+    
     user = (
         db.query(User)
         .filter(User.email == session_data.email)
