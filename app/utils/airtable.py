@@ -34,7 +34,7 @@ class AirTable:
         return self.table.all(formula=formula)
     
     def get_records(self):
-        return self.table.get_all()
+        return self.table.all(sort=["Created"])
 
 
     

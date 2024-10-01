@@ -22,8 +22,9 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 # Dynamically set the SQLAlchemy URL from the .env file
-postgreql_url = f"postgresql://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
-config.set_main_option("sqlalchemy.url", postgreql_url)
+#postgreql_url = f"postgresql://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+mysql_url = f"mysql+mysqldb://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+config.set_main_option("sqlalchemy.url", mysql_url)
 
 # add your model's MetaData object here
 # for 'autogenerate' support
@@ -58,7 +59,10 @@ def run_migrations_offline() -> None:
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
+        include_schemas=True,
         dialect_opts={"paramstyle": "named"},
+        version_table="alembic_version",
+        version_table_schema="portal",
     )
 
     with context.begin_transaction():
@@ -82,6 +86,9 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection, 
             target_metadata=target_metadata,
+            version_table="alembic_version",
+            version_table_schema="portal",
+            include_schemas=True,
             include_object=include_object,
         )
 

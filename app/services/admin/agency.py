@@ -1,0 +1,124 @@
+from app.models.agencies import Agency
+from app.models.users import User
+from sqlalchemy.orm import Session
+from app.models.user_roles import UserRole
+from app.models.agency_users import AgencyUser
+from app.utils.aws import generate_presigned_url
+
+class AgencyService:
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    # get all the agencies.
+    async def get_all_agencies(self):
+        # Query the database for all agencies
+        agencies_query = self.db.query(Agency).all()
+        # Convert query result to list of dictionaries
+        agencies = []
+        eo_file_exists: bool
+        for agency in agencies_query:
+            if agency.eo_file is None:
+                eo_file_exists = False
+            else:
+                eo_file_presigned_url = await generate_presigned_url(agency.eo_file) if agency.eo_file else None
+                eo_file_exists = True if eo_file_presigned_url else False
+            agencies.append(
+                {
+                    "id": agency.id,
+                    "name": agency.name,
+                    "city": agency.city,
+                    "address": agency.address,
+                    "state": agency.state,
+                    "approved": agency.approved,
+                    "hasEOFile": eo_file_exists,
+                    "signupDate": agency.created_at,
+                }
+            )
+
+        return agencies
+
+    # update  agency status 
+    def update_agency_approval(self, id: int, approved: bool):
+        try:
+            agency = self.db.query(Agency).filter(Agency.id == id).first()
+
+            if not agency:
+                return False
+
+            agency.approved = 1 if approved else 0
+            self.db.commit()
+            return True
+
+        except Exception as e:
+            self.db.rollback()
+            raise e
+    
+    # agency overview 
+    async def agency_details(self, agency_id: int):
+    # Define the query to get the agency details along with associated users and roles
+        query = (
+            self.db.query(
+            Agency,
+            User.id.label('user_id'),
+            User.name.label('user_name'),
+            User.email.label('user_email'),
+            UserRole.role_id.label('user_role')
+        )
+        .join(AgencyUser, Agency.id == AgencyUser.agency_id)
+        .join(User, AgencyUser.user_id == User.id)
+        .outerjoin(UserRole, User.id == UserRole.user_id)
+        .filter(Agency.id == agency_id)
+        )
+
+    # Execute the query and return the results
+        result = query.all()
+
+        if not result:
+            return None  # Handle case where no data is found
+        
+        print("result------>", result)
+
+        # Format the result into a single agency object with associated users
+        agency_info = result[0][0]  
+        users = []
+        user_role: str
+
+        for _, user_id, user_name, user_email, user_role in result:
+            if user_role == 1:
+                user_role = "ADMIN"
+            elif  user_role == 2:
+                user_role = "AGENCY_ADMIN"
+            elif user_role == 3:
+                user_role = "AGENCY_MEMBER"
+            users.append({
+                "user_id": user_id,
+                "user_name": user_name,
+                "user_email": user_email,
+                "user_role": user_role
+            })
+        eo_file_presigned_url = await generate_presigned_url(agency_info.eo_file) if agency_info.eo_file else None
+        # Return the formatted result as per the DTO
+        return {
+        "id": agency_info.id,
+        "agency_uid": agency_info.agency_uid,
+        "name": agency_info.name,
+        "license_number": agency_info.license_number,
+        "license_state": agency_info.license_state,
+        "address": agency_info.address,
+        "city": agency_info.city,
+        "state": agency_info.state,
+        "zip": agency_info.zip,
+        "phone": agency_info.phone,
+        "years_in_business": agency_info.years_in_business,
+        "employees": agency_info.employees,
+        "annual_volume": agency_info.annual_volume,
+        "annual_premiums": agency_info.annual_premiums,
+        "eo_file": eo_file_presigned_url,
+        "referral_code": agency_info.referral_code,
+        "approved": agency_info.approved,
+        "created_at": agency_info.created_at,
+        "updated_at": agency_info.updated_at,
+        "deleted_at": agency_info.deleted_at,
+        "users": users
+        }
