@@ -16,6 +16,7 @@ class SendQuotesData(BaseDTO):
 
 class AcceptQuoteDTO(BaseDTO):
     application_status: str
+    pfa_signed: bool = False
 
 
 class InsuredDTO(BaseDTO):

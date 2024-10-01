@@ -154,7 +154,7 @@ async def accept_quote(
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
-    return applicationService.accept_quote(application_uid, quote_uid, data.application_status, session_data)
+    return applicationService.accept_quote(application_uid, quote_uid, data, session_data)
 
 
 @router.get("")
