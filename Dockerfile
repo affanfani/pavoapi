@@ -3,7 +3,7 @@ FROM 407400100803.dkr.ecr.us-east-1.amazonaws.com/sharedsvc-portal-api-base-imag
 
 
 # BUILD_ENV: build-time argument that can be overridden during `docker build`
-ARG BUILD_ENV=test
+ARG BUILD_ENV=prod
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
