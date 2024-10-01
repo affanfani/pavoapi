@@ -15,11 +15,11 @@ from .v1.routes import (
 
 from .v1.routes.admin import( 
     auth as admin_auth,
-    intermediary as admin_intermediary, 
     session as admin_session, 
     agencies as admin_agencies,
     applications as admin_applications,
-    intermediary as admin_intermediary
+    intermediary as admin_intermediary,
+    carriers as admin_carriers
 )
 
 
@@ -52,3 +52,4 @@ router_v1_secured.include_router(admin_session.router, prefix="/admin/session", 
 router_v1_secured.include_router(admin_agencies.router, prefix="/admin/agencies", tags=["agencies", "admin"])
 router_v1_secured.include_router(admin_applications.router, prefix="/admin/applications", tags=["applications", "admin"])
 router_v1_secured.include_router(admin_intermediary.router, prefix="/admin/intermediaries", tags=["intermediaries", "admin"])
+router_v1_secured.include_router(admin_carriers.router, prefix="/admin/carriers", tags=["carriers", "admin"])
