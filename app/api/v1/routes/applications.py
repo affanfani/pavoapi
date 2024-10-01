@@ -13,7 +13,7 @@ from app.db.database import session_scope
 
 from app.models.agencies import Agency
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData, AcceptQuoteDTO
 from app.services.application import ApplicationService
 from app.services.file import FileService
 from app.utils.aws import generate_presigned_url, upload_file
@@ -149,12 +149,12 @@ async def send_link(
 async def accept_quote(
     application_uid: str,
     quote_uid: str,
+    data: AcceptQuoteDTO = Body(...),
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
-
-    return applicationService.accept_quote(application_uid, quote_uid, session_data)
+    return applicationService.accept_quote(application_uid, quote_uid, data, session_data)
 
 
 @router.get("")

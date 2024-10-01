@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.users import User
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO
 
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
@@ -179,11 +179,12 @@ class ApplicationService:
     # Accept a quote
     # ==============================================================================
     
-    def accept_quote(self, application_uid: str, quote_uid: str, session_data: SimpleNamespace):
-        
+    def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace):
         url = "/quotes/" + quote_uid + "/accept/"
 
-        body_data = {}
+        body_data = {
+            "application_status": accepted_quote.application_status,
+        }
 
         # Make the GET request
         response = self.api.make_request("POST", url, body_data)
@@ -199,7 +200,8 @@ class ApplicationService:
             accepted_quote_data = {
                 "application_uid": application_uid,
                 "quote_uid": quote_uid,
-                "broker_signature_id": signature.id
+                "broker_signature_id": signature.id,
+                "pfa_signed": accepted_quote.pfa_signed
             }
 
             accepted_quote = AcceptedQuote(**accepted_quote_data)
