@@ -22,9 +22,9 @@ EXPOSE 80
 
 
 CMD if [ "$ENVIRONMENT" = "dev" ]; then \
-        echo "[INFO] Skipping DB migrations in development environment..."; \
+        echo "[INFO] Skipping DB migrations in $ENVIRONMENT..."; \
     else \
-        echo "[INFO] Running DB migrations..."; \
+        echo "[INFO] Running DB migrations... for $ENVIRONMENT"; \
         alembic upgrade head; \
     fi \
     && echo "[INFO] Starting the uvicorn server..." \
