@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.users import User
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO
 
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
@@ -179,11 +179,12 @@ class ApplicationService:
     # Accept a quote
     # ==============================================================================
     
-    def accept_quote(self, application_uid: str, quote_uid: str, session_data: SimpleNamespace):
-        
+    def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace):
         url = "/quotes/" + quote_uid + "/accept/"
 
-        body_data = {}
+        body_data = {
+            "application_status": accepted_quote.application_status,
+        }
 
         # Make the GET request
         response = self.api.make_request("POST", url, body_data)
@@ -199,7 +200,8 @@ class ApplicationService:
             accepted_quote_data = {
                 "application_uid": application_uid,
                 "quote_uid": quote_uid,
-                "broker_signature_id": signature.id
+                "broker_signature_id": signature.id,
+                "pfa_signed": accepted_quote.pfa_signed
             }
 
             accepted_quote = AcceptedQuote(**accepted_quote_data)
@@ -229,7 +231,7 @@ class ApplicationService:
             filters["provider"] = provider
 
         auth_service = AuthService()
-        if auth_service.is_admin(session_data.email) == False or session_data.email == "hello@pavoinsure.com":
+        if session_data.email == "hello@pavoinsure.com" or auth_service.is_admin(session_data.email) == False:
             filters["broker_email"] = session_data.email
 
         # set the body data
@@ -292,13 +294,14 @@ class ApplicationService:
             if application.get("status") == "created":
                 continue
             else:
-                quote = application.get("quotes")[0]
-                provider = quote.get("providerShortName")
-                if provider not in finance_stats:
-                    continue    
-                status = application.get("status")
-                if status in status_index:
-                    finance_stats[provider][status_index[status]] += 1 
+                if len(application.get("quotes")) > 0:
+                    quote = application.get("quotes")[0]
+                    provider = quote.get("providerShortName")
+                    if provider not in finance_stats:
+                        continue    
+                    status = application.get("status")
+                    if status in status_index:
+                        finance_stats[provider][status_index[status]] += 1 
 
         return finance_stats
     
@@ -461,6 +464,7 @@ class ApplicationService:
                 "daysToCancel": policy.days_to_cancel,
                 "hasShortRateTerms": policy.has_short_rate_terms,
                 "hasFilings": policy.has_filings,
+                "directAppointment": policy.direct_appointment,
                 "auditablePolicy": policy.auditable_policy,
                 "customGuid": policy.custom_guid
             }

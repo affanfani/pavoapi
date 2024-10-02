@@ -101,7 +101,22 @@ class AuthService:
     
     def is_admin(self, broker_email: str):
         # Check if the user is an admin
-        airTable = AirTable("Agents")
-        record = airTable.search_record({"Email": broker_email})
+        db_url = f"mysql+mysqldb://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+        engine = create_engine(db_url)
+        Session = sessionmaker(bind=engine)
+        db_session = Session()
+        
+        sql_text = text(
+            """
+            SELECT ur.role_id 
+            FROM portal.user_roles as ur 
+            INNER JOIN portal.users as u ON u.id = ur.user_id
+            WHERE u.email = :email 
+            AND ur.role_id = 2
+            """
+        )
+        has_admin_role = db_session.execute(sql_text, {"email": broker_email}).fetchone()
 
-        return True if record["fields"]["Type"] == "Admin" else False
+        print(f"Admin Role: {has_admin_role}")
+        
+        return True if has_admin_role else False

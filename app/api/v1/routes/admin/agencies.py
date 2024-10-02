@@ -15,7 +15,7 @@ from app.services.admin.agency import AgencyService
 router = APIRouter()
 
 
-@router.get("/")
+@router.get("")
 async def all_agencies(
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
