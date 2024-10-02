@@ -53,6 +53,7 @@ class PaymentRequestDTO(BaseDTO):
     bank_account: Optional[BankAccountDTO] = None
     notes: Optional[str] = None
     custom_amount: Optional[float] = None
+    autopay: bool = False
 
     @model_validator(mode='before')
     def check_payment_method(cls, values):
