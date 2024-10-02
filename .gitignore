@@ -8,3 +8,5 @@ json/
 new_agency.pdf
 tmp
 tmp/
+Pipfile
+.DS_Store

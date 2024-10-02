@@ -1,0 +1,438 @@
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+from app.schemas.application import (
+    AdminApplicationResponseDTO,
+    AdminApplicationsListResponseDTO,
+    AdminInsuredDTO,
+    AdminCarrierDTO,
+    AdminPartnerDTO,
+    AdminAgencyDTO,
+    AdminPolicyIdDTO,
+    AdminQuoteIdDTO,
+    AdminApplicationDTO,
+    AdminInsuredIdDTO,
+    AdminAddressIdDTO,
+    AdminCarrierIdDTO,
+    AdminIntermediaryIdDTO,
+    AdminLineOfBusinessIdDTO,
+    AdminProviderIdDTO
+)
+from fastapi import HTTPException
+
+
+class ApplicationService:
+    def __init__(self, db: Session = None):
+        self.db = db
+
+    async def get_all_application(
+        self, offset: int = None, limit: int = None
+    ) -> AdminApplicationsListResponseDTO:
+        query_str = """
+                WITH latest_version AS (
+                    SELECT
+                        application_uid,
+                        MAX(version_id) AS max_version_id
+                    FROM
+                        applications
+                    GROUP BY
+                        application_uid
+                ),
+                version_1_created_at AS (
+                    SELECT
+                        application_uid,
+                        created_at
+                    FROM
+                        applications
+                    WHERE
+                        version_id = 1
+                ),
+                latest_status AS (
+                    SELECT
+                        application_id,
+                        status,
+                        created_at,
+                        updated_at,
+                        ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC) as rn
+                    FROM
+                        application_statuses
+                ),
+                selected_quotes AS (
+                    SELECT
+                        application_id,
+                        COUNT(*) AS selected_quotes_count
+                    FROM
+                        quotes
+                    WHERE
+                        status IN ('selected', 'accepted')
+                    GROUP BY
+                        application_id
+                )
+                SELECT
+                    a.id,
+                    a.application_uid,
+                    a.version_id,
+                    a.custom_guid,
+                    a.application_type,
+                    a.partner_uid,
+                    p.name AS partner_name,
+                    a.agency_uid,
+                    ag.name AS agency_name,
+                    a.insured_uid,
+                    i.name AS insured_name,
+                    a.carrier_uid,
+                    c.name AS carrier_name,
+                    a.abandoned,
+                    a.broker_signature_email,
+                    a.insured_signature_email,
+                    a.broker_email,
+                    a.created_at,
+                    a.updated_at,
+                    a.deleted_at,
+                    s.status, -- Latest status
+                    s.created_at AS status_created_at,
+                    s.updated_at AS status_updated_at,
+                    COALESCE(q.selected_quotes_count, 0) AS selected_quotes,
+                    v1.created_at AS version_1_created_at
+                FROM
+                    applications a
+                INNER JOIN
+                    latest_version lv ON a.application_uid = lv.application_uid AND a.version_id = lv.max_version_id
+                INNER JOIN
+                    version_1_created_at v1 ON a.application_uid = v1.application_uid
+                LEFT JOIN
+                    agencies ag ON a.agency_uid = ag.agency_uid
+                LEFT JOIN
+                    insureds i ON a.insured_uid = i.insured_uid
+                LEFT JOIN
+                    partners p ON a.partner_uid = p.partner_uid
+                LEFT JOIN
+                    carriers c ON a.carrier_uid = c.carrier_uid
+                INNER JOIN
+                    latest_status s ON a.id = s.application_id AND s.rn = 1
+                LEFT JOIN
+                    selected_quotes q ON a.id = q.application_id
+                WHERE
+                    s.status IS NOT NULL
+                    AND EXISTS (
+                        SELECT 1
+                        FROM application_statuses
+                        WHERE application_id = a.id AND status = s.status
+                    )
+                ORDER BY
+                    v1.created_at DESC
+        """
+
+        # Apply pagination
+        if limit is not None:
+            query_str += " LIMIT :limit"
+        if offset is not None:
+            query_str += " OFFSET :offset"
+        query_str += ";"
+        params = {"limit": limit, "offset": offset}
+
+        # Execute the raw SQL query
+        query = self.db.execute(
+            text(query_str),
+            params,
+        )
+
+        # Fetch all records
+        applications = query.fetchall()
+        applications_list = []
+        for application in applications:
+            insured_dto = AdminInsuredDTO(
+                uid=application.insured_uid, name=application.insured_name
+            )
+
+            partner_dto = AdminPartnerDTO(
+                uid=application.partner_uid, name=application.partner_name
+            )
+
+            agency_dto = AdminAgencyDTO(
+                uid=application.agency_uid, name=application.agency_name
+            )
+
+            carrier_dto = (
+                AdminCarrierDTO(
+                    uid=application.carrier_uid, name=application.carrier_name
+                )
+                if application.carrier_uid
+                else None
+            )
+
+            # Create the Application DTO
+            application_dto = AdminApplicationResponseDTO(
+                id=application.id,
+                uid=application.application_uid,
+                type=application.application_type,
+                version=application.version_id,
+                partner=partner_dto,
+                agency=agency_dto,
+                insured=insured_dto,
+                carrier=carrier_dto,
+                status=application.status,
+                status_created_at=application.status_created_at,
+                status_updated_at=application.status_updated_at,
+                broker_signature_email=application.broker_signature_email,
+                insured_signature_email=application.insured_signature_email,
+                abandoned=bool(application.abandoned),
+                created_at=application.created_at,
+                updated_at=application.updated_at if application.updated_at else None,
+                is_deleted=application.deleted_at is not None,
+                selected_quotes=application.selected_quotes,
+            )
+
+            applications_list.append(application_dto)
+
+        return AdminApplicationsListResponseDTO(
+            count=len(applications_list), applications=applications_list
+        )
+
+
+    async def get_application_by_id(self, application_id: int) -> AdminApplicationDTO:
+        query_str = """
+            WITH latest_status AS (
+            SELECT 
+                application_id, 
+                status, 
+                created_at, 
+                updated_at,
+                ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC) AS rn
+            FROM 
+                application_statuses
+            WHERE 
+                status IS NOT NULL
+        )
+            
+        SELECT 
+            a.id AS application_id,
+            a.application_uid,
+            a.version_id,
+            a.custom_guid,
+            a.application_type,
+            a.agency_uid,
+            ag.name AS agency_name,
+            a.insured_uid,
+            a.abandoned,
+            a.broker_signature_email,
+            a.insured_signature_email,
+            a.broker_email,
+            a.created_at AS application_created_at,
+            a.updated_at AS application_updated_at,
+            a.deleted_at AS application_deleted_at,
+            i.insured_uid,
+            i.name AS insured_name,
+            i.dba AS insured_dba,
+            i.business_address_uid,
+            i.contact_uid,
+            c.name AS contact_name,
+            c.email AS contact_email,
+            c.phone AS contact_phone,
+            c.fax AS contact_fax,
+            ba.address1 AS business_address1,
+            ba.address2 AS business_address2,
+            ba.zip AS business_zip,
+            ba.city AS business_city,
+            ba.state AS business_state,
+            ba.country AS business_country,
+            pcy.policy_uid,
+            pcy.policy_number,
+            pcy.line_of_business_uid,
+            pcy.effective_date,
+            pcy.expiration_date,
+            pcy.premium,
+            pcy.policy_term,
+            pcy.policy_term_unit,
+            pcy.has_short_rate_terms,
+            pcy.has_filings,
+            pcy.auditable_policy,
+            qt.quote_uid,
+            qt.quote_id,
+            qt.external_identifiers,
+            qt.apr,
+            qt.interest_rate,
+            qt.finance_charge,
+            qt.fee,
+            qt.due_at_signing,
+            qt.amount_financed,
+            qt.payment_amount,
+            qt.number_of_payments,
+            qt.first_payment_due,
+            qt.quote_url,
+            qt.status AS quote_status,
+            s.status AS application_status,
+            s.created_at AS status_created_at,
+            s.updated_at AS status_updated_at,
+            car.carrier_uid,
+            car.name AS carrier_name,         
+            car.state AS carrier_state,
+            lob.name AS line_of_business_name,
+            p.provider_uid,
+            p.name AS provider_name,
+            intm.intermediary_uid AS intermediary_uid,
+            intm.name AS intermediary_name       
+            FROM 
+                applications a
+            INNER JOIN 
+                insureds i ON a.insured_uid = i.insured_uid
+            LEFT JOIN 
+                contacts c ON i.contact_uid = c.contact_uid
+            LEFT JOIN 
+                addresses ba ON i.business_address_uid = ba.address_uid
+            LEFT JOIN 
+                policies pcy ON a.id = pcy.application_id
+            LEFT JOIN 
+                quotes qt ON a.id = qt.application_id
+            INNER JOIN 
+                latest_status s ON a.id = s.application_id AND s.rn = 1
+            LEFT JOIN
+                agencies ag ON a.agency_uid = ag.agency_uid
+            LEFT JOIN
+                carriers car ON pcy.carrier_uid = car.carrier_uid
+            LEFT JOIN
+                lines_of_business lob ON pcy.line_of_business_uid = lob.line_of_business_uid 
+            LEFT JOIN
+                policy_intermediaries pi ON pcy.policy_uid = pi.policy_uid  
+            LEFT JOIN
+                intermediaries intm ON pi.intermediary_uid = intm.intermediary_uid  
+            LEFT JOIN
+                providers p ON qt.provider_uid = p.provider_uid
+
+            WHERE 
+                a.id = :application_id
+                AND EXISTS (SELECT 1 FROM application_statuses WHERE application_id = a.id)
+
+        """
+
+        result = self.db.execute(text(query_str), {"application_id": application_id})
+
+        applications = result.fetchall()
+
+        if not applications:
+            raise HTTPException(status_code=404, detail="Application not found")
+
+        # Initialize dictionaries to store unique carriers, lines of business, and intermediaries
+        carriers = {}
+        lines_of_business = {}
+        intermediaries = {}
+
+        # Map the application result to the DTO
+        insured = AdminInsuredIdDTO(
+            insured_uid=applications[0].insured_uid,
+            name=applications[0].insured_name,
+            dba=applications[0].insured_dba,
+            business_address_uid=applications[0].business_address_uid,
+            contact_uid=applications[0].contact_uid,
+            contact_name=applications[0].contact_name,
+            contact_email=applications[0].contact_email,
+            contact_phone=applications[0].contact_phone,
+            contact_fax=applications[0].contact_fax,
+            business_address=AdminAddressIdDTO(
+                address1=applications[0].business_address1,
+                address2=applications[0].business_address2,
+                zip=applications[0].business_zip,
+                city=applications[0].business_city,
+                state=applications[0].business_state,
+                country=applications[0].business_country,
+            ),
+        )
+
+        policies = []
+        quotes = []
+
+        for application in applications:
+            if application.policy_uid and not any(
+                p.policy_uid == application.policy_uid for p in policies
+            ):
+                # Create or get carrier
+                carrier = carriers.get(application.carrier_uid)
+                if not carrier and application.carrier_uid:
+                    carrier = AdminCarrierIdDTO(
+                        uid=application.carrier_uid,
+                        name=application.carrier_name
+                    )
+                    carriers[application.carrier_uid] = carrier
+
+                # Create or get line of business
+                line_of_business = lines_of_business.get(application.line_of_business_uid)
+                if not line_of_business and application.line_of_business_uid:
+                    line_of_business = AdminLineOfBusinessIdDTO(
+                        line_of_business_uid=application.line_of_business_uid,
+                        name=application.line_of_business_name,
+                    )
+                    lines_of_business[application.line_of_business_uid] = line_of_business
+
+                # Create or get intermediary
+                intermediary = intermediaries.get(application.intermediary_uid)
+                if not intermediary and application.intermediary_uid:
+                    intermediary = AdminIntermediaryIdDTO(
+                        uid=application.intermediary_uid,
+                        name=application.intermediary_name,
+                    )
+                    intermediaries[application.intermediary_uid] = intermediary
+
+                policy = AdminPolicyIdDTO(
+                    policy_uid=application.policy_uid,
+                    policy_number=application.policy_number,
+                    line_of_business=line_of_business,
+                    intermediary=intermediary,
+                    effective_date=application.effective_date,
+                    expiration_date=application.expiration_date,
+                    carrier=carrier,
+                    premium=application.premium,
+                    policy_term=application.policy_term,
+                    policy_term_unit=application.policy_term_unit,
+                    has_short_rate_terms=application.has_short_rate_terms,
+                    has_filings=application.has_filings,
+                    auditable_policy=application.auditable_policy,
+                )
+                policies.append(policy)
+
+            if application.quote_uid and not any(
+                q.quote_uid == application.quote_uid for q in quotes
+            ):
+                quote = AdminQuoteIdDTO(
+                    quote_uid=application.quote_uid,
+                    quote_id=application.quote_id,
+                    provider=AdminProviderIdDTO(
+                        uid=application.provider_uid,
+                        name=application.provider_name
+                    ),
+                    external_identifiers=application.external_identifiers,
+                    apr=application.apr,
+                    interest_rate=application.interest_rate,
+                    finance_charge=application.finance_charge,
+                    fee=application.fee,
+                    due_at_signing=application.due_at_signing,
+                    amount_financed=application.amount_financed,
+                    payment_amount=application.payment_amount,
+                    number_of_payments=application.number_of_payments,
+                    first_payment_due=application.first_payment_due,
+                    quote_url=application.quote_url,
+                    status=application.quote_status,
+                )
+                quotes.append(quote)
+
+        # Create the AdminApplicationDTO
+        response_dto = AdminApplicationDTO(
+            id=applications[0].application_id,
+            application_uid=applications[0].application_uid,
+            version_id=applications[0].version_id,
+            custom_guid=applications[0].custom_guid,
+            application_type=applications[0].application_type,
+            agency_uid=applications[0].agency_uid,
+            agency_name=applications[0].agency_name,
+            insured_uid=applications[0].insured_uid,
+            abandoned=applications[0].abandoned,
+            broker_signature_email=applications[0].broker_signature_email,
+            insured_signature_email=applications[0].insured_signature_email,
+            broker_email=applications[0].broker_email,
+            created_at=applications[0].application_created_at,
+            updated_at=applications[0].application_updated_at,
+            deleted_at=applications[0].application_deleted_at,
+            insured=insured,
+            policies=policies,
+            quotes=quotes,
+        )
+
+        return response_dto

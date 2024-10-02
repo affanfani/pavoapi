@@ -6,8 +6,22 @@ from .v1.routes import (
     agencies,
     auth,
     applications,
+    files,
+    payments,
     session,
+    signatures,
+    intermediary
 )
+
+from .v1.routes.admin import( 
+    auth as admin_auth,
+    intermediary as admin_intermediary, 
+    session as admin_session, 
+    agencies as admin_agencies,
+    applications as admin_applications,
+    intermediary as admin_intermediary
+)
+
 
 oauth_middleware = OAuthMiddleware()
 def is_authenticated(authenticated: dict = Depends(oauth_middleware)):
@@ -19,8 +33,22 @@ router_v1_secured = APIRouter(dependencies=[Depends(is_authenticated)])
 router_v1_secured.include_router(agencies.router, prefix="/agencies", tags=["agencies"])
 router_v1_secured.include_router(applications.router, prefix="/applications", tags=["applications"])
 router_v1_secured.include_router(session.router, prefix="/session", tags=["session"])
+router_v1_secured.include_router(intermediary.router, prefix="/intermediary", tags=["intermediary"])
+#router_v1_secured.include_router(files.router, prefix="/files", tags=["files"])
+#router_v1_secured.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
 
-# Below routes are publicly accessible witout OAuth Bearer Token authentication
+# Below routes are publicly accessible without OAuth Bearer Token authentication
 # =============================================================================
 router_v1_public = APIRouter()
 router_v1_public.include_router(auth.router, prefix="/auth", tags=["authorization"])
+router_v1_public.include_router(payments.router, prefix="/payments", tags=["payments"])
+router_v1_public.include_router(files.router, prefix="/files", tags=["files"])
+router_v1_public.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
+
+# Admin Routes
+#  =============================================================================
+router_v1_public.include_router(admin_auth.router, prefix="/admin", tags=["admin", "auth"])
+router_v1_secured.include_router(admin_session.router, prefix="/admin/session", tags=["session", "admin"])
+router_v1_secured.include_router(admin_agencies.router, prefix="/admin/agencies", tags=["agencies", "admin"])
+router_v1_secured.include_router(admin_applications.router, prefix="/admin/applications", tags=["applications", "admin"])
+router_v1_secured.include_router(admin_intermediary.router, prefix="/admin/intermediaries", tags=["intermediaries", "admin"])

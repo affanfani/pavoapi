@@ -17,3 +17,8 @@ class TokenRequestDTO(BaseDTO):
     
 class TokenResponseDTO(BaseDTO):
     session_token: str
+
+# Admin RESPONSE SCHEMAS
+# ===================================================================================================
+class adminLoginRequestDTO(BaseDTO):
+    email: str
