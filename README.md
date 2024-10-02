@@ -9,6 +9,10 @@ This is the codebase for Pavo's Portal backend API
 
 `virtualenv -p python3.12 venv`  
 
+### Fix stuck port
+
+`kill -9 $(lsof -ti:8000)`
+
 **NOTE:**Python 3.12 must be installed on your machine.  If not, you can install it through `brew install python@3.12` or download it from https://www.python.org/downloads/  
 
 Start your virtual environment  
@@ -24,7 +28,7 @@ Load the changes to your .env file into your virtual environment
 `source .env`
 
 Start the app through:  
-`uvicorn main:app --reload`  
+`uvicorn main:app --reload -- 8000`  
 
 Your app will be accessible through `http://127.0.0.1:8000/`
 

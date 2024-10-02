@@ -1,74 +1,176 @@
+import os
 from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, Body
+from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
+
+from app.utils.email import EmailQueue
+from app.templates.send_insured_link import email_body
 from app.core.middleware.oauth import oauth_middleware
 
-from app.schemas.application import ApplicationRequestDTO, SendQuotesData
+from app.db.database import session_scope
+
+from app.models.agencies import Agency
+
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData
 from app.services.application import ApplicationService
+from app.services.file import FileService
+from app.utils.aws import generate_presigned_url, upload_file
 
 router = APIRouter()
 
-@router.post("/")
+
+@router.post("")
 async def create_application(
     application: ApplicationRequestDTO,
+    db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService()
+    applicationService = ApplicationService(db)
 
     response = applicationService.create(application, session_data)
 
     return response
 
-@router.put("/{application_uid}/")
+
+@router.put("/{application_uid}")
 async def update_application(
     application_uid: str,
     application: ApplicationRequestDTO,
+    db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService()
+    applicationService = ApplicationService(db)
 
     return applicationService.update(application_uid, application)
 
-@router.get("/{application_uid}/")
+
+@router.get("/{application_uid}")
 async def get_application(
     application_uid: str,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    applicationService = ApplicationService(db)
+
+    return applicationService.get_application(application_uid)
+
+@router.post("/{application_uid}/endorsement")
+async def create_endorsement(
+    application_uid: str,
+    endorsement: EndorsementRequestDTO,
+    db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService()
 
-    return applicationService.get_application(application_uid)
+    response = applicationService.create_endorsement(application_uid, endorsement, session_data)
+
+    return JSONResponse(
+        status_code=200, content=response.json()
+    )
 
 @router.post("/{application_uid}/quotes/send")
 async def send_quotes(
     application_uid: str,
     data: SendQuotesData = Body(...),
+    db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService()
+    applicationService = ApplicationService(db)
 
     return applicationService.send_quotes(application_uid, data.email)
 
-@router.post("/quote/{quote_uid}/accept")
-async def accept_quote(
-    quote_uid: str,
+
+@router.post("/{application_uid}/sendlink")
+async def send_link(
+    application_uid: str,
+    db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService()
+    application_service = ApplicationService(db)
+    email_queue = EmailQueue()
 
-    return applicationService.accept_quote(quote_uid)
+    # Retrieve application details
+    application = application_service.get_application(application_uid)
+    if not application:
+        return JSONResponse(
+            status_code=404, content={"message": "Application not found"}
+        )
 
-@router.get("/")
+    # Extract insured details
+    insured = application.get("insured", {})
+    name = insured.get("name")
+    contact = insured.get("contact", {})
+    email = contact.get("email")
+    agencyUid = application.get("agencyUid")
+    # set payment link
+    payment_link = os.environ.get("PORTAL_URL") + "insured/dashboard/" + application_uid
+
+    # Extract the quote uid
+    accepted_quote = application.get("quotes", {})[0]
+    
+    # Fetching the Agency Name
+    if not agencyUid:
+        return JSONResponse(status_code=404, content={"message": "Agency not found"})
+    agency = db.query(Agency).filter_by(agency_uid=agencyUid).first()
+    if not agency:
+        return JSONResponse(
+            status_code=404, content={"message": "Agency does not exist"}
+        )
+    
+    subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
+    # Send email if both name and email are available
+    if name and email:
+        attachment_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote["uid"]+".pdf"
+        
+        file_service = FileService()
+        await file_service.get_file_from_url(accepted_quote["pfa"], attachment_path)
+        upload_file(attachment_path)
+        
+        presigned_url = await generate_presigned_url("FinanceAgreement_"+accepted_quote["uid"]+".pdf")
+        
+        # preparing email body
+        body = email_body.format(
+            agency_name=agency.name, payment_link=payment_link, presigned_url=presigned_url
+        )
+
+        response = email_queue.send_message(email, subject, body)
+        return JSONResponse(status_code=200, content={"message": response})
+    else:
+        return JSONResponse(
+            status_code=404,
+            content={"message": "Unable to find the Insured User email or name"},
+        )
+
+
+@router.post("/{application_uid}/quote/{quote_uid}/accept")
+async def accept_quote(
+    application_uid: str,
+    quote_uid: str,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    applicationService = ApplicationService(db)
+
+    return applicationService.accept_quote(application_uid, quote_uid, session_data)
+
+
+@router.get("")
 async def list_applications(
-    agency_uid: str, 
+    agency_uid: str,
     offset: int = 0,
     search: str = "",
     status: str = "",
     provider: str = "",
     limit: int = 100,
     count: bool = False,
-    
+    db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService()
+    applicationService = ApplicationService(db)
 
-    return applicationService.list_applications(agency_uid, offset, limit, count, search, status, provider, session_data)
+    return applicationService.list_applications(
+        agency_uid, offset, limit, count, search, status, provider, session_data
+    )
