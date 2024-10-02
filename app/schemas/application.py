@@ -150,9 +150,15 @@ class AdminApplicationsListResponseDTO(BaseDTO):
 
 
 # application Id Response
+class AdminProviderIdDTO(BaseDTO):
+    uid: str
+    name: str
+
 class AdminQuoteIdDTO(BaseDTO):
     quote_uid: str
     quote_id: str
+    provider: AdminProviderIdDTO
+    external_identifiers: str
     apr: Optional[Union[Decimal, float, str]]
     interest_rate: Optional[Union[Decimal, float, str]]
     finance_charge: Optional[Union[Decimal, float, str]]
