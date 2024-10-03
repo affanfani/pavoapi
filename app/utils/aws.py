@@ -33,11 +33,11 @@ async def upload_to_s3(file: UploadFile = File(...)):
         Key=put_key
     )
 
-    filename_with_plus = put_key.replace(" ", "+")
+    
     
     return {
         "message": f"Successfully uploaded {file_name} to {BUCKET_NAME}.",
-        "fileName": f"{filename_with_plus}"
+        "fileName": f"{put_key}"
     }
 
 def upload_file(file_path):
@@ -55,7 +55,6 @@ def download_from_s3(file_name):
     return local_file
 
 async def get_from_s3(file_name):
-    file_name = file_name.replace("+", " ")
     local_file = os.path.join(LOCAL_FILE_PATH, file_name)
     try:
         s3.download_file(BUCKET_NAME, file_name, local_file)
@@ -83,16 +82,13 @@ async def get_from_s3(file_name):
 async def generate_presigned_url(object_name, expiration=604800):
         """Generate a presigned URL to share an S3 object"""
         if not check_file_exists(BUCKET_NAME, object_name):
-            print(f"File '{object_name}' does not exist in bucket '{BUCKET_NAME}'.")
             return None
         try:
-            print("---->file:", object_name)
             response = s3.generate_presigned_url('get_object',
                             Params={'Bucket': BUCKET_NAME,'Key': object_name},
                             ExpiresIn=expiration
                         )
         except Exception as e:
-            print(f"error: {e}")
             return None
 
         # The response contains the presigned URL
@@ -100,7 +96,6 @@ async def generate_presigned_url(object_name, expiration=604800):
 
 
 def check_file_exists(bucket_name, object_name):
-    print(f"Checking existence of object '{object_name}' in bucket '{bucket_name}'")
     try:
         s3.head_object(Bucket=bucket_name, Key=object_name)
         return True
@@ -108,5 +103,4 @@ def check_file_exists(bucket_name, object_name):
         if e.response['Error']['Code'] == '404':
             return False
         else:
-            print(f"ClientError: {e}")
             raise
