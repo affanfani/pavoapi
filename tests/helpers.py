@@ -1,11 +1,15 @@
 from httpx import AsyncClient
 from httpx import ASGITransport
 from main import app 
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
 
 class AsyncAPIClient:
     def __init__(self):
         self.app = app
-        self.base_url = "http://127.0.0.1:8000/api/v1"
+        self.base_url = os.environ.get("TEST_BASE_URL")
 
     async def __aenter__(self):
         self.client = AsyncClient(transport=ASGITransport(app=self.app), base_url=self.base_url)
