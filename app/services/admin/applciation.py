@@ -15,6 +15,7 @@ from app.schemas.application import (
     AdminCarrierIdDTO,
     AdminIntermediaryIdDTO,
     AdminLineOfBusinessIdDTO,
+    AdminProviderIdDTO
 )
 from fastapi import HTTPException
 
@@ -28,36 +29,45 @@ class ApplicationService:
     ) -> AdminApplicationsListResponseDTO:
         query_str = """
                 WITH latest_version AS (
-                    SELECT 
+                    SELECT
                         application_uid,
                         MAX(version_id) AS max_version_id
-                    FROM 
+                    FROM
                         applications
-                    GROUP BY 
+                    GROUP BY
                         application_uid
                 ),
+                version_1_created_at AS (
+                    SELECT
+                        application_uid,
+                        created_at
+                    FROM
+                        applications
+                    WHERE
+                        version_id = 1
+                ),
                 latest_status AS (
-                    SELECT 
-                        application_id, 
-                        status, 
-                        created_at, 
+                    SELECT
+                        application_id,
+                        status,
+                        created_at,
                         updated_at,
                         ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC) as rn
-                    FROM 
+                    FROM
                         application_statuses
                 ),
                 selected_quotes AS (
-                    SELECT 
-                        application_id, 
+                    SELECT
+                        application_id,
                         COUNT(*) AS selected_quotes_count
-                    FROM 
+                    FROM
                         quotes
-                    WHERE 
+                    WHERE
                         status IN ('selected', 'accepted')
-                    GROUP BY 
+                    GROUP BY
                         application_id
                 )
-                SELECT 
+                SELECT
                     a.id,
                     a.application_uid,
                     a.version_id,
@@ -81,30 +91,35 @@ class ApplicationService:
                     s.status, -- Latest status
                     s.created_at AS status_created_at,
                     s.updated_at AS status_updated_at,
-                    COALESCE(q.selected_quotes_count, 0) AS selected_quotes
-                FROM 
+                    COALESCE(q.selected_quotes_count, 0) AS selected_quotes,
+                    v1.created_at AS version_1_created_at
+                FROM
                     applications a
                 INNER JOIN
                     latest_version lv ON a.application_uid = lv.application_uid AND a.version_id = lv.max_version_id
-                LEFT JOIN 
+                INNER JOIN
+                    version_1_created_at v1 ON a.application_uid = v1.application_uid
+                LEFT JOIN
                     agencies ag ON a.agency_uid = ag.agency_uid
-                LEFT JOIN 
+                LEFT JOIN
                     insureds i ON a.insured_uid = i.insured_uid
-                LEFT JOIN 
+                LEFT JOIN
                     partners p ON a.partner_uid = p.partner_uid
-                LEFT JOIN 
+                LEFT JOIN
                     carriers c ON a.carrier_uid = c.carrier_uid
-                INNER JOIN 
+                INNER JOIN
                     latest_status s ON a.id = s.application_id AND s.rn = 1
-                LEFT JOIN 
+                LEFT JOIN
                     selected_quotes q ON a.id = q.application_id
-                WHERE 
+                WHERE
                     s.status IS NOT NULL
                     AND EXISTS (
                         SELECT 1
                         FROM application_statuses
                         WHERE application_id = a.id AND status = s.status
                     )
+                ORDER BY
+                    v1.created_at DESC
         """
 
         # Apply pagination
@@ -233,6 +248,7 @@ class ApplicationService:
             pcy.auditable_policy,
             qt.quote_uid,
             qt.quote_id,
+            qt.external_identifiers,
             qt.apr,
             qt.interest_rate,
             qt.finance_charge,
@@ -251,6 +267,8 @@ class ApplicationService:
             car.name AS carrier_name,         
             car.state AS carrier_state,
             lob.name AS line_of_business_name,
+            p.provider_uid,
+            p.name AS provider_name,
             intm.intermediary_uid AS intermediary_uid,
             intm.name AS intermediary_name       
             FROM 
@@ -277,6 +295,8 @@ class ApplicationService:
                 policy_intermediaries pi ON pcy.policy_uid = pi.policy_uid  
             LEFT JOIN
                 intermediaries intm ON pi.intermediary_uid = intm.intermediary_uid  
+            LEFT JOIN
+                providers p ON qt.provider_uid = p.provider_uid
 
             WHERE 
                 a.id = :application_id
@@ -374,6 +394,11 @@ class ApplicationService:
                 quote = AdminQuoteIdDTO(
                     quote_uid=application.quote_uid,
                     quote_id=application.quote_id,
+                    provider=AdminProviderIdDTO(
+                        uid=application.provider_uid,
+                        name=application.provider_name
+                    ),
+                    external_identifiers=application.external_identifiers,
                     apr=application.apr,
                     interest_rate=application.interest_rate,
                     finance_charge=application.finance_charge,
