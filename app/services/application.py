@@ -417,7 +417,6 @@ class ApplicationService:
         body_data = {
             "partnerUid": os.environ.get("PAVO_API_PARTNER"),
             "agencyUid": application.agency_uid,
-            "brokerSignatureEmail": application.broker_signature_email,
             "type": application.type,
             "insured": {
                 "name": application.insured.name,
