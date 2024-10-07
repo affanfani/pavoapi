@@ -135,8 +135,8 @@ class AdminApplicationResponseDTO(BaseDTO):
     status: Optional[str]
     status_created_at: Optional[datetime]  
     status_updated_at: Optional[datetime]  
-    broker_signature_email: Optional[str]
-    insured_signature_email: Optional[str]
+    broker_signature_email: Optional[str] = None
+    insured_signature_email: Optional[str] = None
     abandoned: bool
     created_at: datetime  
     updated_at: Optional[datetime]
@@ -227,8 +227,8 @@ class AdminApplicationDTO(BaseDTO):
     agency_name: str
     insured_uid: str
     abandoned: bool
-    broker_signature_email: str
-    insured_signature_email: str
+    broker_signature_email: Optional[str] = None
+    insured_signature_email: Optional[str] = None
     broker_email: Optional[str]
     created_at: datetime
     updated_at: Optional[datetime]
