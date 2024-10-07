@@ -67,7 +67,6 @@ class ApplicationRequestDTO(BaseDTO):
     agency_uid: str = Field(..., alias="agencyUid")
     is_endorsement: Optional[bool] = False
     is_cancellation: Optional[bool] = False
-    broker_signature_email: Optional[str] = None
     type: Optional[str] = "Commercial"
     insured: Optional[InsuredDTO] = None
     policies: list[PolicyDTO]
