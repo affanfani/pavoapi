@@ -106,6 +106,8 @@ class AgencyService:
                 "employees": agency.employees,
                 "annual_volume": agency.annualVolume,
                 "annual_premiums": agency.annualPremium,
+                "broker_addon_points": agency.brokerAddOnPoints,
+                "finance_broker_fees": agency.financeBrokerFees,
                 "eo_file": agency.eoFileName,
                 "referral_code": referral_code,
                 "approved": approved,
@@ -404,6 +406,8 @@ class AgencyService:
                         "employees": record["fields"]["Employees"],
                         "annual_volume": record["fields"]["AnnualVolume"],
                         "annual_premiums": record["fields"]["AnnualPremiums"],
+                        "broker_addon_points": record["fields"]["brokerAddOnPoints"],
+                        "finance_broker_fees": record["fields"]["financeBrokerFees"],
                         "eo_file": None,
                     }
 
