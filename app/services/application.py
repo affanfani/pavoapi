@@ -324,6 +324,7 @@ class ApplicationService:
         accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == application_uid).first()
         
         quote = application["quotes"][0]
+        provider_short_name = quote["providerShortName"]
         document_url = quote["pfa"]
 
         pfa_file_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote.quote_uid+".pdf"
@@ -341,37 +342,47 @@ class ApplicationService:
         broker_file_path = download_from_s3(broker_signature_file_name)
         insured_file_path = download_from_s3(insured_signature_file_name)
 
-        positions = [
-            (0, 320, 530),
-            (0, 320, 690)
-        ]
-
-        output_sizes = [
-            (200, 100),  
-            (200, 100)   
-        ]
-
         today = datetime.today()
         day = today.day
         month = today.strftime("%B")
         year = str(today.year)[-2:]
 
-        day_suffix = "th"
-        if 4 <= day <= 20 or 24 <= day <= 30:
-            day_suffix = "th"
-        else:
-            day_suffix = ["st", "nd", "rd"][day % 10 - 1]
-
+        day_suffix = self.get_day_suffix(day)
+        
         broker_user = self.db.query(User).filter(User.email == broker_signature.email).first()
         
-        text_elements = [
-            (0, 48, 575, f"{day}{day_suffix}"),
-            (0, 130, 575, month),
-            (0, 200, 575, str(year)),
-            (0, 40, 600, application["insured"]["name"]),
-            (0, 40, 745, broker_user.name)
-        ]
+        if provider_short_name == 'agile':
+            insured_date = f"{day}{day_suffix} {month} {str(today.year)}"
+            agent_date = accepted_quote.created_at
+            day_suffix = self.get_day_suffix(agent_date.day)
+            text_elements = [
+                (0, 163, 710, insured_date),
+                (0, 450, 710, f"{agent_date.day}{day_suffix} {agent_date.strftime('%B %Y')}"),
+            ]
+            positions = [
+                (0, 320, 660),
+                (0, 34, 660)
+            ]
+        else:
+            text_elements = [
+                (0, 48, 578, f"{day}{day_suffix}"),
+                (0, 130, 578, month),
+                (0, 200, 578, str(year)),
+                (0, 40, 595, application["insured"]["name"]),
+                (0, 40, 745, broker_user.name)
+            ]
+            
+            # Positions & Sizes of Signature Images
+            positions = [
+                (0, 320, 720),
+                (0, 320, 570)
+            ]
 
+        output_sizes = [
+            (80, 25),  
+            (80, 25)   
+        ]
+        
         merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
 
         # upload merged file to S3 bucket
@@ -645,6 +656,14 @@ class ApplicationService:
 
         response_dto = ApplicationsResponseDTO.model_validate(response_data)
         return response_dto
+    
+    def get_day_suffix(self, day):
+        day_suffix = "th"
+        if 4 <= day <= 20 or 24 <= day <= 30:
+            day_suffix = "th"
+        else:
+            day_suffix = ["st", "nd", "rd"][day % 10 - 1]
+        return day_suffix
 
 
 def get_policy_by_lob(policies, lob_uid):
