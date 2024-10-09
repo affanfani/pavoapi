@@ -135,9 +135,25 @@ class PDFFormFiller:
         upload_message = upload_file(full_path)
         print(upload_message)
     
-    def fill_pdf_on_positions(self, field_data):
-        doc = fitz.open(self.input_pdf_url)
+    def fill_pdf_on_positions(self, field_data, pdf_stream, image_data):
+        doc = fitz.open(stream=pdf_stream, filetype='pdf')
         
+        # Insert signatures
+        if image_data:
+            for sig_path, output_size, position in image_data:
+                image_path = self.download_image(sig_path)
+                image = Image.open(image_path)
+                image = image.resize(output_size, Image.LANCZOS)
+                resized_sig_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "/tmp/"), f"resized_{os.path.basename(image_path)}")
+                image.save(resized_sig_path)      
+                # resized_sig_path = self.resize_image(image_path, output_size)
+                page_num, x, y = position
+                page = doc[page_num]
+                signature_image = Image.open(resized_sig_path)
+                signature_rect = fitz.Rect(x, y, x + signature_image.width, y + signature_image.height)
+                page.insert_image(signature_rect, filename=resized_sig_path)
+        
+        # Insert Text
         for page_num, x, y, text in field_data:
             page = doc[page_num]
             page.insert_text((x, y), text, fontsize=12, fontname="helv", fill=(0, 0, 0))
@@ -160,4 +176,6 @@ class PDFFormFiller:
             self.fill_pdf_single_page(pdf_stream)
             self.upload_filled_pdf()
         else:
-            self.fill_pdf_on_positions(field_data)
+            pdf_stream = self.download_pdf()
+            self.fill_pdf_on_positions(field_data, pdf_stream, image_data)
+            self.upload_filled_pdf()
