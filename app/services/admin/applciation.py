@@ -1,5 +1,7 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+import ast
+import json
 from app.schemas.application import (
     AdminApplicationResponseDTO,
     AdminApplicationsListResponseDTO,
@@ -15,14 +17,20 @@ from app.schemas.application import (
     AdminCarrierIdDTO,
     AdminIntermediaryIdDTO,
     AdminLineOfBusinessIdDTO,
-    AdminProviderIdDTO
+    AdminProviderIdDTO,
+    AdminFeeDTO,
+    AdminUpdateApplication,
+    AdminExternalIdentifier,
+    adminAcceptIdentifier
 )
 from fastapi import HTTPException
+from app.utils.pavo_api import PavoAPI
 
 
 class ApplicationService:
     def __init__(self, db: Session = None):
         self.db = db
+        self.api = PavoAPI()
 
     async def get_all_application(
         self, offset: int = None, limit: int = None
@@ -241,11 +249,15 @@ class ApplicationService:
             pcy.effective_date,
             pcy.expiration_date,
             pcy.premium,
+            pcy.minimum_earned_percent,
             pcy.policy_term,
             pcy.policy_term_unit,
             pcy.has_short_rate_terms,
             pcy.has_filings,
+            pcy.days_to_cancel,
             pcy.auditable_policy,
+            pcy.created_at,
+            pcy.updated_at,
             qt.quote_uid,
             qt.quote_id,
             qt.external_identifiers,
@@ -270,7 +282,9 @@ class ApplicationService:
             p.provider_uid,
             p.name AS provider_name,
             intm.intermediary_uid AS intermediary_uid,
-            intm.name AS intermediary_name       
+            intm.name AS intermediary_name,
+            f.amount AS fee_amount,
+            ft.name AS fee_type_name 
             FROM 
                 applications a
             INNER JOIN 
@@ -298,10 +312,16 @@ class ApplicationService:
             LEFT JOIN
                 providers p ON qt.provider_uid = p.provider_uid
 
+            LEFT JOIN 
+                policy_fees pf ON pcy.policy_uid = pf.policy_uid  -- Joining policy_fees
+            LEFT JOIN 
+                fees f ON pf.fee_id = f.id  -- Joining fees
+            LEFT JOIN 
+                fee_types ft ON f.fee_type_id = ft.id  -- Joining fee_types
+
             WHERE 
                 a.id = :application_id
                 AND EXISTS (SELECT 1 FROM application_statuses WHERE application_id = a.id)
-
         """
 
         result = self.db.execute(text(query_str), {"application_id": application_id})
@@ -380,11 +400,19 @@ class ApplicationService:
                     expiration_date=application.expiration_date,
                     carrier=carrier,
                     premium=application.premium,
+                    minimum_earned_percent = application.minimum_earned_percent,
                     policy_term=application.policy_term,
                     policy_term_unit=application.policy_term_unit,
                     has_short_rate_terms=application.has_short_rate_terms,
+                    days_to_cancel = application.days_to_cancel,
                     has_filings=application.has_filings,
                     auditable_policy=application.auditable_policy,
+                    created_at = application.created_at,
+                    updated_at = application.updated_at,
+                    fees=[AdminFeeDTO(
+                        fee_type_name=application.fee_type_name,
+                        fee_amount=application.fee_amount
+                    ) for application in applications if application.policy_uid == application.policy_uid]
                 )
                 policies.append(policy)
 
@@ -433,6 +461,71 @@ class ApplicationService:
             insured=insured,
             policies=policies,
             quotes=quotes,
+            application_status=applications[0].application_status,
+            status_created_at=applications[0].status_created_at,
+            status_updated_at=applications[0].status_updated_at,
         )
 
         return response_dto
+    
+    async def update_application_status(self, application_id: int, account_number: str) -> adminAcceptIdentifier:
+        url = "/applications/status/"
+
+        body_data = {
+            "uid": str(application_id),
+            "status": "activated",
+        }
+        # Make the API request to update the application status
+        response = self.api.make_request("PATCH", url, body_data=body_data)
+        print("--->response", response)
+
+        # Check if account_number is valid
+        if not account_number:
+            raise HTTPException(status_code=400, detail="Account number is required.")
+
+        # Fetch the external_identifiers for the application_id where status is 'accepted'
+        query = '''
+        SELECT external_identifiers
+        FROM quotes
+        WHERE application_id = :application_id
+        AND status = 'accepted';
+        '''
+
+        result = self.db.execute(text(query), {"application_id": application_id})
+        external_identifier = None
+        for row in result:
+            external_identifier = ast.literal_eval(row[0])  # Parse the external_identifiers as a dictionary
+
+        if external_identifier is None:
+            raise HTTPException(status_code=404, detail="No accepted quote found for this application.")
+
+        # Update the external_identifiers with the new account number
+        external_identifier['account_number'] = account_number
+
+        # Convert the updated external_identifiers back to a string format for storage
+        updated_external_identifiers = str(external_identifier)
+
+        # SQL query to update the external_identifiers in the quotes table
+        update_query = '''
+        UPDATE quotes
+        SET external_identifiers = :updated_external_identifiers
+        WHERE application_id = :application_id
+        AND status = 'accepted';
+        '''
+        try:
+            self.db.execute(
+                text(update_query),
+                {"updated_external_identifiers": updated_external_identifiers, "application_id": application_id}
+            )
+            self.db.commit()  # Commit the transaction to save changes
+        except Exception as e:
+            self.db.rollback()  # Rollback in case of an error
+            raise HTTPException(status_code=500, detail="Error updating external identifiers.")
+
+        # Prepare the response DTO
+        admin_update_application = AdminUpdateApplication(account_number=account_number)
+        admin_external_identifier = AdminExternalIdentifier(import_id=external_identifier.get('import_id'), QuoteNumber=external_identifier.get('QuoteNumber'))
+        admin_accept_identifier = adminAcceptIdentifier(admin_update_application=admin_update_application, admin_external_identifier=admin_external_identifier)
+
+        return admin_accept_identifier
+

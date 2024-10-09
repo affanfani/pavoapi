@@ -202,6 +202,10 @@ class AdminInsuredIdDTO(BaseDTO):
     contact_fax: Optional[str]
     business_address: AdminAddressIdDTO
 
+class AdminFeeDTO(BaseDTO):
+    fee_type_name: str 
+    fee_amount: float
+
 class AdminPolicyIdDTO(BaseDTO):
     policy_uid: str
     policy_number: Optional[str]
@@ -210,12 +214,17 @@ class AdminPolicyIdDTO(BaseDTO):
     effective_date: datetime
     expiration_date: datetime
     carrier: AdminCarrierIdDTO
+    fees: List[AdminFeeDTO]
     premium: Decimal
+    minimum_earned_percent: Decimal
     policy_term: int
     policy_term_unit: str
     has_short_rate_terms: bool
+    days_to_cancel: int
     has_filings: bool
     auditable_policy: bool
+    created_at: datetime
+    updated_at: Optional[datetime]
 
 class AdminApplicationDTO(BaseDTO):
     id: int
@@ -233,6 +242,26 @@ class AdminApplicationDTO(BaseDTO):
     created_at: datetime
     updated_at: Optional[datetime]
     deleted_at: Optional[datetime]
+    application_status: str
+    status_created_at: datetime
+    status_updated_at: Optional[datetime]
     insured: AdminInsuredIdDTO
     policies: List[AdminPolicyIdDTO]
     quotes: List[AdminQuoteIdDTO]
+
+
+
+
+# ========================================================
+# update application:
+class AdminUpdateApplication(BaseDTO):
+    account_number: str
+
+class AdminExternalIdentifier(BaseDTO):
+    import_id: Optional[str]
+    QuoteNumber: str
+
+
+class adminAcceptIdentifier(BaseDTO):
+    AdminExternalIdentifier
+    AdminUpdateApplication
