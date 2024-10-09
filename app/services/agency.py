@@ -214,8 +214,40 @@ class AgencyService:
             image_data = {
                 "Text19": agency.signatureFileName
             }
-            pdf_filler = PDFFormFiller(input_pdf_url, output_pdf_path, pdf_form_inputs, image_data)
-            pdf_filler.process_pdf()
+            pdf_filler = PDFFormFiller()
+            pdf_filler.process_pdf(input_pdf_url, output_pdf_path, pdf_form_inputs, image_data)
+          
+            broker_guarantee_form = None
+            broker_guarantee_form_capital = None
+          
+            if agency.financeBrokerFees: 
+                today = datetime.today() 
+                broker_guarantee_form_url = os.environ.get("UTILITIES_BROKER_GUARANTEE_FORM")
+                output_path_broker_guarantee_form = f'/tmp/{data["agencyUid"]}_broker_gurantee_form.pdf'
+                pdf_form_inputs = [
+                    (0, 59, 195, agency.name),
+                    (0, 321, 190, f"{agency.address.address1}"),
+                    (0, 321, 210, f"{agency.address.city}, {agency.address.state}"),
+                    (0, 270, 510, agency.brokerAddOnPoints[-2]),
+                    (0, 350, 621, agency.agent.name),
+                    (0, 130, 696, today.strftime("%d/%m/%Y"))
+                ]
+                image_data = [(agency.signatureFileName, (60, 30), (0, 130, 602))]        
+                pdf_filler.process_pdf(broker_guarantee_form_url, output_path_broker_guarantee_form, pdf_form_inputs, image_data)
+                
+                broker_guarantee_form_url_capital = os.environ.get("UTILITIES_BROKER_GUARANTEE_FORM_CAPITAL")
+                output_path_broker_guarantee_form_capital = f'/tmp/{data["agencyUid"]}_broker_gurantee_form_capital.pdf'
+                
+                pdf_form_inputs = [
+                    (0, 80, 420, agency.name),
+                    (0, 120, 475, today.strftime("%d/%m/%Y")),
+                ]
+                
+                image_data = [(agency.signatureFileName, (60, 30), (0, 340, 400))]        
+                pdf_filler.process_pdf(broker_guarantee_form_url_capital, output_path_broker_guarantee_form_capital, pdf_form_inputs, image_data)
+                broker_guarantee_form_capital =  await generate_presigned_url(f"{data["agencyUid"]}_broker_gurantee_form_capital.pdf")
+                broker_guarantee_form =  await generate_presigned_url(f"{data["agencyUid"]}_broker_gurantee_form.pdf")
+                
 
             # Sending filled pdf form Email to hello@pavoinsure.com
 
@@ -231,7 +263,9 @@ class AgencyService:
             body = generate_email_body(
                     agency_name=agency.name,
                     sign_up_pdf=sign_up_pdf,
-                    eo_file=eo_file
+                    eo_file=eo_file,
+                    broker_guarantee_form=broker_guarantee_form,
+                    broker_guarantee_form_capital=broker_guarantee_form_capital
                 )
             response = email_queue.send_message("hello@pavoinsure.com", subject, body)
 
