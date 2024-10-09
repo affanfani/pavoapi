@@ -214,8 +214,23 @@ class AgencyService:
             image_data = {
                 "Text19": agency.signatureFileName
             }
-            pdf_filler = PDFFormFiller(input_pdf_url, output_pdf_path, pdf_form_inputs, image_data)
-            pdf_filler.process_pdf()
+            pdf_filler = PDFFormFiller()
+            pdf_filler.process_pdf(input_pdf_url, output_pdf_path, pdf_form_inputs, image_data)
+            
+            if agency.financeBrokerFees: 
+                today = datetime.today() 
+                broker_guarantee_form_url = os.environ.get("UTILITIES_BROKER_GUARANTEE_FORM")
+                output_path_broker_guarantee_form = f'/tmp/{data["agencyUid"]}_broker_gurantee_form.pdf'
+                pdf_form_inputs = [
+                    (0, 59, 195, agency.name),
+                    (0, 321, 195, f"{agency.address.address1}, {agency.address.city}, {agency.address.state}"),
+                    (0, 270, 510, agency.brokerAddOnPoints[-2]),
+                    (0, 130, 621, "Signed"),
+                    (0, 350, 621, agency.agent.name),
+                    (0, 130, 696, today.strftime("%d/%m/%Y"))
+                ]
+                image_data = None          
+                pdf_filler.process_pdf(broker_guarantee_form_url, output_path_broker_guarantee_form, pdf_form_inputs, image_data)
 
             # Sending filled pdf form Email to hello@pavoinsure.com
 
