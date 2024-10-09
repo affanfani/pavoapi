@@ -267,7 +267,7 @@ class AgencyService:
                     broker_guarantee_form=broker_guarantee_form,
                     broker_guarantee_form_capital=broker_guarantee_form_capital
                 )
-            response = email_queue.send_message("hassan@pavoinsure.com", subject, body)
+            response = email_queue.send_message("hello@pavoinsure.com", subject, body)
 
 
             if approved:
