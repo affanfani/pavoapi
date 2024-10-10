@@ -352,7 +352,7 @@ class ApplicationService:
         broker_user = self.db.query(User).filter(User.email == broker_signature.email).first()
         
         if provider_short_name == 'agile':
-            insured_date = f"{day}{day_suffix} {month} {str(today.year)}"
+            insured_date = f"{month} {day}{day_suffix}, {str(today.year)}"
             agent_date = accepted_quote.created_at
             day_suffix = self.get_day_suffix(agent_date.day)
             text_elements = [
