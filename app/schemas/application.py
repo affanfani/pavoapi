@@ -265,3 +265,9 @@ class AdminExternalIdentifier(BaseDTO):
 class AdminAcceptIdentifier(BaseDTO):
     AdminExternalIdentifier
     AdminUpdateApplication
+
+class AdminQuoteStatusDTO(BaseDTO):
+    Liststatus: list[str] = []
+
+class AdminupdateQuoteStatusDTO(BaseDTO):
+    status: str

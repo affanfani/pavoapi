@@ -1,7 +1,6 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 import ast
-import json
 from app.schemas.application import (
     AdminApplicationResponseDTO,
     AdminApplicationsListResponseDTO,
@@ -21,7 +20,9 @@ from app.schemas.application import (
     AdminFeeDTO,
     AdminUpdateApplication,
     AdminExternalIdentifier,
-    AdminAcceptIdentifier
+    AdminAcceptIdentifier,
+    AdminQuoteStatusDTO,
+    AdminupdateQuoteStatusDTO
 )
 from fastapi import HTTPException
 from app.utils.pavo_api import PavoAPI
@@ -518,7 +519,7 @@ class ApplicationService:
                 {"updated_external_identifiers": updated_external_identifiers, "application_id": application_id}
             )
             self.db.commit()  # Commit the transaction to save changes
-        except Exception as e:
+        except Exception:
             self.db.rollback()  # Rollback in case of an error
             raise HTTPException(status_code=500, detail="Error updating external identifiers.")
 
@@ -528,4 +529,72 @@ class ApplicationService:
         admin_accept_identifier = AdminAcceptIdentifier(admin_update_application=admin_update_application, admin_external_identifier=admin_external_identifier)
 
         return admin_accept_identifier
+    
 
+    async def application_quote_status_update(self, application_id: int, quote_uid: str, new_status: str) -> AdminupdateQuoteStatusDTO:
+        # Fetch the current statuses for all quotes for the given application
+        query: str = '''
+        SELECT 
+            quote_uid,
+            status
+        FROM 
+            quotes
+        WHERE 
+            application_id = :application_id
+        '''
+        
+        result = self.db.execute(text(query), {"application_id": application_id})
+        
+        accepted_count = 0
+        selected_count = 0
+        current_quote_status = None
+
+        for row in result:
+            current_quote_uid, status = row
+
+            # Track current quote's status if it matches the quote we're updating
+            if current_quote_uid == quote_uid:
+                current_quote_status = status
+                print(f"current_quote_uid: {current_quote_uid}, passed_quote_uid: {quote_uid}, status: {status}")
+
+            if status == 'accepted':
+                accepted_count += 1
+            if status == 'selected':
+                selected_count += 1
+
+        print(f"Accepted count: {accepted_count}, Selected count: {selected_count}, Current quote status: {current_quote_status}")
+        print("----->", quote_uid)
+
+        # Handle case where the quote is already in the target status
+        if current_quote_status == new_status:
+            raise HTTPException(status_code=400, detail=f"Quote is already in '{new_status}' status.")
+
+        # Check if the update violates the 'accepted' constraint
+        if new_status == 'accepted':
+            if accepted_count > 0 or (accepted_count == 1 and selected_count >= 2):
+                raise HTTPException(status_code=400, detail="Not Allowed")
+
+        # Check for maximum of 3 quotes in "selected" status
+        if new_status == 'selected':
+            if selected_count >= 3 or (accepted_count == 1 and selected_count >= 2):
+                raise HTTPException(status_code=400, detail="Not Allowed")
+            
+        # Proceed to update the quote status
+        update_quote: str = '''
+        UPDATE quotes
+        SET 
+            status = :new_status,
+            updated_at = NOW()
+        WHERE 
+            quote_uid = :quote_uid
+            AND application_id = :application_id
+        '''
+        
+        try:
+            self.db.execute(text(update_quote), {"new_status": new_status, "quote_uid": quote_uid, "application_id": application_id})
+            self.db.commit()
+        except Exception as e:
+            self.db.rollback()
+            raise HTTPException(status_code=500, detail=f"Error updating quote status: {str(e)}")
+
+        return AdminupdateQuoteStatusDTO(status=new_status)
