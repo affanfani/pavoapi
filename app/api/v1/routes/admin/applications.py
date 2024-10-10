@@ -5,6 +5,7 @@ from app.services.admin.applciation import ApplicationService
 from app.core.middleware.oauth import oauth_middleware
 from app.utils.exceptions import UnauthorizedException
 from app.db.database import session_scope_phoenix
+from app.schemas.application import AdminUpdateApplication
 
 router = APIRouter()
 
@@ -36,3 +37,18 @@ async def get_application(
 
     applicationService = ApplicationService(db)
     return await applicationService.get_application_by_id(application_id)
+
+
+@router.patch("/status/{application_id}")
+async def update_application(
+    application_id: int,
+    body_data: AdminUpdateApplication,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+    ):
+    roles = getattr(session_data, "roles", [])
+    if 1 not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")   
+
+    applicationService = ApplicationService(db)
+    return await applicationService.update_application_status(application_id, body_data.account_number)
