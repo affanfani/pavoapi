@@ -21,7 +21,7 @@ from app.schemas.application import (
     AdminFeeDTO,
     AdminUpdateApplication,
     AdminExternalIdentifier,
-    adminAcceptIdentifier
+    AdminAcceptIdentifier
 )
 from fastapi import HTTPException
 from app.utils.pavo_api import PavoAPI
@@ -468,7 +468,7 @@ class ApplicationService:
 
         return response_dto
     
-    async def update_application_status(self, application_id: int, account_number: str) -> adminAcceptIdentifier:
+    async def update_application_status(self, application_id: int, account_number: str) -> AdminAcceptIdentifier:
         url = "/applications/status/"
 
         body_data = {
@@ -525,7 +525,7 @@ class ApplicationService:
         # Prepare the response DTO
         admin_update_application = AdminUpdateApplication(account_number=account_number)
         admin_external_identifier = AdminExternalIdentifier(import_id=external_identifier.get('import_id'), QuoteNumber=external_identifier.get('QuoteNumber'))
-        admin_accept_identifier = adminAcceptIdentifier(admin_update_application=admin_update_application, admin_external_identifier=admin_external_identifier)
+        admin_accept_identifier = AdminAcceptIdentifier(admin_update_application=admin_update_application, admin_external_identifier=admin_external_identifier)
 
         return admin_accept_identifier
 

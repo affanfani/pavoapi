@@ -262,6 +262,6 @@ class AdminExternalIdentifier(BaseDTO):
     QuoteNumber: str
 
 
-class adminAcceptIdentifier(BaseDTO):
+class AdminAcceptIdentifier(BaseDTO):
     AdminExternalIdentifier
     AdminUpdateApplication
