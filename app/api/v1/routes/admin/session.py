@@ -8,20 +8,18 @@ from app.models.user_roles import UserRole
 from app.models.users import User
 
 from app.utils.exceptions import UnauthorizedException
+from app.utils.roles import ADMIN
 
 from app.db.database import session_scope
 
 router = APIRouter()
 
-ADMIN = 1
 
 @router.post("/check", status_code=204)
 async def check_session(
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware)
-):  
-    print("--> checking session")
-    print(session_data)
+): 
     
     user = (
         db.query(User)

@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 from types import SimpleNamespace
+from app.utils.roles import ADMIN
 
 from fastapi import Depends
 from sqlalchemy.orm import Session
@@ -21,7 +22,7 @@ async def all_agencies(
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     roles = getattr(session_data, "roles", [])
-    if 1 not in roles:
+    if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")
 
     agencyService = AgencyService(db)
@@ -38,7 +39,7 @@ async def update_agency_approval(
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     roles = getattr(session_data, "roles", [])
-    if 1 not in roles:
+    if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")
 
     agency_service = AgencyService(db)
@@ -56,7 +57,7 @@ async def agency_details(
         session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     roles = getattr(session_data, "roles", [])
-    if 1 not in roles:
+    if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")
     
     agencyService = AgencyService(db)

@@ -13,6 +13,7 @@ from app.utils.pdf_form_filler import PDFFormFiller
 from app.utils.aws import generate_presigned_url
 from app.services.file import FileService
 from app.utils.validate_file import validate_file_content
+from app.utils.roles import (ADMIN, AGENCY_ADMIN, AGENCY_MEMBER)
 
 from sqlalchemy.orm import Session, aliased, contains_eager
 from app.models.referrals import Referral
@@ -30,8 +31,8 @@ from sqlalchemy.orm import sessionmaker
 
 class AgencyService:
     
-    AGENCY_ADMIN_ROLE = 2
-    AGENCY_MEMBER_ROLE = 3
+    AGENCY_ADMIN_ROLE = AGENCY_ADMIN
+    AGENCY_MEMBER_ROLE = AGENCY_MEMBER
     
     def __init__(self, db: Session):
         self.db = db
