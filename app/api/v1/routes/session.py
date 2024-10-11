@@ -13,14 +13,15 @@ from app.models.signatures import Signature
 from app.schemas.session import SessionResponseDTO
 from app.schemas.user import UserResponseDTO
 from app.utils.airtable import AirTable
+from app.utils.roles import (ADMIN, AGENCY_ADMIN,AGENCY_MEMBER)
 
 from app.db.database import session_scope
 
 router = APIRouter()
 
-ADMIN = 1
-AGENCY_ADMIN = 2
-AGENCY_MEMBER = 3
+ADMIN = ADMIN
+AGENCY_ADMIN = AGENCY_ADMIN
+AGENCY_MEMBER = AGENCY_MEMBER
 
 @router.post("/check")
 async def check_session(

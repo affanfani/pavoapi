@@ -267,7 +267,7 @@ class AdminAcceptIdentifier(BaseDTO):
     AdminUpdateApplication
 
 class AdminQuoteStatusDTO(BaseDTO):
-    Liststatus: list[str] = []
+    ListStatus: list[str] = []
 
-class AdminupdateQuoteStatusDTO(BaseDTO):
+class AdminUpdateQuoteStatusDTO(BaseDTO):
     status: str

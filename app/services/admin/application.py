@@ -22,7 +22,7 @@ from app.schemas.application import (
     AdminExternalIdentifier,
     AdminAcceptIdentifier,
     AdminQuoteStatusDTO,
-    AdminupdateQuoteStatusDTO
+    AdminUpdateQuoteStatusDTO
 )
 from fastapi import HTTPException
 from app.utils.pavo_api import PavoAPI
@@ -531,7 +531,7 @@ class ApplicationService:
         return admin_accept_identifier
     
 
-    async def application_quote_status_update(self, application_id: int, quote_uid: str, new_status: str) -> AdminupdateQuoteStatusDTO:
+    async def application_quote_status_update(self, application_id: int, quote_uid: str, new_status: str) -> AdminUpdateQuoteStatusDTO:
         # Fetch the current statuses for all quotes for the given application
         query: str = '''
         SELECT 
@@ -597,4 +597,4 @@ class ApplicationService:
             self.db.rollback()
             raise HTTPException(status_code=500, detail=f"Error updating quote status: {str(e)}")
 
-        return AdminupdateQuoteStatusDTO(status=new_status)
+        return AdminUpdateQuoteStatusDTO(status=new_status)

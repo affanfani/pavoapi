@@ -9,7 +9,7 @@ from app.schemas.auth import LoginRequestDTO, TokenRequestDTO, TokenResponseDTO
 from app.utils.exceptions import BadRequestException
 from app.utils.slack import Slack
 from app.utils.exceptions import UnauthorizedException
-
+from app.utils.roles import ADMIN
 
 class AdminAuthService:
     
@@ -42,7 +42,7 @@ class AdminAuthService:
                     LIMIT 1;
                 """)
         
-        result = db_session.execute(query, {'email': login.email, 'role_id': 1}).fetchone()
+        result = db_session.execute(query, {'email': login.email, 'role_id': ADMIN}).fetchone()
         print("executed......", result)
         # Check if the user is an admin
         if result: 
