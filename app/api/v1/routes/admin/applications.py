@@ -1,11 +1,15 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from types import SimpleNamespace
-from app.services.admin.applciation import ApplicationService
+from app.services.admin.application import ApplicationService
 from app.core.middleware.oauth import oauth_middleware
 from app.utils.exceptions import UnauthorizedException
+from app.utils.roles import ADMIN
 from app.db.database import session_scope_phoenix
-from app.schemas.application import AdminUpdateApplication
+from app.schemas.application import (
+    AdminUpdateApplication,
+    AdminUpdateQuoteStatusDTO
+    )
 
 router = APIRouter()
 
@@ -16,7 +20,7 @@ async def get_applications(
 ):
 
     roles = getattr(session_data, "roles", [])
-    if 1 not in roles:
+    if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")
 
     applicationService = ApplicationService(db)
@@ -32,7 +36,7 @@ async def get_application(
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     roles = getattr(session_data, "roles", [])
-    if 1 not in roles:
+    if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")   
 
     applicationService = ApplicationService(db)
@@ -47,8 +51,24 @@ async def update_application(
     session_data: SimpleNamespace = Depends(oauth_middleware),
     ):
     roles = getattr(session_data, "roles", [])
-    if 1 not in roles:
+    if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")   
 
     applicationService = ApplicationService(db)
     return await applicationService.update_application_status(application_id, body_data.account_number)
+
+
+@router.patch("/{application_id}/quote/status/{quote_uid}")
+async def application_quote_status_update(
+    application_id: int,
+    quote_uid: str,
+    quote_status: AdminUpdateQuoteStatusDTO,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+    ):
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")   
+
+    applicationService = ApplicationService(db)
+    return await applicationService.application_quote_status_update(application_id, quote_uid ,quote_status.status)

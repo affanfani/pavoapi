@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.models.user_roles import UserRole
 from app.models.agency_users import AgencyUser
 from app.utils.aws import generate_presigned_url
+from app.utils.roles import (ADMIN, AGENCY_MEMBER, AGENCY_ADMIN)
 
 class AgencyService:
 
@@ -85,11 +86,11 @@ class AgencyService:
         user_role: str
 
         for _, user_id, user_name, user_email, user_role in result:
-            if user_role == 1:
+            if user_role == ADMIN:
                 user_role = "ADMIN"
-            elif  user_role == 2:
+            elif  user_role == AGENCY_ADMIN:
                 user_role = "AGENCY_ADMIN"
-            elif user_role == 3:
+            elif user_role == AGENCY_MEMBER:
                 user_role = "AGENCY_MEMBER"
             users.append({
                 "user_id": user_id,

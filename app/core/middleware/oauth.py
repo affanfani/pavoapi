@@ -11,6 +11,7 @@ from app.models.user_tokens import UserToken
 from app.models.users import User
 from app.models.user_roles import UserRole
 from app.utils.exceptions import UnauthorizedException
+from app.utils.roles import ADMIN
 
 # We use this to extract the token from the request
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
@@ -79,7 +80,7 @@ class OAuthMiddleware:
                     .all()
                 )
                 roles = [role.role_id for role in user_roles]
-                is_admin = 1 in roles
+                is_admin = ADMIN in roles
                 
                 if is_admin:
                     # Include roles in the response
