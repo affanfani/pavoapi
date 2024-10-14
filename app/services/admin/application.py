@@ -37,98 +37,98 @@ class ApplicationService:
     ) -> AdminApplicationsListResponseDTO:
         query_str = """
                 WITH latest_version AS (
-                    SELECT
-                        application_uid,
-                        MAX(version_id) AS max_version_id
-                    FROM
-                        applications
-                    GROUP BY
-                        application_uid
-                ),
-                version_1_created_at AS (
-                    SELECT
-                        application_uid,
-                        created_at
-                    FROM
-                        applications
-                    WHERE
-                        version_id = 1
-                ),
-                latest_status AS (
-                    SELECT
-                        application_id,
-                        status,
-                        created_at,
-                        updated_at,
-                        ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC) as rn
-                    FROM
-                        application_statuses
-                ),
-                selected_quotes AS (
-                    SELECT
-                        application_id,
-                        COUNT(*) AS selected_quotes_count
-                    FROM
-                        quotes
-                    WHERE
-                        status IN ('selected', 'accepted')
-                    GROUP BY
-                        application_id
-                )
                 SELECT
-                    a.id,
-                    a.application_uid,
-                    a.version_id,
-                    a.custom_guid,
-                    a.application_type,
-                    a.partner_uid,
-                    p.name AS partner_name,
-                    a.agency_uid,
-                    ag.name AS agency_name,
-                    a.insured_uid,
-                    i.name AS insured_name,
-                    a.carrier_uid,
-                    c.name AS carrier_name,
-                    a.abandoned,
-                    a.broker_signature_email,
-                    a.insured_signature_email,
-                    a.broker_email,
-                    a.created_at,
-                    a.updated_at,
-                    a.deleted_at,
-                    s.status, -- Latest status
-                    s.created_at AS status_created_at,
-                    s.updated_at AS status_updated_at,
-                    COALESCE(q.selected_quotes_count, 0) AS selected_quotes,
-                    v1.created_at AS version_1_created_at
+                    application_uid,
+                    MAX(version_id) AS max_version_id
                 FROM
-                    applications a
-                INNER JOIN
-                    latest_version lv ON a.application_uid = lv.application_uid AND a.version_id = lv.max_version_id
-                INNER JOIN
-                    version_1_created_at v1 ON a.application_uid = v1.application_uid
-                LEFT JOIN
-                    agencies ag ON a.agency_uid = ag.agency_uid
-                LEFT JOIN
-                    insureds i ON a.insured_uid = i.insured_uid
-                LEFT JOIN
-                    partners p ON a.partner_uid = p.partner_uid
-                LEFT JOIN
-                    carriers c ON a.carrier_uid = c.carrier_uid
-                INNER JOIN
-                    latest_status s ON a.id = s.application_id AND s.rn = 1
-                LEFT JOIN
-                    selected_quotes q ON a.id = q.application_id
+                    applications
+                GROUP BY
+                    application_uid
+            ),
+            version_1_created_at AS (
+                SELECT
+                    application_uid,
+                    created_at
+                FROM
+                    applications
                 WHERE
-                    s.status IS NOT NULL
-                    AND EXISTS (
-                        SELECT 1
-                        FROM application_statuses
-                        WHERE application_id = a.id AND status = s.status
-                    )
-                    AND a.deleted_at IS NULL
-                ORDER BY
-                    v1.created_at DESC
+                    version_id = 1
+            ),
+            latest_status AS (
+                SELECT
+                    application_id,
+                    status,
+                    created_at,
+                    updated_at,
+                    ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC) AS rn
+                FROM
+                    application_statuses
+            ),
+            selected_quotes AS (
+                SELECT
+                    application_id,
+                    COUNT(*) AS selected_quotes_count
+                FROM
+                    quotes
+                WHERE
+                    status IN ('selected', 'accepted')
+                GROUP BY
+                    application_id
+            )
+            SELECT
+                a.id,
+                a.application_uid,
+                a.version_id,
+                a.custom_guid,
+                a.application_type,
+                a.partner_uid,
+                p.name AS partner_name,
+                a.agency_uid,
+                ag.name AS agency_name,
+                a.insured_uid,
+                i.name AS insured_name,
+                a.carrier_uid,
+                c.name AS carrier_name,
+                a.abandoned,
+                a.broker_signature_email,
+                a.insured_signature_email,
+                a.broker_email,
+                a.created_at,
+                a.updated_at,
+                a.deleted_at,
+                s.status, -- Latest status
+                s.created_at AS status_created_at,
+                s.updated_at AS status_updated_at,
+                COALESCE(q.selected_quotes_count, 0) AS selected_quotes,
+                v1.created_at AS version_1_created_at
+            FROM
+                applications a
+            INNER JOIN
+                latest_version lv ON a.application_uid = lv.application_uid AND a.version_id = lv.max_version_id
+            INNER JOIN
+                version_1_created_at v1 ON a.application_uid = v1.application_uid
+            LEFT JOIN
+                agencies ag ON a.agency_uid = ag.agency_uid AND ag.deleted_at IS NULL
+            LEFT JOIN
+                insureds i ON a.insured_uid = i.insured_uid AND i.deleted_at IS NULL
+            LEFT JOIN
+                partners p ON a.partner_uid = p.partner_uid AND p.deleted_at IS NULL
+            LEFT JOIN
+                carriers c ON a.carrier_uid = c.carrier_uid AND c.deleted_at IS NULL
+            INNER JOIN
+                latest_status s ON a.id = s.application_id AND s.rn = 1
+            LEFT JOIN
+                selected_quotes q ON a.id = q.application_id
+            WHERE
+                s.status IS NOT NULL
+                AND EXISTS (
+                    SELECT 1
+                    FROM application_statuses
+                    WHERE application_id = a.id AND status = s.status
+                )
+                AND a.deleted_at IS NULL
+            ORDER BY
+                v1.created_at DESC
         """
 
         # Apply pagination
@@ -286,44 +286,42 @@ class ApplicationService:
             intm.name AS intermediary_name,
             f.amount AS fee_amount,
             ft.name AS fee_type_name 
-            FROM 
-                applications a
-            INNER JOIN 
-                insureds i ON a.insured_uid = i.insured_uid
-            LEFT JOIN 
-                contacts c ON i.contact_uid = c.contact_uid
-            LEFT JOIN 
-                addresses ba ON i.business_address_uid = ba.address_uid
-            LEFT JOIN 
-                policies pcy ON a.id = pcy.application_id
-            LEFT JOIN 
-                quotes qt ON a.id = qt.application_id
-            INNER JOIN 
-                latest_status s ON a.id = s.application_id AND s.rn = 1
-            LEFT JOIN
-                agencies ag ON a.agency_uid = ag.agency_uid
-            LEFT JOIN
-                carriers car ON pcy.carrier_uid = car.carrier_uid
-            LEFT JOIN
-                lines_of_business lob ON pcy.line_of_business_uid = lob.line_of_business_uid 
-            LEFT JOIN
-                policy_intermediaries pi ON pcy.policy_uid = pi.policy_uid  
-            LEFT JOIN
-                intermediaries intm ON pi.intermediary_uid = intm.intermediary_uid  
-            LEFT JOIN
-                providers p ON qt.provider_uid = p.provider_uid
-
-            LEFT JOIN 
-                policy_fees pf ON pcy.policy_uid = pf.policy_uid  
-            LEFT JOIN 
-                fees f ON pf.fee_id = f.id  
-            LEFT JOIN 
-                fee_types ft ON f.fee_type_id = ft.id 
-
-            WHERE 
-                a.id = :application_id
-                AND a.deleted_at IS NULL
-                AND EXISTS (SELECT 1 FROM application_statuses WHERE application_id = a.id)
+        FROM 
+            applications a
+        INNER JOIN 
+            insureds i ON a.insured_uid = i.insured_uid AND i.deleted_at IS NULL
+        LEFT JOIN 
+            contacts c ON i.contact_uid = c.contact_uid AND c.deleted_at IS NULL
+        LEFT JOIN 
+            addresses ba ON i.business_address_uid = ba.address_uid AND ba.deleted_at IS NULL
+        LEFT JOIN 
+            policies pcy ON a.id = pcy.application_id AND pcy.deleted_at IS NULL
+        LEFT JOIN 
+            quotes qt ON a.id = qt.application_id AND qt.deleted_at IS NULL
+        INNER JOIN 
+            latest_status s ON a.id = s.application_id AND s.rn = 1
+        LEFT JOIN
+            agencies ag ON a.agency_uid = ag.agency_uid AND ag.deleted_at IS NULL
+        LEFT JOIN
+            carriers car ON pcy.carrier_uid = car.carrier_uid AND car.deleted_at IS NULL
+        LEFT JOIN
+            lines_of_business lob ON pcy.line_of_business_uid = lob.line_of_business_uid AND lob.deleted_at IS NULL
+        LEFT JOIN
+            policy_intermediaries pi ON pcy.policy_uid = pi.policy_uid AND pi.deleted_at IS NULL
+        LEFT JOIN
+            intermediaries intm ON pi.intermediary_uid = intm.intermediary_uid AND intm.deleted_at IS NULL
+        LEFT JOIN
+            providers p ON qt.provider_uid = p.provider_uid AND p.deleted_at IS NULL
+        LEFT JOIN 
+            policy_fees pf ON pcy.policy_uid = pf.policy_uid AND pf.deleted_at IS NULL
+        LEFT JOIN 
+            fees f ON pf.fee_id = f.id AND f.deleted_at IS NULL
+        LEFT JOIN 
+            fee_types ft ON f.fee_type_id = ft.id AND ft.deleted_at IS NULL
+        WHERE 
+    a.id = :application_id
+    AND a.deleted_at IS NULL
+    AND EXISTS (SELECT 1 FROM application_statuses WHERE application_id = a.id)
         """
 
         result = self.db.execute(text(query_str), {"application_id": application_id})
@@ -489,13 +487,14 @@ class ApplicationService:
         SELECT external_identifiers
         FROM quotes
         WHERE application_id = :application_id
-        AND status = 'accepted';
+        AND status = 'accepted'
+        AND deleted_at IS NULL;
         '''
 
         result = self.db.execute(text(query), {"application_id": application_id})
         external_identifier = None
         for row in result:
-            external_identifier = ast.literal_eval(row[0])  # Parse the external_identifiers as a dictionary
+            external_identifier = ast.literal_eval(row[0])  
 
         if external_identifier is None:
             raise HTTPException(status_code=404, detail="No accepted quote found for this application.")
@@ -541,6 +540,7 @@ class ApplicationService:
             quotes
         WHERE 
             application_id = :application_id
+            AND deleted_at IS NULL
         '''
         
         result = self.db.execute(text(query), {"application_id": application_id})
