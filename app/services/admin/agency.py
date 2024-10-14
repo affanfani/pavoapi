@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.models.user_roles import UserRole
 from app.models.agency_users import AgencyUser
 from app.utils.aws import generate_presigned_url
+from app.utils.roles import (ADMIN, AGENCY_MEMBER, AGENCY_ADMIN)
 
 class AgencyService:
 
@@ -13,7 +14,7 @@ class AgencyService:
     # get all the agencies.
     async def get_all_agencies(self):
         # Query the database for all agencies
-        agencies_query = self.db.query(Agency).all()
+        agencies_query = self.db.query(Agency).filter(Agency.deleted_at == None).all()
         # Convert query result to list of dictionaries
         agencies = []
         eo_file_exists: bool
@@ -68,7 +69,7 @@ class AgencyService:
         .join(AgencyUser, Agency.id == AgencyUser.agency_id)
         .join(User, AgencyUser.user_id == User.id)
         .outerjoin(UserRole, User.id == UserRole.user_id)
-        .filter(Agency.id == agency_id)
+        .filter(Agency.id == agency_id, Agency.deleted_at == None)
         )
 
     # Execute the query and return the results
@@ -77,7 +78,6 @@ class AgencyService:
         if not result:
             return None  # Handle case where no data is found
         
-        print("result------>", result)
 
         # Format the result into a single agency object with associated users
         agency_info = result[0][0]  
@@ -85,11 +85,11 @@ class AgencyService:
         user_role: str
 
         for _, user_id, user_name, user_email, user_role in result:
-            if user_role == 1:
+            if user_role == ADMIN:
                 user_role = "ADMIN"
-            elif  user_role == 2:
+            elif  user_role == AGENCY_ADMIN:
                 user_role = "AGENCY_ADMIN"
-            elif user_role == 3:
+            elif user_role == AGENCY_MEMBER:
                 user_role = "AGENCY_MEMBER"
             users.append({
                 "user_id": user_id,
