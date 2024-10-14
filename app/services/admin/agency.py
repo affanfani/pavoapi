@@ -14,7 +14,7 @@ class AgencyService:
     # get all the agencies.
     async def get_all_agencies(self):
         # Query the database for all agencies
-        agencies_query = self.db.query(Agency).all()
+        agencies_query = self.db.query(Agency).filter(Agency.deleted_at == None).all()
         # Convert query result to list of dictionaries
         agencies = []
         eo_file_exists: bool
@@ -69,7 +69,7 @@ class AgencyService:
         .join(AgencyUser, Agency.id == AgencyUser.agency_id)
         .join(User, AgencyUser.user_id == User.id)
         .outerjoin(UserRole, User.id == UserRole.user_id)
-        .filter(Agency.id == agency_id)
+        .filter(Agency.id == agency_id, Agency.deleted_at == None)
         )
 
     # Execute the query and return the results
@@ -78,7 +78,6 @@ class AgencyService:
         if not result:
             return None  # Handle case where no data is found
         
-        print("result------>", result)
 
         # Format the result into a single agency object with associated users
         agency_info = result[0][0]  

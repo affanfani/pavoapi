@@ -21,7 +21,6 @@ from app.schemas.application import (
     AdminUpdateApplication,
     AdminExternalIdentifier,
     AdminAcceptIdentifier,
-    AdminQuoteStatusDTO,
     AdminUpdateQuoteStatusDTO
 )
 from fastapi import HTTPException
@@ -127,6 +126,7 @@ class ApplicationService:
                         FROM application_statuses
                         WHERE application_id = a.id AND status = s.status
                     )
+                    AND a.deleted_at IS NULL
                 ORDER BY
                     v1.created_at DESC
         """
@@ -314,14 +314,15 @@ class ApplicationService:
                 providers p ON qt.provider_uid = p.provider_uid
 
             LEFT JOIN 
-                policy_fees pf ON pcy.policy_uid = pf.policy_uid  -- Joining policy_fees
+                policy_fees pf ON pcy.policy_uid = pf.policy_uid  
             LEFT JOIN 
-                fees f ON pf.fee_id = f.id  -- Joining fees
+                fees f ON pf.fee_id = f.id  
             LEFT JOIN 
-                fee_types ft ON f.fee_type_id = ft.id  -- Joining fee_types
+                fee_types ft ON f.fee_type_id = ft.id 
 
             WHERE 
                 a.id = :application_id
+                AND a.deleted_at IS NULL
                 AND EXISTS (SELECT 1 FROM application_statuses WHERE application_id = a.id)
         """
 
@@ -477,8 +478,7 @@ class ApplicationService:
             "status": "activated",
         }
         # Make the API request to update the application status
-        response = self.api.make_request("PATCH", url, body_data=body_data)
-        print("--->response", response)
+        self.api.make_request("PATCH", url, body_data=body_data)
 
         # Check if account_number is valid
         if not account_number:
@@ -552,33 +552,35 @@ class ApplicationService:
         for row in result:
             current_quote_uid, status = row
 
-            # Track current quote's status if it matches the quote we're updating
             if current_quote_uid == quote_uid:
                 current_quote_status = status
-                print(f"current_quote_uid: {current_quote_uid}, passed_quote_uid: {quote_uid}, status: {status}")
 
             if status == 'accepted':
                 accepted_count += 1
             if status == 'selected':
                 selected_count += 1
 
-        print(f"Accepted count: {accepted_count}, Selected count: {selected_count}, Current quote status: {current_quote_status}")
-        print("----->", quote_uid)
-
-        # Handle case where the quote is already in the target status
+        # Prevent update if the quote is already in the target status
         if current_quote_status == new_status:
             raise HTTPException(status_code=400, detail=f"Quote is already in '{new_status}' status.")
 
+        # Check for maximum of 3 quotes in "selected" status or 1 accepted + 2 selected quotes
+        if current_quote_status == 'created' and ((accepted_count == 1 and selected_count == 2) or selected_count >= 3):
+            if new_status == 'accepted':
+                raise HTTPException(status_code=400, detail="Only one quote can be accepted.")
+            elif new_status == 'selected':
+                raise HTTPException(status_code=400, detail="No more quotes can be selected.")
+
         # Check if the update violates the 'accepted' constraint
         if new_status == 'accepted':
-            if accepted_count > 0 or (accepted_count == 1 and selected_count >= 2):
-                raise HTTPException(status_code=400, detail="Not Allowed")
-
+            if accepted_count > 0 and current_quote_status == 'selected':
+                raise HTTPException(status_code=400, detail="Only one quote can be accepted.")
+            
         # Check for maximum of 3 quotes in "selected" status
         if new_status == 'selected':
-            if selected_count >= 3 or (accepted_count == 1 and selected_count >= 2):
-                raise HTTPException(status_code=400, detail="Not Allowed")
-            
+            if selected_count >= 3:
+                raise HTTPException(status_code=400, detail="No more quotes can be selected.")
+
         # Proceed to update the quote status
         update_quote: str = '''
         UPDATE quotes
