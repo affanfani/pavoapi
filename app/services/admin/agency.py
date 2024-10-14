@@ -14,7 +14,10 @@ class AgencyService:
     # get all the agencies.
     async def get_all_agencies(self):
         # Query the database for all agencies
-        agencies_query = self.db.query(Agency).filter(Agency.deleted_at == None).all()
+        agencies_query = (self.db.query(Agency).filter(Agency.deleted_at == None)
+            .order_by(Agency.created_at.desc())
+            .all()
+        )
         # Convert query result to list of dictionaries
         agencies = []
         eo_file_exists: bool
