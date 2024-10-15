@@ -2,6 +2,8 @@ import requests, os, json, fitz
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from PIL import Image
+from decimal import Decimal
+
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -645,7 +647,19 @@ class ApplicationService:
             return_application["policyLobs"] = ", ".join([policy["lobUid"] for policy in application["policies"]])
             return_application["carriers"] = ", ".join([policy["carrierUid"] for policy in application["policies"]])
             return_application["provider"] = None
+            return_application["brokerEmail"] = application["brokerEmail"]
             return_application["status"] = application["status"]
+
+            total_premium = Decimal(0.0)
+            for policy in application["policies"]:
+                premium = Decimal(policy["premium"])
+                tax_stamp_fee = Decimal(policy["fees"]["taxStampFee"]["amount"])
+                policy_fee = Decimal(policy["fees"]["policyFee"]["amount"])
+                broker_fee = Decimal(policy["fees"]["brokerFee"]["amount"])
+            
+            total_premium += premium + tax_stamp_fee + policy_fee + broker_fee
+        
+            return_application["premium"] = total_premium
 
             return_applications.append(return_application)
 
