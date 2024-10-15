@@ -339,16 +339,14 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
         if response.status_code == 200:
             payment_data = response.json()
-            financing_details = payment_data.get("financing_details")
-            payment_details = payment_data.get("payment_details")
-            payment_histories = payment_data.get("payment_histories")
-            print("------->", payment_histories )
-
-        PaymentDTO = AdminPaymentIdDTO(
-            financing_details=financing_details,
-            payment_details=payment_details,
-            payment_histories=payment_histories
-        )
+            
+            PaymentDTO = AdminPaymentIdDTO(
+                payment_data = payment_data
+            )
+        else:
+            PaymentDTO = AdminPaymentIdDTO(
+                payment_data = None
+            )
         # Initialize dictionaries to store unique carriers, lines of business, and intermediaries
         carriers = {}
         lines_of_business = {}

@@ -227,9 +227,7 @@ class AdminPolicyIdDTO(BaseDTO):
     updated_at: Optional[datetime]
 
 class AdminPaymentIdDTO(BaseDTO):
-    financing_details: Optional[dict] = None
-    payment_details: Optional[dict]  = None
-    payment_histories: Optional[list] = None
+    payment_data: Optional[dict]
 
 class AdminApplicationDTO(BaseDTO):
     id: int
