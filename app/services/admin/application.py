@@ -21,7 +21,8 @@ from app.schemas.application import (
     AdminUpdateApplication,
     AdminExternalIdentifier,
     AdminAcceptIdentifier,
-    AdminUpdateQuoteStatusDTO
+    AdminUpdateQuoteStatusDTO,
+    AdminPaymentIdDTO
 )
 from fastapi import HTTPException
 from app.utils.pavo_api import PavoAPI
@@ -330,7 +331,22 @@ class ApplicationService:
 
         if not applications:
             raise HTTPException(status_code=404, detail="Application not found")
-
+        
+        # Fetch all payment details by application_uid
+        uid = applications[0].application_uid
+        payment_data = {}
+        url = f"/payments/{uid}"
+        response = self.api.make_request("GET", url)
+        if response.status_code == 200:
+            payment_data = response.json()
+            
+            PaymentDTO = AdminPaymentIdDTO(
+                payment_data = payment_data
+            )
+        else:
+            PaymentDTO = AdminPaymentIdDTO(
+                payment_data = None
+            )
         # Initialize dictionaries to store unique carriers, lines of business, and intermediaries
         carriers = {}
         lines_of_business = {}
@@ -461,6 +477,7 @@ class ApplicationService:
             insured=insured,
             policies=policies,
             quotes=quotes,
+            payments=PaymentDTO,
             application_status=applications[0].application_status,
             status_created_at=applications[0].status_created_at,
             status_updated_at=applications[0].status_updated_at,

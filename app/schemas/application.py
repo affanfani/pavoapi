@@ -226,6 +226,9 @@ class AdminPolicyIdDTO(BaseDTO):
     created_at: datetime
     updated_at: Optional[datetime]
 
+class AdminPaymentIdDTO(BaseDTO):
+    payment_data: Optional[dict]
+
 class AdminApplicationDTO(BaseDTO):
     id: int
     application_uid: str
@@ -248,6 +251,7 @@ class AdminApplicationDTO(BaseDTO):
     insured: AdminInsuredIdDTO
     policies: List[AdminPolicyIdDTO]
     quotes: List[AdminQuoteIdDTO]
+    payments: Optional[AdminPaymentIdDTO] = None
 
 
 

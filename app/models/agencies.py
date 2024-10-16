@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, String, DateTime, Integer, func
+from sqlalchemy import Boolean, Column, String, DateTime, Integer, func, sql
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
@@ -23,6 +23,8 @@ class Agency(Base):
     employees = Column(Integer, nullable=True)
     annual_volume = Column(String(20), nullable=True)
     annual_premiums = Column(String(50), nullable=True)
+    broker_addon_points = Column(String(50), nullable=True)
+    finance_broker_fees = Column(Boolean, server_default=sql.expression.false())
     eo_file = Column(String(256), nullable=True)
     referral_code = Column(String(128), nullable=True)
     approved = Column(Boolean, default=False)
