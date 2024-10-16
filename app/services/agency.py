@@ -224,7 +224,7 @@ class AgencyService:
             if agency.financeBrokerFees: 
                 today = datetime.today() 
                 broker_guarantee_form_url = os.environ.get("UTILITIES_BROKER_GUARANTEE_FORM")
-                output_path_broker_guarantee_form = f'/tmp/{data["agencyUid"]}_broker_gurantee_form.pdf'
+                output_path_broker_guarantee_form = f'/tmp/{data["agencyUid"]}_broker_guarantee_form.pdf'
                 pdf_form_inputs = [
                     (0, 59, 195, agency.name),
                     (0, 321, 190, f"{agency.address.address1}"),
@@ -237,7 +237,7 @@ class AgencyService:
                 pdf_filler.process_pdf(broker_guarantee_form_url, output_path_broker_guarantee_form, pdf_form_inputs, image_data)
                 
                 broker_guarantee_form_url_capital = os.environ.get("UTILITIES_BROKER_GUARANTEE_FORM_CAPITAL")
-                output_path_broker_guarantee_form_capital = f'/tmp/{data["agencyUid"]}_broker_gurantee_form_capital.pdf'
+                output_path_broker_guarantee_form_capital = f'/tmp/{data["agencyUid"]}_broker_guarantee_form_capital.pdf'
                 
                 pdf_form_inputs = [
                     (0, 80, 420, agency.name),
@@ -246,8 +246,8 @@ class AgencyService:
                 
                 image_data = [(agency.signatureFileName, (60, 30), (0, 340, 400))]        
                 pdf_filler.process_pdf(broker_guarantee_form_url_capital, output_path_broker_guarantee_form_capital, pdf_form_inputs, image_data)
-                broker_guarantee_form_capital =  await generate_presigned_url(f"{data["agencyUid"]}_broker_gurantee_form_capital.pdf")
-                broker_guarantee_form =  await generate_presigned_url(f"{data["agencyUid"]}_broker_gurantee_form.pdf")
+                broker_guarantee_form_capital =  await generate_presigned_url(f"{data["agencyUid"]}_broker_guarantee_form_capital.pdf")
+                broker_guarantee_form =  await generate_presigned_url(f"{data["agencyUid"]}_broker_guarantee_form.pdf")
                 
 
             # Sending filled pdf form Email to hello@pavoinsure.com
