@@ -17,6 +17,8 @@ class AgencyDataDTO(BaseDTO):
     employees: int
     annualVolume: str
     annualPremium: str
+    brokerAddOnPoints: str
+    financeBrokerFees: bool
     eoFileName: Optional[str] = None
     signatureFileName: str
 
