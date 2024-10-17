@@ -187,7 +187,7 @@ class AdminIntermediaryIdDTO(BaseDTO):
     name: str
 
 class AdminLineOfBusinessIdDTO(BaseDTO):
-    line_of_business_uid: str
+    uid: str
     name: str
 
 class AdminInsuredIdDTO(BaseDTO):
@@ -214,7 +214,7 @@ class AdminPolicyIdDTO(BaseDTO):
     effective_date: datetime
     expiration_date: datetime
     carrier: AdminCarrierIdDTO
-    fees: List[AdminFeeDTO]
+    fees: list[AdminFeeDTO]
     premium: Decimal
     minimum_earned_percent: Decimal
     policy_term: int
