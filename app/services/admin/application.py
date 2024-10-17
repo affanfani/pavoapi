@@ -200,159 +200,219 @@ class ApplicationService:
 
 
     async def get_application_by_id(self, application_id: int) -> AdminApplicationDTO:
-        query_str = """
+        # Query to get application, policy, and insured details
+        query_applications: str = '''
             WITH latest_status AS (
+                SELECT 
+                    application_id, 
+                    status, 
+                    created_at, 
+                    updated_at,
+                    ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC) AS rn
+                FROM 
+                    application_statuses
+                WHERE 
+                    status IS NOT NULL
+            )
             SELECT 
-                application_id, 
-                status, 
-                created_at, 
-                updated_at,
-                ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC) AS rn
+                a.id AS application_id,
+                a.application_uid,
+                a.version_id,
+                a.custom_guid,
+                a.application_type,
+                a.agency_uid,
+                ag.name AS agency_name,
+                a.insured_uid,
+                a.abandoned,
+                a.broker_signature_email,
+                a.insured_signature_email,
+                a.broker_email,
+                a.created_at AS application_created_at,
+                a.updated_at AS application_updated_at,
+                a.deleted_at AS application_deleted_at,
+                i.insured_uid,
+                i.name AS insured_name,
+                i.dba AS insured_dba,
+                i.business_address_uid,
+                i.contact_uid,
+                c.name AS contact_name,
+                c.email AS contact_email,
+                c.phone AS contact_phone,
+                c.fax AS contact_fax,
+                ba.address1 AS business_address1,
+                ba.address2 AS business_address2,
+                ba.zip AS business_zip,
+                ba.city AS business_city,
+                ba.state AS business_state,
+                ba.country AS business_country,
+                pcy.policy_uid,
+                pcy.policy_number,
+                pcy.line_of_business_uid,
+                pcy.effective_date,
+                pcy.expiration_date,
+                pcy.premium,
+                pcy.minimum_earned_percent,
+                pcy.policy_term,
+                pcy.policy_term_unit,
+                pcy.has_short_rate_terms,
+                pcy.has_filings,
+                pcy.days_to_cancel,
+                pcy.auditable_policy,
+                pcy.created_at,
+                pcy.updated_at,
+                s.status AS application_status,
+                s.created_at AS status_created_at,
+                s.updated_at AS status_updated_at,
+                car.carrier_uid,
+                car.name AS carrier_name,         
+                car.state AS carrier_state,
+                lob.name AS line_of_business_name,
+                intm.intermediary_uid AS intermediary_uid,
+                intm.name AS intermediary_name,
+                f.amount AS fee_amount,
+                ft.name AS fee_type_name 
             FROM 
-                application_statuses
+                applications a
+            INNER JOIN 
+                insureds i ON a.insured_uid = i.insured_uid AND i.deleted_at IS NULL
+            LEFT JOIN 
+                contacts c ON i.contact_uid = c.contact_uid AND c.deleted_at IS NULL
+            LEFT JOIN 
+                addresses ba ON i.business_address_uid = ba.address_uid AND ba.deleted_at IS NULL
+            LEFT JOIN 
+                policies pcy ON a.id = pcy.application_id AND pcy.deleted_at IS NULL
+            INNER JOIN 
+                latest_status s ON a.id = s.application_id AND s.rn = 1
+            LEFT JOIN
+                agencies ag ON a.agency_uid = ag.agency_uid AND ag.deleted_at IS NULL
+            LEFT JOIN
+                carriers car ON pcy.carrier_uid = car.carrier_uid AND car.deleted_at IS NULL
+            LEFT JOIN
+                lines_of_business lob ON pcy.line_of_business_uid = lob.line_of_business_uid AND lob.deleted_at IS NULL
+            LEFT JOIN
+                policy_intermediaries pi ON pcy.policy_uid = pi.policy_uid AND pi.deleted_at IS NULL
+            LEFT JOIN
+                intermediaries intm ON pi.intermediary_uid = intm.intermediary_uid AND intm.deleted_at IS NULL
+            LEFT JOIN 
+                policy_fees pf ON pcy.policy_uid = pf.policy_uid AND pf.deleted_at IS NULL
+            LEFT JOIN 
+                fees f ON pf.fee_id = f.id AND f.deleted_at IS NULL
+            LEFT JOIN 
+                fee_types ft ON f.fee_type_id = ft.id AND ft.deleted_at IS NULL
             WHERE 
-                status IS NOT NULL
-        )
-            
-        SELECT 
-            a.id AS application_id,
-            a.application_uid,
-            a.version_id,
-            a.custom_guid,
-            a.application_type,
-            a.agency_uid,
-            ag.name AS agency_name,
-            a.insured_uid,
-            a.abandoned,
-            a.broker_signature_email,
-            a.insured_signature_email,
-            a.broker_email,
-            a.created_at AS application_created_at,
-            a.updated_at AS application_updated_at,
-            a.deleted_at AS application_deleted_at,
-            i.insured_uid,
-            i.name AS insured_name,
-            i.dba AS insured_dba,
-            i.business_address_uid,
-            i.contact_uid,
-            c.name AS contact_name,
-            c.email AS contact_email,
-            c.phone AS contact_phone,
-            c.fax AS contact_fax,
-            ba.address1 AS business_address1,
-            ba.address2 AS business_address2,
-            ba.zip AS business_zip,
-            ba.city AS business_city,
-            ba.state AS business_state,
-            ba.country AS business_country,
-            pcy.policy_uid,
-            pcy.policy_number,
-            pcy.line_of_business_uid,
-            pcy.effective_date,
-            pcy.expiration_date,
-            pcy.premium,
-            pcy.minimum_earned_percent,
-            pcy.policy_term,
-            pcy.policy_term_unit,
-            pcy.has_short_rate_terms,
-            pcy.has_filings,
-            pcy.days_to_cancel,
-            pcy.auditable_policy,
-            pcy.created_at,
-            pcy.updated_at,
-            qt.quote_uid,
-            qt.quote_id,
-            qt.external_identifiers,
-            qt.apr,
-            qt.interest_rate,
-            qt.finance_charge,
-            qt.fee,
-            qt.due_at_signing,
-            qt.amount_financed,
-            qt.payment_amount,
-            qt.number_of_payments,
-            qt.first_payment_due,
-            qt.quote_url,
-            qt.status AS quote_status,
-            s.status AS application_status,
-            s.created_at AS status_created_at,
-            s.updated_at AS status_updated_at,
-            car.carrier_uid,
-            car.name AS carrier_name,         
-            car.state AS carrier_state,
-            lob.name AS line_of_business_name,
-            p.provider_uid,
-            p.name AS provider_name,
-            intm.intermediary_uid AS intermediary_uid,
-            intm.name AS intermediary_name,
-            f.amount AS fee_amount,
-            ft.name AS fee_type_name 
-        FROM 
-            applications a
-        INNER JOIN 
-            insureds i ON a.insured_uid = i.insured_uid AND i.deleted_at IS NULL
-        LEFT JOIN 
-            contacts c ON i.contact_uid = c.contact_uid AND c.deleted_at IS NULL
-        LEFT JOIN 
-            addresses ba ON i.business_address_uid = ba.address_uid AND ba.deleted_at IS NULL
-        LEFT JOIN 
-            policies pcy ON a.id = pcy.application_id AND pcy.deleted_at IS NULL
-        LEFT JOIN 
-            quotes qt ON a.id = qt.application_id AND qt.deleted_at IS NULL
-        INNER JOIN 
-            latest_status s ON a.id = s.application_id AND s.rn = 1
-        LEFT JOIN
-            agencies ag ON a.agency_uid = ag.agency_uid AND ag.deleted_at IS NULL
-        LEFT JOIN
-            carriers car ON pcy.carrier_uid = car.carrier_uid AND car.deleted_at IS NULL
-        LEFT JOIN
-            lines_of_business lob ON pcy.line_of_business_uid = lob.line_of_business_uid AND lob.deleted_at IS NULL
-        LEFT JOIN
-            policy_intermediaries pi ON pcy.policy_uid = pi.policy_uid AND pi.deleted_at IS NULL
-        LEFT JOIN
-            intermediaries intm ON pi.intermediary_uid = intm.intermediary_uid AND intm.deleted_at IS NULL
-        LEFT JOIN
-            providers p ON qt.provider_uid = p.provider_uid AND p.deleted_at IS NULL
-        LEFT JOIN 
-            policy_fees pf ON pcy.policy_uid = pf.policy_uid AND pf.deleted_at IS NULL
-        LEFT JOIN 
-            fees f ON pf.fee_id = f.id AND f.deleted_at IS NULL
-        LEFT JOIN 
-            fee_types ft ON f.fee_type_id = ft.id AND ft.deleted_at IS NULL
-        WHERE 
-    a.id = :application_id
-    AND a.deleted_at IS NULL
-    AND EXISTS (SELECT 1 FROM application_statuses WHERE application_id = a.id)
-        """
+                a.id = :application_id
+                AND a.deleted_at IS NULL
+                AND EXISTS (SELECT 1 FROM application_statuses WHERE application_id = a.id)
+        '''
 
-        result = self.db.execute(text(query_str), {"application_id": application_id})
-
-        applications = result.fetchall()
+        result = self.db.execute(text(query_applications), {"application_id": application_id})
+        applications = result.mappings().fetchall()
 
         if not applications:
             raise HTTPException(status_code=404, detail="Application not found")
-        
-        # Fetch all payment details by application_uid
+
+        # Query to get quote details
+        query_quote: str = '''
+            SELECT
+                qt.quote_uid,
+                qt.quote_id,
+                qt.external_identifiers,
+                qt.apr,
+                qt.interest_rate,
+                qt.finance_charge,
+                qt.fee,
+                qt.due_at_signing,
+                qt.amount_financed,
+                qt.payment_amount,
+                qt.number_of_payments,
+                qt.first_payment_due,
+                qt.quote_url,
+                qt.status AS quote_status,
+                p.provider_uid,
+                p.name AS provider_name
+            FROM
+                quotes qt
+            LEFT JOIN 
+                providers p ON qt.provider_uid = p.provider_uid AND p.deleted_at IS NULL
+            WHERE 
+                qt.application_id = :application_id
+                AND qt.deleted_at IS NULL
+        '''
+
+        quote_result = self.db.execute(text(query_quote), {"application_id": application_id})
+        quotes_data = quote_result.mappings().fetchall()
+
+        # Fetch payment details
         uid = applications[0].application_uid
         payment_data = {}
         url = f"/payments/{uid}"
         response = self.api.make_request("GET", url)
         if response.status_code == 200:
             payment_data = response.json()
-            
-            PaymentDTO = AdminPaymentIdDTO(
-                payment_data = payment_data
-            )
+            PaymentDTO = AdminPaymentIdDTO(payment_data=payment_data)
         else:
-            PaymentDTO = AdminPaymentIdDTO(
-                payment_data = None
-            )
-        # Initialize dictionaries to store unique carriers, lines of business, and intermediaries
-        carriers = {}
-        lines_of_business = {}
-        intermediaries = {}
+            PaymentDTO = AdminPaymentIdDTO(payment_data=None)
 
-        # Map the application result to the DTO
+        policies = []
+        quotes = []
+
+        # Handling policies and fees
+        for app in applications:
+            if app.policy_uid and not any(p.policy_uid == app.policy_uid for p in policies):
+                carrier = AdminCarrierIdDTO(uid=app.carrier_uid, name=app.carrier_name) if app.carrier_uid else None
+                line_of_business = AdminLineOfBusinessIdDTO(uid=app.line_of_business_uid, name=app.line_of_business_name) if app.line_of_business_uid else None
+                intermediary = AdminIntermediaryIdDTO(uid=app.intermediary_uid, name=app.intermediary_name) if app.intermediary_uid else None
+
+                fees = [
+                    AdminFeeDTO(fee_type_name=f.fee_type_name, fee_amount=f.fee_amount)
+                    for f in applications if f.policy_uid == app.policy_uid
+                ]
+
+                policy = AdminPolicyIdDTO(
+                    policy_uid=app.policy_uid,
+                    policy_number=app.policy_number,
+                    line_of_business=line_of_business,
+                    intermediary=intermediary,
+                    effective_date=app.effective_date,
+                    expiration_date=app.expiration_date,
+                    carrier=carrier,
+                    premium=app.premium,
+                    minimum_earned_percent=app.minimum_earned_percent,
+                    policy_term=app.policy_term,
+                    policy_term_unit=app.policy_term_unit,
+                    has_short_rate_terms=app.has_short_rate_terms,
+                    days_to_cancel=app.days_to_cancel,
+                    has_filings=app.has_filings,
+                    auditable_policy=app.auditable_policy,
+                    created_at=app.created_at,
+                    updated_at=app.updated_at,
+                    fees=fees
+                )
+                policies.append(policy)
+
+        # Handling quotes
+        for q in quotes_data:
+            if q.quote_uid and not any(qt.quote_uid == q.quote_uid for qt in quotes):
+                quote = AdminQuoteIdDTO(
+                    quote_uid=q.quote_uid,
+                    quote_id=q.quote_id,
+                    provider=AdminProviderIdDTO(uid=q.provider_uid, name=q.provider_name),
+                    external_identifiers=q.external_identifiers,
+                    apr=q.apr,
+                    interest_rate=q.interest_rate,
+                    finance_charge=q.finance_charge,
+                    fee=q.fee,
+                    due_at_signing=q.due_at_signing,
+                    amount_financed=q.amount_financed,
+                    payment_amount=q.payment_amount,
+                    number_of_payments=q.number_of_payments,
+                    first_payment_due=q.first_payment_due,
+                    quote_url=q.quote_url,
+                    status=q.quote_status
+                )
+                quotes.append(quote)
+
+        # Handling insured details
         insured = AdminInsuredIdDTO(
             insured_uid=applications[0].insured_uid,
             name=applications[0].insured_name,
@@ -369,93 +429,9 @@ class ApplicationService:
                 zip=applications[0].business_zip,
                 city=applications[0].business_city,
                 state=applications[0].business_state,
-                country=applications[0].business_country,
-            ),
+                country=applications[0].business_country
+            )
         )
-
-        policies = []
-        quotes = []
-
-        for application in applications:
-            if application.policy_uid and not any(
-                p.policy_uid == application.policy_uid for p in policies
-            ):
-                # Create or get carrier
-                carrier = carriers.get(application.carrier_uid)
-                if not carrier and application.carrier_uid:
-                    carrier = AdminCarrierIdDTO(
-                        uid=application.carrier_uid,
-                        name=application.carrier_name
-                    )
-                    carriers[application.carrier_uid] = carrier
-
-                # Create or get line of business
-                line_of_business = lines_of_business.get(application.line_of_business_uid)
-                if not line_of_business and application.line_of_business_uid:
-                    line_of_business = AdminLineOfBusinessIdDTO(
-                        line_of_business_uid=application.line_of_business_uid,
-                        name=application.line_of_business_name,
-                    )
-                    lines_of_business[application.line_of_business_uid] = line_of_business
-
-                # Create or get intermediary
-                intermediary = intermediaries.get(application.intermediary_uid)
-                if not intermediary and application.intermediary_uid:
-                    intermediary = AdminIntermediaryIdDTO(
-                        uid=application.intermediary_uid,
-                        name=application.intermediary_name,
-                    )
-                    intermediaries[application.intermediary_uid] = intermediary
-
-                policy = AdminPolicyIdDTO(
-                    policy_uid=application.policy_uid,
-                    policy_number=application.policy_number,
-                    line_of_business=line_of_business,
-                    intermediary=intermediary,
-                    effective_date=application.effective_date,
-                    expiration_date=application.expiration_date,
-                    carrier=carrier,
-                    premium=application.premium,
-                    minimum_earned_percent = application.minimum_earned_percent,
-                    policy_term=application.policy_term,
-                    policy_term_unit=application.policy_term_unit,
-                    has_short_rate_terms=application.has_short_rate_terms,
-                    days_to_cancel = application.days_to_cancel,
-                    has_filings=application.has_filings,
-                    auditable_policy=application.auditable_policy,
-                    created_at = application.created_at,
-                    updated_at = application.updated_at,
-                    fees=[AdminFeeDTO(
-                        fee_type_name=application.fee_type_name,
-                        fee_amount=application.fee_amount
-                    ) for application in applications if application.policy_uid == application.policy_uid]
-                )
-                policies.append(policy)
-
-            if application.quote_uid and not any(
-                q.quote_uid == application.quote_uid for q in quotes
-            ):
-                quote = AdminQuoteIdDTO(
-                    quote_uid=application.quote_uid,
-                    quote_id=application.quote_id,
-                    provider=AdminProviderIdDTO(
-                        uid=application.provider_uid,
-                        name=application.provider_name
-                    ),
-                    external_identifiers=application.external_identifiers,
-                    apr=application.apr,
-                    interest_rate=application.interest_rate,
-                    finance_charge=application.finance_charge,
-                    fee=application.fee,
-                    due_at_signing=application.due_at_signing,
-                    amount_financed=application.amount_financed,
-                    payment_amount=application.payment_amount,
-                    number_of_payments=application.number_of_payments,
-                    first_payment_due=application.first_payment_due,
-                    quote_url=application.quote_url,
-                    status=application.quote_status,
-                )
-                quotes.append(quote)
 
         # Create the AdminApplicationDTO
         response_dto = AdminApplicationDTO(
@@ -484,7 +460,9 @@ class ApplicationService:
         )
 
         return response_dto
-    
+
+
+
     async def update_application_status(self, application_id: int, account_number: str) -> AdminAcceptIdentifier:
         url = "/applications/status/"
 
