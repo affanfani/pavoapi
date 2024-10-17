@@ -134,6 +134,8 @@ email_body = """
 </tr>
 </table>
 {eo_file_section}
+{broker_guarantee_file_section}
+{broker_guarantee_capital_file_section}
 <table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-5" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
 <tr>
 <td class="pad" style="padding-bottom:10px;padding-left:20px;padding-right:10px;padding-top:20px;">
@@ -184,7 +186,7 @@ email_body = """
 </html>
 """
 
-def generate_email_body(agency_name, sign_up_pdf, eo_file=None):
+def generate_email_body(agency_name, sign_up_pdf, eo_file=None, broker_guarantee_form=None, broker_guarantee_form_capital=None):
     # Conditional content
     eo_file_section = f'''
     <table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-5" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
@@ -197,10 +199,36 @@ def generate_email_body(agency_name, sign_up_pdf, eo_file=None):
     </tr>
     </table>
     ''' if eo_file else ''
+    broker_guarantee_file_section = f'''
+    <table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-5" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
+    <tr>
+    <td class="pad" style="padding-bottom:10px;padding-left:20px;padding-right:10px;padding-top:20px;">
+    <div style="color:#101112;direction:ltr;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:400;letter-spacing:0px;line-height:120%;text-align:left;mso-line-height-alt:19.2px;">
+    <a style="margin: 0;" href="{broker_guarantee_form}">Broker Guarantee Form</a>
+    </div>
+    </td>
+    </tr>
+    </table>
+    ''' if broker_guarantee_form else ''
+    
+    broker_guarantee_capital_file_section = f'''
+    <table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-5" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
+    <tr>
+    <td class="pad" style="padding-bottom:10px;padding-left:20px;padding-right:10px;padding-top:20px;">
+    <div style="color:#101112;direction:ltr;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:400;letter-spacing:0px;line-height:120%;text-align:left;mso-line-height-alt:19.2px;">
+    <a style="margin: 0;" href="{broker_guarantee_form_capital}">Capital Broker Guarantee Form</a>
+    </div>
+    </td>
+    </tr>
+    </table>
+    ''' if broker_guarantee_form_capital else ''
+    
     
     # Format the email body with the provided values
     return email_body.format(
         agency_name=agency_name,
         sign_up_pdf=sign_up_pdf,
-        eo_file_section=eo_file_section
+        eo_file_section=eo_file_section,
+        broker_guarantee_file_section=broker_guarantee_file_section,
+        broker_guarantee_capital_file_section=broker_guarantee_capital_file_section
     )

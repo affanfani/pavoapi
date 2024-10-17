@@ -11,14 +11,23 @@ class PDFFormFiller:
     A class to handle PDF form filling operations.
     """
 
-    def __init__(self, input_pdf_url, output_pdf_path, field_data, image_data):
+    def __init__(self):
         """
         Initialize the PDFFormFiller instance.
+        """
+        self.input_pdf_url = None
+        self.output_pdf_path = None
+        self.field_data = None
+        self.image_data = None
+
+    def configure(self, input_pdf_url, output_pdf_path, field_data, image_data):
+        """
+        Configure the PDFFormFiller with necessary parameters.
 
         :param input_pdf_url: URL of the PDF file to download.
         :param output_pdf_path: Path to save the modified PDF.
         :param field_data: Dictionary containing field names and values to fill in the PDF.
-        :param image_data: Dictionary containing field names and image paths for insertion.
+        :param image_data: Dictionary containing field names and image keys for insertion.
         """
         self.input_pdf_url = input_pdf_url
         self.output_pdf_path = output_pdf_path
@@ -125,13 +134,48 @@ class PDFFormFiller:
         # Use the provided upload_file function
         upload_message = upload_file(full_path)
         print(upload_message)
+    
+    def fill_pdf_on_positions(self, field_data, pdf_stream, image_data):
+        doc = fitz.open(stream=pdf_stream, filetype='pdf')
+        
+        # Insert signatures
+        if image_data:
+            for sig_path, output_size, position in image_data:
+                image_path = self.download_image(sig_path)
+                image = Image.open(image_path)
+                image = image.resize(output_size, Image.LANCZOS)
+                resized_sig_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "/tmp/"), f"resized_{os.path.basename(image_path)}")
+                image.save(resized_sig_path)      
+                # resized_sig_path = self.resize_image(image_path, output_size)
+                page_num, x, y = position
+                page = doc[page_num]
+                signature_image = Image.open(resized_sig_path)
+                signature_rect = fitz.Rect(x, y, x + signature_image.width, y + signature_image.height)
+                page.insert_image(signature_rect, filename=resized_sig_path)
+        
+        # Insert Text
+        for page_num, x, y, text in field_data:
+            page = doc[page_num]
+            page.insert_text((x, y), text, fontsize=12, fontname="helv", fill=(0, 0, 0))
+        
+        doc.save(self.output_pdf_path)
+        doc.close()
 
-    def process_pdf(self):
+    def process_pdf(self, input_pdf_url, output_pdf_path, field_data, image_data):
         """
         Download the PDF and fill the form fields.
-        """
-        pdf_stream = self.download_pdf()
-        self.fill_pdf_single_page(pdf_stream)
 
-        # After processing, upload the filled PDF to S3
-        self.upload_filled_pdf()
+        :param input_pdf_url: URL of the PDF file to download.
+        :param output_pdf_path: Path to save the modified PDF.
+        :param field_data: Dictionary containing field names and values.
+        :param image_data: Dictionary containing field names and image keys.
+        """
+        self.configure(input_pdf_url, output_pdf_path, field_data, image_data)
+        if isinstance(field_data, dict):
+            pdf_stream = self.download_pdf()
+            self.fill_pdf_single_page(pdf_stream)
+            self.upload_filled_pdf()
+        else:
+            pdf_stream = self.download_pdf()
+            self.fill_pdf_on_positions(field_data, pdf_stream, image_data)
+            self.upload_filled_pdf()
