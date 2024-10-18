@@ -75,6 +75,9 @@ class AdminAuthService:
                     token=token.token,
                     session_duration_minutes=240
                 )
+                slack_util = Slack()
+                slack_message = f"New portal Login (SSO): {resp.user.emails[0].email}"
+                slack_util.send_message(slack_message, "#portal-login")
             # Else do magic link
             else:
                 resp = self.client.magic_links.authenticate(
