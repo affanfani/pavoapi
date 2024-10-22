@@ -1,5 +1,7 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from app.utils.aws import generate_presigned_url
+from app.models.accepted_quotes import AcceptedQuote
 import ast
 from app.schemas.application import (
     AdminApplicationResponseDTO,
@@ -22,7 +24,8 @@ from app.schemas.application import (
     AdminExternalIdentifier,
     AdminAcceptIdentifier,
     AdminUpdateQuoteStatusDTO,
-    AdminPaymentIdDTO
+    AdminPaymentIdDTO,
+    AdminFileIdDTO
 )
 from fastapi import HTTPException
 from app.utils.pavo_api import PavoAPI
@@ -353,6 +356,22 @@ class ApplicationService:
         else:
             PaymentDTO = AdminPaymentIdDTO(payment_data=None)
 
+        # fetching the files of quote accepted
+        accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == applications[0].application_uid,
+                                                            AcceptedQuote.pfa_signed == 1).first()
+        if accepted_quote:
+            filename = f"FinanceAgreement_{accepted_quote.quote_uid}_signed.pdf"
+            presigned_url = await generate_presigned_url(filename)
+
+            file_dto = AdminFileIdDTO(
+            name=filename,
+            created_at=accepted_quote.created_at,
+            url=presigned_url
+        )
+        else:
+            presigned_url = None
+            file_dto = None
+
         policies = []
         quotes = []
 
@@ -453,6 +472,7 @@ class ApplicationService:
             insured=insured,
             policies=policies,
             quotes=quotes,
+            file=file_dto,
             payments=PaymentDTO,
             application_status=applications[0].application_status,
             status_created_at=applications[0].status_created_at,
@@ -595,3 +615,14 @@ class ApplicationService:
             raise HTTPException(status_code=500, detail=f"Error updating quote status: {str(e)}")
 
         return AdminUpdateQuoteStatusDTO(status=new_status)
+
+
+
+
+        # accepted_quote = db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == self.application_uid).first()
+        # 
+# pfa_file_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote.quote_uid+".pdf"
+#         if os.path.exists(pfa_file_path) and os.path.isfile(pfa_file_path):
+#             os.remove(pfa_file_path)
+
+#         download_file(document_url, pfa_file_path)
