@@ -15,7 +15,7 @@ class LedgerService:
         
     async def get_ledger_data(self):
         # URL for getting ledgers
-        url = f"/ledger/?agency_id={self.agency_uid}&application_uid={self.application_uid}"
+        url = f"/ledger?agency_id={self.agency_uid}&application_uid={self.application_uid}"
 
         # Make the GET request
         response = self.api.make_request("GET", url)
