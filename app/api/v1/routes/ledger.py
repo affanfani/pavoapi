@@ -7,7 +7,7 @@ from app.db.database import session_scope
 from app.core.middleware.oauth import agency_admin_middleware
 router = APIRouter()
 
-@router.get("/")
+@router.get("")
 async def get_ledger(
      agency_id: str = Query(...),
     application_uid: str = Query(None),  
