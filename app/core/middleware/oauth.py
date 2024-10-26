@@ -11,14 +11,15 @@ from app.models.user_tokens import UserToken
 from app.models.users import User
 from app.models.user_roles import UserRole
 from app.utils.exceptions import UnauthorizedException
-from app.utils.roles import ADMIN
+from app.utils.roles import ADMIN, AGENCY_ADMIN
 
 # We use this to extract the token from the request
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 class OAuthMiddleware:
-    def __init__(self):
+    def __init__(self, role_to_check=ADMIN):
         self = self
+        self.role_to_check = role_to_check
 
     async def __call__(self, token: str = Depends(oauth2_scheme)):
         
@@ -80,7 +81,7 @@ class OAuthMiddleware:
                     .all()
                 )
                 roles = [role.role_id for role in user_roles]
-                is_admin = ADMIN in roles
+                is_admin = self.role_to_check in roles
                 
                 if is_admin:
                     # Include roles in the response
@@ -127,4 +128,6 @@ class OAuthMiddleware:
             "email": email,
         }
 
+
 oauth_middleware = OAuthMiddleware()
+agency_admin_middleware = OAuthMiddleware(role_to_check=AGENCY_ADMIN)
