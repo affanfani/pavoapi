@@ -11,7 +11,7 @@ class FileService:
 
     async def upload_file(self, file: UploadFile):
         
-        response_upload = await upload_to_s3(file)
+        response_upload = await upload_to_s3(file, includeksuid=False)
 
         return response_upload
     

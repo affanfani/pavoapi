@@ -15,7 +15,7 @@ s3 = boto3.client('s3', region_name=os.environ.get("AWS_REGION", "us-east-1"))
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH", "/tmp/")
 
-async def upload_to_s3(file: UploadFile = File(...)):
+async def upload_to_s3(file: UploadFile = File(...), includeksuid: bool = True):
     file_name = file.filename
     contents = await file.read()
 
@@ -24,7 +24,12 @@ async def upload_to_s3(file: UploadFile = File(...)):
     file_name = '.'.join(file_name_array)
     file_key = KsuidMs()
     
-    put_key = file_name+"_"+str(file_key)+"."+extension
+    if includeksuid:
+        put_key = file_name+"_"+str(file_key)+"."+extension
+    else:
+        put_key = file_name+"."+extension
+    
+
     
     file_obj = BytesIO(contents)
     s3.upload_fileobj(
