@@ -5,6 +5,7 @@ from .base import BaseDTO
 # ===================================================================================================
     
 class UserResponseDTO(BaseDTO):
+    userId: Optional[int] = 0
     name: Optional[str] = ""
     email: str
     agencyUid: Optional[str] = ""

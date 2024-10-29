@@ -11,5 +11,6 @@ from app.models import (
     user_tokens,
     signatures,
     accepted_quotes,
+    claims
 )
 
