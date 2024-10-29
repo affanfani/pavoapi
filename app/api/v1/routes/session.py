@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 import os
 
@@ -38,7 +39,8 @@ async def check_session(
         )
         .first()
     )
-    print(user)
+
+    print(user.id)
 
     signature_file = ""
     if user:
@@ -46,9 +48,14 @@ async def check_session(
         if signature:
             signature_file = signature.signature_file
     
+    print(user.id)
+    
     userDTO = UserResponseDTO(
+        userId=user.id,
         email=session_data.email,
     )
+
+    print(userDTO)
 
     if user:
         isApproved = False
