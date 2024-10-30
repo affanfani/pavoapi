@@ -14,7 +14,7 @@ from app.utils.roles import CLAIMS_ADMIN
 class ClaimAuthService:
     
     def __init__(self):
-        print("dashboard AuthService initialized")
+        print("claim AuthService initialized")
         print("STYTCH_PROJECT_ID: ", os.environ.get("STYTCH_PROJECT_ID"))
         print("STYTCH_SECRET: ", os.environ.get("STYTCH_SECRET"))
         print("ENV: ", os.getenv("ENV"))

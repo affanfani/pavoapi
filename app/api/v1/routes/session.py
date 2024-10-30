@@ -40,8 +40,6 @@ async def check_session(
         .first()
     )
 
-    print(user.id)
-
     signature_file = ""
     if user:
         signature = db.query(Signature).filter(Signature.email == session_data.email).first()
@@ -66,8 +64,12 @@ async def check_session(
         
         isAdmin = False
         for role_user in user.role_users:
-            role = role_user.role
-            isAdmin = True if role.id == AGENCY_ADMIN else False
+            if role_user.role.id == 'ADMIN':
+                isAdmin = True
+                break
+            if role_user.role.id == 'AGENCY_ADMIN':
+                isAdmin = True
+                break
         
         accountExists = True
         userDTO.name = user.name
