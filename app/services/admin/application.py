@@ -617,12 +617,23 @@ class ApplicationService:
         return AdminUpdateQuoteStatusDTO(status=new_status)
 
 
+    async def void_application(self, application_id: int):
+        print("reaching here")
+        url = "/applications/status/"
 
-
-        # accepted_quote = db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == self.application_uid).first()
-        # 
-# pfa_file_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote.quote_uid+".pdf"
-#         if os.path.exists(pfa_file_path) and os.path.isfile(pfa_file_path):
-#             os.remove(pfa_file_path)
-
-#         download_file(document_url, pfa_file_path)
+        body_data = {
+            "uid": str(application_id),
+            "status": "voided",
+        }
+        try:
+            # Make the API request to update the application status
+            response = await self.api.make_request("PATCH", url, body_data=body_data)
+            print("API response:", response)
+            
+            if response.status_code == 204:
+                return {"message": "success"}
+            else:
+                return {"message": "fail", "details": response.text}
+        
+        except Exception as e:
+            return {"message": "fail", "error": str(e)}
