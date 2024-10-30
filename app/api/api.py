@@ -25,6 +25,7 @@ from .v1.routes.admin import(
 from .v1.routes.claims import( 
     auth as claims_auth,
     claims,
+    session as claims_session
 )
 
 
@@ -65,3 +66,4 @@ router_v1_secured.include_router(admin_carriers.router, prefix="/admin/carriers"
 # =============================================================================
 router_v1_public.include_router(claims_auth.router, prefix="/claims", tags=["auth"])
 router_v1_secured.include_router(claims.router, prefix="/claims/claims", tags=["claims"])
+router_v1_secured.include_router(claims_session.router, prefix="/claims/session", tags=["session"])
