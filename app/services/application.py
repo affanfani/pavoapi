@@ -22,7 +22,7 @@ from app.utils.exceptions import PassthroughException
 from app.utils.pavo_api import PavoAPI
 from app.utils.airtable import AirTable
 from app.utils.slack import Slack
-from app.utils.aws import download_from_s3, upload_file,generate_presigned_url
+from app.utils.aws import download_from_s3, upload_file, generate_presigned_url
 
 class ApplicationService:
     
@@ -191,7 +191,7 @@ class ApplicationService:
         }
 
         # Make the GET request
-        response =  self.api.make_request("POST", url, body_data)
+        response = self.api.make_request("POST", url, body_data)
 
         print(f"Response: {response.status_code}")
         if response.status_code == 204:
@@ -213,14 +213,12 @@ class ApplicationService:
             self.db.commit()
 
             if(body_data["application_status"] == "pendingApproval"):
-                message_body ="Please find a signed PFA for activation. The agent confirmed the down payment was collected"
+                message_body = "Please find a signed PFA for activation. The agent confirmed the down payment was collected"
                 email_service = EmailServicePfa()
 
                 presigned_url =  await generate_presigned_url("FinanceAgreement_" + quote_uid + "_signed.pdf")
 
-                print("-------->221 line",presigned_url)
-
-                await email_service.send_signed_pfa_email(application_uid,quote_uid,message_body,presigned_url)
+                await email_service.send_signed_pfa_email(application_uid, quote_uid, message_body, presigned_url)
 
             return response
         else:
@@ -340,15 +338,10 @@ class ApplicationService:
         quote = application["quotes"][0]
         provider_short_name = quote["providerShortName"]
         document_url = quote["pfa"]
-        ROOT_PATH =  os.getcwd()
-        LOCAL_FILE_PATH = os.path.join(ROOT_PATH, os.environ.get("LOCAL_FILE_PATH", "tmp\\"))
-        pfa_file_path =LOCAL_FILE_PATH +"FinanceAgreement_"+accepted_quote.quote_uid+".pdf"
-        print("----->pfa signed 346",pfa_file_path)
+        pfa_file_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote.quote_uid+".pdf"
         if os.path.exists(pfa_file_path) and os.path.isfile(pfa_file_path):
             os.remove(pfa_file_path)
-        print("_____calling down;load file")
-        down_file = download_file(document_url, pfa_file_path)
-        print("--------after dowload file", down_file)
+        download_file(document_url, pfa_file_path)
         
         broker_signature = self.db.query(Signature).filter(Signature.id == accepted_quote.broker_signature_id).first()
         insured_signature = self.db.query(Signature).filter(Signature.id == accepted_quote.insured_signature_id).first()
@@ -399,7 +392,6 @@ class ApplicationService:
             (80, 25),  
             (80, 25)   
         ]
-        
         merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
 
         # upload merged file to S3 bucket
@@ -411,7 +403,7 @@ class ApplicationService:
     def resize_image(self, image_path, output_size):
         image = Image.open(image_path)
         image = image.resize(output_size, Image.LANCZOS)
-        resized_image_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "tmp\\"), f"{os.path.basename(image_path)}")
+        resized_image_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "/tmp/"), f"resized_{os.path.basename(image_path)}")
         image.save(resized_image_path)
         
         return resized_image_path
@@ -704,8 +696,6 @@ def get_policy_by_lob(policies, lob_uid):
         return None
 
 def download_file(url, save_path):
-    print("----->url", url)
-    print("------savepath", save_path)
     with requests.get(url, stream=True) as r:
         r.raise_for_status()
         with open(save_path, "wb") as f:

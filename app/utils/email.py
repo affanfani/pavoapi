@@ -17,14 +17,12 @@ class EmailQueue:
             self.queue_url = f"https://sqs.{region}.amazonaws.com/{account_id}/{sqs_queue_name}"
         print(f"SQS_QUEUE_URL for {environment} env - {self.queue_url}")
 
-        self.client = boto3.client('sqs', region_name=os.environ.get("AWS_REGION","us-east-1"))
+        self.client = boto3.client('sqs', region_name=os.environ.get("AWS_REGION", "us-east-1"))
 
     def send_message(self, recipient, subject, body):
         try:
             message = {
-                # 'sender_email': "noreply@pavoinsure.com",
-
-                'sender_email' : "hassan@pavoinsure.com",
+                'sender_email': "noreply@pavoinsure.com",
                 'recipient_email': recipient,
                 'subject': subject,
                 'body_text': body

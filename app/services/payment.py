@@ -2,12 +2,8 @@ from app.schemas.payment import PaymentRequestDTO
 from app.utils.exceptions import PassthroughException
 from app.utils.pavo_api import PavoAPI
 from app.models.accepted_quotes import AcceptedQuote
-
 from app.services.email_service_pfa import EmailServicePfa
-
 from app.utils.aws import generate_presigned_url
-
-
 
 class PaymentService:
     
@@ -36,19 +32,14 @@ class PaymentService:
         url = "/payments/"
 
         body_data = payment.model_dump()
-        print("body_data",body_data)
-        
         # Make the POST request
         response = self.api.make_request("POST", url, body_data)
 
         if response.status_code == 200:
-    # Parse the response once
+            # Parse the response once
             response_data = response.json()
-    
             pfa_signed = response_data.get("pfa_signed")
             quote_uid = response_data.get("quote_uid")
-            print("pfa_signed",pfa_signed)
-            print("quote_uid",quote_uid)
 
             if pfa_signed: 
                 message_body = "Please find a signed PFA for activation."
