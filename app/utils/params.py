@@ -38,7 +38,7 @@ ENV_TO_LOG = [
 class ParameterHelper:
     def __init__(self):
         logger.info("init the ssm boto3 client")
-        self.ssm_client = boto3.client("ssm", region_name=os.environ.get("AWS_REGION"))
+        self.ssm_client = boto3.client("ssm", region_name=os.environ.get("AWS_REGION", "us-east-1"))
         self.env_variables = []
 
     def get_parameter_from_ssm(self, name):

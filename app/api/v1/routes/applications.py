@@ -123,10 +123,14 @@ async def send_link(
     subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
     # Send email if both name and email are available
     if name and email:
-        attachment_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote["uid"]+".pdf"
+        ROOT_PATH = os.path.dirname(os.path.abspath(__file__))
+        LOCAL_FILE_PATH = os.path.join(ROOT_PATH, "tmp")
+
+        attachment_path = LOCAL_FILE_PATH +"FinanceAgreement_"+accepted_quote["uid"]+".pdf"
         
         file_service = FileService()
         await file_service.get_file_from_url(accepted_quote["pfa"], attachment_path)
+        print("----->attachment", attachment_path)
         upload_file(attachment_path)
         
         presigned_url = await generate_presigned_url("FinanceAgreement_"+accepted_quote["uid"]+".pdf")
@@ -154,7 +158,7 @@ async def accept_quote(
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
-    return applicationService.accept_quote(application_uid, quote_uid, data, session_data)
+    return await applicationService.accept_quote(application_uid, quote_uid, data, session_data)
 
 
 @router.get("")

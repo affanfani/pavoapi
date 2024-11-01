@@ -18,9 +18,7 @@ async def create_payment(
     
     paymentService = PaymentService(payment.application_uid)
 
-    response = await paymentService.make_payment(payment)
-
-    return response.json()
+    return await paymentService.make_payment(payment)
 
 @router.get("/{application_uid}")
 async def get_payment_information(

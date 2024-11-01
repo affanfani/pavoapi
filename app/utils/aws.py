@@ -13,7 +13,11 @@ load_dotenv()
 s3 = boto3.client('s3', region_name=os.environ.get("AWS_REGION", "us-east-1"))
 
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
-LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH", "/tmp/")
+
+# ROOT_PATH = os.path.dirname(os.path.abspath(__file__))
+
+# Define a path to a temporary directory inside the project
+LOCAL_FILE_PATH = os.path.join("tmp")
 
 async def upload_to_s3(file: UploadFile = File(...)):
     file_name = file.filename
@@ -24,8 +28,12 @@ async def upload_to_s3(file: UploadFile = File(...)):
     file_name = '.'.join(file_name_array)
     file_key = KsuidMs()
     
-    put_key = file_name+"_"+str(file_key)+"."+extension
-    
+    if file_name.startswith("FinanceAgreement_"):
+        put_key = file_name+"."+extension
+    else:
+        put_key = file_name+"_"+str(file_key)+"."+extension
+
+    print("--->put key", put_key)
     file_obj = BytesIO(contents)
     s3.upload_fileobj(
         Fileobj=file_obj,
@@ -42,6 +50,7 @@ async def upload_to_s3(file: UploadFile = File(...)):
 
 def upload_file(file_path):
     file_name = file_path.split('/')[-1]
+    print("------> file_path", file_path)
     s3.upload_file(file_path, BUCKET_NAME, file_name)
     return f"Successfully uploaded {file_name} to {BUCKET_NAME}."
 
