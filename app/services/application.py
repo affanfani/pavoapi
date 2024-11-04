@@ -20,7 +20,7 @@ from app.utils.exceptions import PassthroughException
 from app.utils.pavo_api import PavoAPI
 from app.utils.airtable import AirTable
 from app.utils.slack import Slack
-from app.utils.aws import download_from_s3, upload_file
+from app.utils.aws import download_from_s3, upload_file, generate_presigned_url
 
 class ApplicationService:
     
@@ -139,7 +139,7 @@ class ApplicationService:
     # Get detail of an application
     # ==============================================================================
     
-    def get_application(self, application_uid: str):
+    async def get_application(self, application_uid: str):
         
         url = "/applications/" + application_uid + "/"
 
@@ -147,9 +147,12 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
+            quote_uid = self.db.query(AcceptedQuote.quote_uid).filter(AcceptedQuote.application_uid == application_uid).first()
+            pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
             data = response.json()
 
             response_data = self.modify_application_response(data)
+            response_data["pfa_signed"] = pfa_signed
 
             return response_data
         else:
