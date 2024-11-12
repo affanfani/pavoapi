@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Any
 from pydantic import field_validator, model_validator
 from pydantic_extra_types.payment import PaymentCardNumber
 from .base import BaseDTO
@@ -67,6 +67,47 @@ class PaymentRequestDTO(BaseDTO):
             raise ValueError('Bank account details must be provided for bank account payments.')
 
         return values
+    
+class payeeDTO(BaseDTO):
+    payment_type: str
+    category: str
+    transaction: str
+    transaction_type: str
+    company_name: str
+    contact_name: str
+    contact_email: str
+    phone_number: str
+    
+class policyHolderAddressDTO(BaseDTO):
+    address1: str
+    city: str
+    state: str
+    zip_code: str
+
+class policyHolderDTO(BaseDTO):
+    name_insured: str
+    policy_number: str
+    carrier_name: str
+    coverage_type: str
+    address: policyHolderAddressDTO
+    email: str
+    effective_date: str
+    description: Optional[str] = None
+
+class paymentDetailsDTO(BaseDTO):
+    accounting_number: str
+    memo: str
+    payment_amount: int
+    due_date: str
+    statement: str
+
+class makePaymentRequestDTO(BaseDTO):
+    payee_data: payeeDTO
+    policy_holder_data: policyHolderDTO
+    payment_details: paymentDetailsDTO
 
 # RESPONSE SCHEMAS
 # ===================================================================================================
+
+class createPaymentResponseDTO(BaseDTO):
+    payment_uid: str

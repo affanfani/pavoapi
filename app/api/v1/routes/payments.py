@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from fastapi import APIRouter, Depends, Body, Query
 from app.core.middleware.oauth import oauth_middleware
 
-from app.schemas.payment import PaymentRequestDTO
+from app.schemas.payment import PaymentRequestDTO, makePaymentRequestDTO, createPaymentResponseDTO  
 from app.services.payment import PaymentService
 from app.db.database import session_scope
 from sqlalchemy.orm import Session
@@ -21,6 +21,19 @@ async def create_payment(
     response = await paymentService.make_payment(payment)
 
     return response.json()
+
+@router.post("/create")
+async def make_payment(
+    payment: makePaymentRequestDTO,
+    db: Session = Depends(session_scope),
+) -> createPaymentResponseDTO:
+    print(f"recieved payment: {payment}")
+    
+    paymentService = PaymentService()
+
+    response = await paymentService.make_payment_api(payment, db)
+    
+    return response
 
 @router.get("/{application_uid}")
 async def get_payment_information(
