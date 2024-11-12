@@ -14,6 +14,8 @@ router = APIRouter()
 async def create_payment(
     payment: PaymentRequestDTO,
 ):
+    print(f"payment: {payment}")
+    
     paymentService = PaymentService(payment.application_uid)
 
     response = await paymentService.make_payment(payment)
