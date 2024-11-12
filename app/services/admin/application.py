@@ -1,5 +1,7 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from app.utils.aws import generate_presigned_url
+from app.models.accepted_quotes import AcceptedQuote
 import ast
 from app.schemas.application import (
     AdminApplicationResponseDTO,
@@ -22,7 +24,8 @@ from app.schemas.application import (
     AdminExternalIdentifier,
     AdminAcceptIdentifier,
     AdminUpdateQuoteStatusDTO,
-    AdminPaymentIdDTO
+    AdminPaymentIdDTO,
+    AdminFileIdDTO,
 )
 from fastapi import HTTPException
 from app.utils.pavo_api import PavoAPI
@@ -198,10 +201,9 @@ class ApplicationService:
             count=len(applications_list), applications=applications_list
         )
 
-
     async def get_application_by_id(self, application_id: int) -> AdminApplicationDTO:
         # Query to get application, policy, and insured details
-        query_applications: str = '''
+        query_applications: str = """
             WITH latest_status AS (
                 SELECT 
                     application_id, 
@@ -303,16 +305,18 @@ class ApplicationService:
                 a.id = :application_id
                 AND a.deleted_at IS NULL
                 AND EXISTS (SELECT 1 FROM application_statuses WHERE application_id = a.id)
-        '''
+        """
 
-        result = self.db.execute(text(query_applications), {"application_id": application_id})
+        result = self.db.execute(
+            text(query_applications), {"application_id": application_id}
+        )
         applications = result.mappings().fetchall()
 
         if not applications:
             raise HTTPException(status_code=404, detail="Application not found")
 
         # Query to get quote details
-        query_quote: str = '''
+        query_quote: str = """
             SELECT
                 qt.quote_uid,
                 qt.quote_id,
@@ -337,9 +341,11 @@ class ApplicationService:
             WHERE 
                 qt.application_id = :application_id
                 AND qt.deleted_at IS NULL
-        '''
+        """
 
-        quote_result = self.db.execute(text(query_quote), {"application_id": application_id})
+        quote_result = self.db.execute(
+            text(query_quote), {"application_id": application_id}
+        )
         quotes_data = quote_result.mappings().fetchall()
 
         # Fetch payment details
@@ -353,19 +359,55 @@ class ApplicationService:
         else:
             PaymentDTO = AdminPaymentIdDTO(payment_data=None)
 
+        # fetching the files of quote accepted
+        accepted_quote = (
+            self.db.query(AcceptedQuote)
+            .filter(AcceptedQuote.application_uid == applications[0].application_uid)
+            .first()
+        )
+        if accepted_quote:
+            filename = f"FinanceAgreement_{accepted_quote.quote_uid}_signed.pdf"
+            presigned_url = await generate_presigned_url(filename)
+
+            file_dto = AdminFileIdDTO(
+                name=filename, created_at=accepted_quote.created_at, url=presigned_url
+            )
+        else:
+            presigned_url = None
+            file_dto = None
+
         policies = []
         quotes = []
 
         # Handling policies and fees
         for app in applications:
-            if app.policy_uid and not any(p.policy_uid == app.policy_uid for p in policies):
-                carrier = AdminCarrierIdDTO(uid=app.carrier_uid, name=app.carrier_name) if app.carrier_uid else None
-                line_of_business = AdminLineOfBusinessIdDTO(uid=app.line_of_business_uid, name=app.line_of_business_name) if app.line_of_business_uid else None
-                intermediary = AdminIntermediaryIdDTO(uid=app.intermediary_uid, name=app.intermediary_name) if app.intermediary_uid else None
+            if app.policy_uid and not any(
+                p.policy_uid == app.policy_uid for p in policies
+            ):
+                carrier = (
+                    AdminCarrierIdDTO(uid=app.carrier_uid, name=app.carrier_name)
+                    if app.carrier_uid
+                    else None
+                )
+                line_of_business = (
+                    AdminLineOfBusinessIdDTO(
+                        uid=app.line_of_business_uid, name=app.line_of_business_name
+                    )
+                    if app.line_of_business_uid
+                    else None
+                )
+                intermediary = (
+                    AdminIntermediaryIdDTO(
+                        uid=app.intermediary_uid, name=app.intermediary_name
+                    )
+                    if app.intermediary_uid
+                    else None
+                )
 
                 fees = [
                     AdminFeeDTO(fee_type_name=f.fee_type_name, fee_amount=f.fee_amount)
-                    for f in applications if f.policy_uid == app.policy_uid
+                    for f in applications
+                    if f.policy_uid == app.policy_uid
                 ]
 
                 policy = AdminPolicyIdDTO(
@@ -386,7 +428,7 @@ class ApplicationService:
                     auditable_policy=app.auditable_policy,
                     created_at=app.created_at,
                     updated_at=app.updated_at,
-                    fees=fees
+                    fees=fees,
                 )
                 policies.append(policy)
 
@@ -396,7 +438,9 @@ class ApplicationService:
                 quote = AdminQuoteIdDTO(
                     quote_uid=q.quote_uid,
                     quote_id=q.quote_id,
-                    provider=AdminProviderIdDTO(uid=q.provider_uid, name=q.provider_name),
+                    provider=AdminProviderIdDTO(
+                        uid=q.provider_uid, name=q.provider_name
+                    ),
                     external_identifiers=q.external_identifiers,
                     apr=q.apr,
                     interest_rate=q.interest_rate,
@@ -408,7 +452,7 @@ class ApplicationService:
                     number_of_payments=q.number_of_payments,
                     first_payment_due=q.first_payment_due,
                     quote_url=q.quote_url,
-                    status=q.quote_status
+                    status=q.quote_status,
                 )
                 quotes.append(quote)
 
@@ -429,8 +473,8 @@ class ApplicationService:
                 zip=applications[0].business_zip,
                 city=applications[0].business_city,
                 state=applications[0].business_state,
-                country=applications[0].business_country
-            )
+                country=applications[0].business_country,
+            ),
         )
 
         # Create the AdminApplicationDTO
@@ -453,6 +497,7 @@ class ApplicationService:
             insured=insured,
             policies=policies,
             quotes=quotes,
+            file=file_dto,
             payments=PaymentDTO,
             application_status=applications[0].application_status,
             status_created_at=applications[0].status_created_at,
@@ -461,9 +506,9 @@ class ApplicationService:
 
         return response_dto
 
-
-
-    async def update_application_status(self, application_id: int, account_number: str) -> AdminAcceptIdentifier:
+    async def update_application_status(
+        self, application_id: int, account_number: str
+    ) -> AdminAcceptIdentifier:
         url = "/applications/status/"
 
         body_data = {
@@ -478,56 +523,70 @@ class ApplicationService:
             raise HTTPException(status_code=400, detail="Account number is required.")
 
         # Fetch the external_identifiers for the application_id where status is 'accepted'
-        query = '''
+        query = """
         SELECT external_identifiers
         FROM quotes
         WHERE application_id = :application_id
         AND status = 'accepted'
         AND deleted_at IS NULL;
-        '''
+        """
 
         result = self.db.execute(text(query), {"application_id": application_id})
         external_identifier = None
         for row in result:
-            external_identifier = ast.literal_eval(row[0])  
+            external_identifier = ast.literal_eval(row[0])
 
         if external_identifier is None:
-            raise HTTPException(status_code=404, detail="No accepted quote found for this application.")
+            raise HTTPException(
+                status_code=404, detail="No accepted quote found for this application."
+            )
 
         # Update the external_identifiers with the new account number
-        external_identifier['account_number'] = account_number
+        external_identifier["account_number"] = account_number
 
         # Convert the updated external_identifiers back to a string format for storage
         updated_external_identifiers = str(external_identifier)
 
         # SQL query to update the external_identifiers in the quotes table
-        update_query = '''
+        update_query = """
         UPDATE quotes
         SET external_identifiers = :updated_external_identifiers
         WHERE application_id = :application_id
         AND status = 'accepted';
-        '''
+        """
         try:
             self.db.execute(
                 text(update_query),
-                {"updated_external_identifiers": updated_external_identifiers, "application_id": application_id}
+                {
+                    "updated_external_identifiers": updated_external_identifiers,
+                    "application_id": application_id,
+                },
             )
             self.db.commit()  # Commit the transaction to save changes
         except Exception:
             self.db.rollback()  # Rollback in case of an error
-            raise HTTPException(status_code=500, detail="Error updating external identifiers.")
+            raise HTTPException(
+                status_code=500, detail="Error updating external identifiers."
+            )
 
         # Prepare the response DTO
         admin_update_application = AdminUpdateApplication(account_number=account_number)
-        admin_external_identifier = AdminExternalIdentifier(import_id=external_identifier.get('import_id'), QuoteNumber=external_identifier.get('QuoteNumber'))
-        admin_accept_identifier = AdminAcceptIdentifier(admin_update_application=admin_update_application, admin_external_identifier=admin_external_identifier)
+        admin_external_identifier = AdminExternalIdentifier(
+            import_id=external_identifier.get("import_id"),
+            QuoteNumber=external_identifier.get("QuoteNumber"),
+        )
+        admin_accept_identifier = AdminAcceptIdentifier(
+            admin_update_application=admin_update_application,
+            admin_external_identifier=admin_external_identifier,
+        )
 
         return admin_accept_identifier
-    
 
-    async def application_quote_status_update(self, application_id: int, quote_uid: str, new_status: str) -> AdminUpdateQuoteStatusDTO:
+    async def application_quote_status_update(
+        self, application_id: int, quote_uid: str, new_status: str
+    ) -> AdminUpdateQuoteStatusDTO:
         # Fetch the current statuses for all quotes for the given application
-        query: str = '''
+        query: str = """
         SELECT 
             quote_uid,
             status
@@ -536,10 +595,10 @@ class ApplicationService:
         WHERE 
             application_id = :application_id
             AND deleted_at IS NULL
-        '''
-        
+        """
+
         result = self.db.execute(text(query), {"application_id": application_id})
-        
+
         accepted_count = 0
         selected_count = 0
         current_quote_status = None
@@ -550,34 +609,46 @@ class ApplicationService:
             if current_quote_uid == quote_uid:
                 current_quote_status = status
 
-            if status == 'accepted':
+            if status == "accepted":
                 accepted_count += 1
-            if status == 'selected':
+            if status == "selected":
                 selected_count += 1
 
         # Prevent update if the quote is already in the target status
         if current_quote_status == new_status:
-            raise HTTPException(status_code=400, detail=f"Quote is already in '{new_status}' status.")
+            raise HTTPException(
+                status_code=400, detail=f"Quote is already in '{new_status}' status."
+            )
 
         # Check for maximum of 3 quotes in "selected" status or 1 accepted + 2 selected quotes
-        if current_quote_status == 'created' and ((accepted_count == 1 and selected_count == 2) or selected_count >= 3):
-            if new_status == 'accepted':
-                raise HTTPException(status_code=400, detail="Only one quote can be accepted.")
-            elif new_status == 'selected':
-                raise HTTPException(status_code=400, detail="No more quotes can be selected.")
+        if current_quote_status == "created" and (
+            (accepted_count == 1 and selected_count == 2) or selected_count >= 3
+        ):
+            if new_status == "accepted":
+                raise HTTPException(
+                    status_code=400, detail="Only one quote can be accepted."
+                )
+            elif new_status == "selected":
+                raise HTTPException(
+                    status_code=400, detail="No more quotes can be selected."
+                )
 
         # Check if the update violates the 'accepted' constraint
-        if new_status == 'accepted':
-            if accepted_count > 0 and current_quote_status == 'selected':
-                raise HTTPException(status_code=400, detail="Only one quote can be accepted.")
-            
+        if new_status == "accepted":
+            if accepted_count > 0 and current_quote_status == "selected":
+                raise HTTPException(
+                    status_code=400, detail="Only one quote can be accepted."
+                )
+
         # Check for maximum of 3 quotes in "selected" status
-        if new_status == 'selected':
+        if new_status == "selected":
             if selected_count >= 3:
-                raise HTTPException(status_code=400, detail="No more quotes can be selected.")
+                raise HTTPException(
+                    status_code=400, detail="No more quotes can be selected."
+                )
 
         # Proceed to update the quote status
-        update_quote: str = '''
+        update_quote: str = """
         UPDATE quotes
         SET 
             status = :new_status,
@@ -585,13 +656,22 @@ class ApplicationService:
         WHERE 
             quote_uid = :quote_uid
             AND application_id = :application_id
-        '''
-        
+        """
+
         try:
-            self.db.execute(text(update_quote), {"new_status": new_status, "quote_uid": quote_uid, "application_id": application_id})
+            self.db.execute(
+                text(update_quote),
+                {
+                    "new_status": new_status,
+                    "quote_uid": quote_uid,
+                    "application_id": application_id,
+                },
+            )
             self.db.commit()
         except Exception as e:
             self.db.rollback()
-            raise HTTPException(status_code=500, detail=f"Error updating quote status: {str(e)}")
+            raise HTTPException(
+                status_code=500, detail=f"Error updating quote status: {str(e)}"
+            )
 
         return AdminUpdateQuoteStatusDTO(status=new_status)
