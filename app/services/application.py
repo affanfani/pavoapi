@@ -148,7 +148,10 @@ class ApplicationService:
 
         if response.status_code == 200:
             quote_uid = self.db.query(AcceptedQuote.quote_uid).filter(AcceptedQuote.application_uid == application_uid).first()
-            pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
+            if quote_uid:
+                pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
+            else:
+                pfa_signed = None
             data = response.json()
 
             response_data = self.modify_application_response(data)
