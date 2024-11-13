@@ -387,8 +387,11 @@ class ApplicationService:
         
         merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
 
-        # upload merged file to S3 bucket
-        upload_file(merged_pdf_path)
+        """
+        upload merged file to S3 bucket inside signed_finance_agreements folder - 
+        Example S3URI: s3://S3_BUCKET_NAME/signed_finance_agreements/FinanceAgreement_......signed_....pdf
+        """
+        upload_file(f"signed_finance_agreements/{os.path.basename(merged_pdf_path)}")
 
         # remove local files
         os.remove(pfa_file_path)
