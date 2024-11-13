@@ -27,13 +27,24 @@ async def make_payment(
     payment: makePaymentRequestDTO,
     db: Session = Depends(session_scope),
 ) -> createPaymentResponseDTO:
-    print(f"recieved payment: {payment}")
     
     paymentService = PaymentService()
 
     response = await paymentService.make_payment_api(payment, db)
     
     return response
+
+@router.get("/all/")
+async def get_payments(
+    agency_uid: str,
+    db: Session = Depends(session_scope)
+):
+    paymentService = PaymentService()
+    
+    response = await paymentService.get_payments(agency_uid, db)
+    
+    return response
+
 
 @router.get("/{application_uid}")
 async def get_payment_information(
