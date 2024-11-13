@@ -105,6 +105,7 @@ class makePaymentRequestDTO(BaseDTO):
     payee_data: payeeDTO
     policy_holder_data: policyHolderDTO
     payment_details: paymentDetailsDTO
+    agency_uid: str
 
 # RESPONSE SCHEMAS
 # ===================================================================================================

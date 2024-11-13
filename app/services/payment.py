@@ -27,7 +27,11 @@ class PaymentService:
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
-    
+        
+    async def get_payments(self, agency_uid, db):
+        payments = db.query(Payment).filter(Payment.agency_uid == agency_uid).all()
+        return payments
+ 
     async def make_payment(self, payment: PaymentRequestDTO):
         url = "/payments/"
 
@@ -46,6 +50,7 @@ class PaymentService:
         payment_uid = generate_uid("pay")
         payment_attributes = {
             'payment_uid': payment_uid,
+            'agency_uid': payment.agency_uid,
             'payment_type': payment.payee_data.payment_type,
             'category': payment.payee_data.category,
             'transaction': payment.payee_data.transaction,

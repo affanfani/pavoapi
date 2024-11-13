@@ -24,6 +24,7 @@ def upgrade() -> None:
         'payments',
         sa.Column('id', sa.Integer, primary_key=True, autoincrement=True, nullable=False),
         sa.Column('payment_uid', sa.String(length=50), nullable=False),
+        sa.Column('agency_uid', sa.String(length=35), nullable=False),
         sa.Column('status', sa.String(length=10), nullable=False, server_default='created'),
         sa.Column('payment_type', sa.String(length=50), nullable=False),
         sa.Column('category', sa.String(length=50), nullable=False),

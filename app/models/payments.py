@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, Integer, func, sql
+from sqlalchemy import Column, String, DateTime, Integer, func
 
 from app.db.base import Base
 
@@ -8,6 +8,7 @@ class Payment(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True, nullable=False)
     payment_uid = Column(String(50), nullable=False)
+    agency_uid = Column(String(35), nullable=False)
     status = Column(String(10), nullable=False, default='created')
     payment_type = Column(String(50), nullable=False)
     category = Column(String(50), nullable=False)
