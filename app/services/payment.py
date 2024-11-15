@@ -1,4 +1,6 @@
-from app.schemas.payment import PaymentRequestDTO, makePaymentRequestDTO
+from datetime import datetime
+import random
+from app.schemas.payment import AccountDetailsResponseDTO, PayeeResponseDTO, PaymentRequestDTO, PaymentResponseDTO, PolicyHolderResponseDTO, makePaymentRequestDTO, postPaymentRequestDTO
 from app.utils.exceptions import PassthroughException
 from app.utils.pavo_api import PavoAPI
 from app.models.accepted_quotes import AcceptedQuote
@@ -12,6 +14,73 @@ class PaymentService:
         self.application_uid = application_uid
         self.api = PavoAPI()
 
+    async def get_payment(self, payment_uid, db):
+        payment = db.query(Payment).filter(Payment.payment_uid == payment_uid).first()
+
+        payee_dto = PayeeResponseDTO(
+            payment_type=payment.payment_type,
+            category=payment.category,
+            transaction=payment.transaction,
+            transaction_type=payment.transaction_type,
+            company_name=payment.company_name,
+            contact_name=payment.contact_name,
+            contact_email=payment.contact_email,
+            phone_number=payment.phone_number
+        )
+
+        policy_holder_dto = PolicyHolderResponseDTO(
+            insured_name=payment.insured_name,
+            policy_number=payment.policy_number,
+            carrier_name=payment.carrier_name,
+            coverage_type=payment.coverage_type,
+            address=payment.policy_holder_address,
+            city=payment.policy_holder_city,
+            state=payment.policy_holder_state,
+            zip=payment.policy_holder_zip_code,
+            email=payment.policy_holder_email,
+            effective_date=payment.policy_effective_date
+        )
+
+        account_details_dto = AccountDetailsResponseDTO(
+            accounting_number=payment.account_number,
+            memo=payment.memo,
+            payment_amount=payment.payment_amount,
+            due_date=payment.due_date,
+            statement_path=payment.statement_path
+        )
+
+        return PaymentResponseDTO(
+            payment_uid=payment.payment_uid,
+            agency_uid=payment.agency_uid,
+            status=payment.status,
+            payee=payee_dto,
+            policy_holder=policy_holder_dto,
+            description=payment.payment_description,
+            account_details=account_details_dto
+        )
+
+    async def post_payment(self, payment: postPaymentRequestDTO, db):
+        print("Payment object: ", payment)
+
+        payment_uid = payment.payment_uid
+        payment_record = db.query(Payment).filter(Payment.payment_uid == payment_uid).first()
+
+        payment_record.payment_date = datetime.now()
+        if payment.payment_method == "CC":
+            payment_record.payment_method = "cc"
+            payment_record.payment_fees = float(payment_record.payment_amount) * 0.03
+        elif payment.payment_method == "ACH":
+            payment_record.payment_method = "ach"
+            payment_record.payment_fees = 5
+        payment_record.payment_transaction_id = random.randint(100000, 999999)
+        payment_record.payment_token_id = generate_uid("")
+
+        payment_record.status = "completed"
+
+        db.commit()  
+
+        return True
+    
     async def get_payment_information(self, custom_amount, db):
         url = "/payments/" + self.application_uid + f"?custom_amount={custom_amount}"
 
