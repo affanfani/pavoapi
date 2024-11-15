@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, Integer, func
+from sqlalchemy import DECIMAL, Column, String, DateTime, Integer, func
 
 from app.db.base import Base
 
@@ -30,10 +30,15 @@ class Payment(Base):
     policy_effective_date = Column(String(50), nullable=False)
     payment_description = Column(String(100), nullable=True)
     account_number = Column(String(30), nullable=False)
-    memo = Column(String(50), nullable=False)
-    payment_amount = Column(Integer, nullable=False)
+    memo = Column(String(50), nullable=True)
+    payment_amount = Column(DECIMAL(10,2), nullable=False)
     due_date = Column(String(50), nullable=False)
     statement_path = Column(String(2000), nullable=False)
+    payment_date = Column(DateTime, nullable=True)
+    payment_method = Column(String(50), nullable=True)
+    payment_fees = Column(DECIMAL(10,2), nullable=True)
+    payment_transaction_id = Column(Integer, nullable=True)
+    payment_token_id = Column(String(35), nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)

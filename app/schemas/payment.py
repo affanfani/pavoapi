@@ -107,8 +107,53 @@ class makePaymentRequestDTO(BaseDTO):
     payment_details: paymentDetailsDTO
     agency_uid: str
 
+class postPaymentRequestDTO(BaseDTO):
+    payment_uid: str
+    payment_method: str
+    credit_card: Optional[CreditCardDTO] = None
+    bank_account: Optional[BankAccountDTO] = None
+    notes: Optional[str] = None
+    
 # RESPONSE SCHEMAS
 # ===================================================================================================
 
 class createPaymentResponseDTO(BaseDTO):
     payment_uid: str
+
+class PayeeResponseDTO(BaseDTO):
+    payment_type: str
+    category: str
+    transaction: str
+    transaction_type: str
+    company_name: str
+    contact_name: str
+    contact_email: str
+    phone_number: str
+
+class PolicyHolderResponseDTO(BaseDTO):
+    insured_name: str
+    policy_number: str
+    carrier_name: str
+    coverage_type: str
+    address: str
+    city: str
+    state: str
+    zip: str
+    email: str
+    effective_date: str
+
+class AccountDetailsResponseDTO(BaseDTO):
+    accounting_number: str
+    memo: str
+    payment_amount: int
+    due_date: str
+    statement_path: str
+class PaymentResponseDTO(BaseDTO):
+    payment_uid: str
+    agency_uid: str
+    status: str
+    payee: PayeeResponseDTO
+    policy_holder: PolicyHolderResponseDTO
+    description: Optional[str] = None
+    account_details: AccountDetailsResponseDTO
+    
