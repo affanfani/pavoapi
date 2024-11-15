@@ -97,7 +97,7 @@ class policyHolderDTO(BaseDTO):
 class paymentDetailsDTO(BaseDTO):
     accounting_number: str
     memo: str
-    payment_amount: int
+    payment_amount: float
     due_date: str
     statement: str
 
@@ -145,7 +145,7 @@ class PolicyHolderResponseDTO(BaseDTO):
 class AccountDetailsResponseDTO(BaseDTO):
     accounting_number: str
     memo: str
-    payment_amount: int
+    payment_amount: float
     due_date: str
     statement_path: str
 class PaymentResponseDTO(BaseDTO):
