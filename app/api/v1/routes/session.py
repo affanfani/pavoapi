@@ -45,17 +45,13 @@ async def check_session(
         signature = db.query(Signature).filter(Signature.email == session_data.email).first()
         if signature:
             signature_file = signature.signature_file
-    
-    print(user.id)
-    
-    userDTO = UserResponseDTO(
-        userId=user.id,
-        email=session_data.email,
-    )
-
-    print(userDTO)
 
     if user:
+        userDTO = UserResponseDTO(
+            userId=user.id,
+            email=session_data.email,
+        )
+        
         isApproved = False
         for agency_user in user.agency_users:
             agency = agency_user.agency
