@@ -46,11 +46,12 @@ async def check_session(
         if signature:
             signature_file = signature.signature_file
 
+    userDTO = UserResponseDTO(
+        email=session_data.email,
+    )
+
     if user:
-        userDTO = UserResponseDTO(
-            userId=user.id,
-            email=session_data.email,
-        )
+        userDTO.userId = user.id
         
         isApproved = False
         for agency_user in user.agency_users:
