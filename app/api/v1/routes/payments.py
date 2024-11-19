@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from fastapi import APIRouter, Depends, Body, Query
 from app.core.middleware.oauth import oauth_middleware
 
-from app.schemas.payment import PaymentRequestDTO
+from app.schemas.payment import PaymentRequestDTO, makePaymentRequestDTO, createPaymentResponseDTO, postPaymentRequestDTO  
 from app.services.payment import PaymentService
 from app.db.database import session_scope
 from sqlalchemy.orm import Session
@@ -21,6 +21,51 @@ async def create_payment(
     response = await paymentService.make_payment(payment)
 
     return response.json()
+
+@router.post("/create")
+async def make_payment(
+    payment: makePaymentRequestDTO,
+    db: Session = Depends(session_scope),
+) -> createPaymentResponseDTO:
+    
+    paymentService = PaymentService()
+
+    response = await paymentService.make_payment_api(payment, db)
+    
+    return response
+
+@router.get("/all/")
+async def get_payments(
+    agency_uid: str,
+    db: Session = Depends(session_scope)
+):
+    paymentService = PaymentService()
+    
+    response = await paymentService.get_payments(agency_uid, db)
+    
+    return response
+
+@router.post("/payment")
+async def post_payment(
+    payment: postPaymentRequestDTO,
+    db: Session = Depends(session_scope)
+):
+    paymentService = PaymentService()
+    
+    response = await paymentService.post_payment(payment, db)
+    
+    return response
+
+@router.get("/payment/{payment_uid}")
+async def get_payment(
+    payment_uid: str,
+    db: Session = Depends(session_scope)
+):
+    paymentService = PaymentService()
+    
+    response = await paymentService.get_payment(payment_uid, db)
+    
+    return response
 
 @router.get("/{application_uid}")
 async def get_payment_information(

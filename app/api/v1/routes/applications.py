@@ -54,7 +54,7 @@ async def get_application(
 ):
     applicationService = ApplicationService(db)
 
-    return applicationService.get_application(application_uid)
+    return await applicationService.get_application(application_uid)
 
 @router.post("/{application_uid}/endorsement")
 async def create_endorsement(

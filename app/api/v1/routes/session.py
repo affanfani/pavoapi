@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 import os
 
@@ -38,29 +39,37 @@ async def check_session(
         )
         .first()
     )
-    print(user)
 
     signature_file = ""
     if user:
         signature = db.query(Signature).filter(Signature.email == session_data.email).first()
         if signature:
             signature_file = signature.signature_file
-    
+
     userDTO = UserResponseDTO(
         email=session_data.email,
     )
 
     if user:
+        userDTO.userId = user.id
+        
         isApproved = False
         for agency_user in user.agency_users:
             agency = agency_user.agency
             isApproved = agency.approved
             userDTO.agencyUid = agency.agency_uid
+
+        print(user.role_users)
         
         isAdmin = False
         for role_user in user.role_users:
-            role = role_user.role
-            isAdmin = True if role.id == AGENCY_ADMIN else False
+            print(role_user.role.id)
+            if role_user.role.id == ADMIN:
+                isAdmin = True
+                break
+            if role_user.role.id == AGENCY_ADMIN:
+                isAdmin = True
+                break
         
         accountExists = True
         userDTO.name = user.name

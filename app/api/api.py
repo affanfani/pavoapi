@@ -22,6 +22,12 @@ from .v1.routes.admin import(
     carriers as admin_carriers
 )
 
+from .v1.routes.claims import( 
+    auth as claims_auth,
+    claims,
+    session as claims_session
+)
+
 
 oauth_middleware = OAuthMiddleware()
 def is_authenticated(authenticated: dict = Depends(oauth_middleware)):
@@ -48,10 +54,16 @@ router_v1_public.include_router(files.router, prefix="/files", tags=["files"])
 router_v1_public.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
 
 # Admin Routes
-#  =============================================================================
+# =============================================================================
 router_v1_public.include_router(admin_auth.router, prefix="/admin", tags=["admin", "auth"])
 router_v1_secured.include_router(admin_session.router, prefix="/admin/session", tags=["session", "admin"])
 router_v1_secured.include_router(admin_agencies.router, prefix="/admin/agencies", tags=["agencies", "admin"])
 router_v1_secured.include_router(admin_applications.router, prefix="/admin/applications", tags=["applications", "admin"])
 router_v1_secured.include_router(admin_intermediary.router, prefix="/admin/intermediaries", tags=["intermediaries", "admin"])
 router_v1_secured.include_router(admin_carriers.router, prefix="/admin/carriers", tags=["carriers", "admin"])
+
+# Claim Routes
+# =============================================================================
+router_v1_public.include_router(claims_auth.router, prefix="/claims", tags=["auth"])
+router_v1_secured.include_router(claims.router, prefix="/claims/claims", tags=["claims"])
+router_v1_secured.include_router(claims_session.router, prefix="/claims/session", tags=["session"])
