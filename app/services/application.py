@@ -106,6 +106,10 @@ class ApplicationService:
 
             recordData["applicationUID"] = application_uid
             recordData["response"] = response.text
+
+            slack_util = Slack()
+            slack_message = f"New Endorsement Created for application: {application_uid}"
+            slack_util.send_message(slack_message, "#portal-new-applications")
             
             airTable = AirTable("Endorsements")
             
