@@ -60,4 +60,4 @@ class SignatureService:
 
             # Trigger merging of the pdf with signatures
             application_service = ApplicationService(self.db)
-            application_service.complete_pfa(signature.application_uid)
+            await application_service.complete_pfa(signature.application_uid)
