@@ -1,6 +1,7 @@
 from app.models.agencies import Agency
 from app.models.users import User
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 from app.models.user_roles import UserRole
 from app.models.agency_users import AgencyUser
 from app.utils.aws import generate_presigned_url
@@ -8,12 +9,16 @@ from app.utils.roles import ADMIN, AGENCY_MEMBER, AGENCY_ADMIN
 
 
 class AgencyService:
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, phoenix_db):
         self.db = db
+        self.phoenix_db = phoenix_db
 
     # get all the agencies.
     async def get_all_agencies(self):
         # Query the database for all agencies
+        agencies_query = (
+            self.db.query(Agency)
+            .filter(Agency.deleted_at == None)
         agencies_query = (
             self.db.query(Agency)
             .filter(Agency.deleted_at == None)
@@ -27,6 +32,11 @@ class AgencyService:
             if agency.eo_file is None:
                 eo_file_exists = False
             else:
+                eo_file_presigned_url = (
+                    await generate_presigned_url(agency.eo_file)
+                    if agency.eo_file
+                    else None
+                )
                 eo_file_presigned_url = (
                     await generate_presigned_url(agency.eo_file)
                     if agency.eo_file
@@ -49,6 +59,7 @@ class AgencyService:
         return agencies
 
     # update  agency status
+    # update  agency status
     def update_agency_approval(self, id: int, approved: bool):
         try:
             agency = self.db.query(Agency).filter(Agency.id == id).first()
@@ -65,7 +76,10 @@ class AgencyService:
             raise e
 
     # agency overview
+
+    # agency overview
     async def agency_details(self, agency_id: int):
+        # Define the query to get the agency details along with associated users and roles
         # Define the query to get the agency details along with associated users and roles
         query = (
             self.db.query(
@@ -79,8 +93,19 @@ class AgencyService:
             .join(User, AgencyUser.user_id == User.id)
             .outerjoin(UserRole, User.id == UserRole.user_id)
             .filter(Agency.id == agency_id, Agency.deleted_at == None)
+                Agency,
+                User.id.label("user_id"),
+                User.name.label("user_name"),
+                User.email.label("user_email"),
+                UserRole.role_id.label("user_role"),
+            )
+            .join(AgencyUser, Agency.id == AgencyUser.agency_id)
+            .join(User, AgencyUser.user_id == User.id)
+            .outerjoin(UserRole, User.id == UserRole.user_id)
+            .filter(Agency.id == agency_id, Agency.deleted_at == None)
         )
 
+        # Execute the query and return the results
         # Execute the query and return the results
         result = query.all()
 
@@ -89,12 +114,14 @@ class AgencyService:
 
         # Format the result into a single agency object with associated users
         agency_info = result[0][0]
+        agency_info = result[0][0]
         users = []
         user_role: str
 
         for _, user_id, user_name, user_email, user_role in result:
             if user_role == ADMIN:
                 user_role = "ADMIN"
+            elif user_role == AGENCY_ADMIN:
             elif user_role == AGENCY_ADMIN:
                 user_role = "AGENCY_ADMIN"
             elif user_role == AGENCY_MEMBER:
@@ -107,6 +134,7 @@ class AgencyService:
                     "user_role": user_role,
                 }
             )
+
         eo_file_presigned_url = (
             await generate_presigned_url(agency_info.eo_file)
             if agency_info.eo_file
@@ -121,6 +149,40 @@ class AgencyService:
         broker_guarantee_form_capital = await generate_presigned_url(
             agency_info.agency_uid + "_broker_guarantee_form_capital.pdf"
         )
+
+        # Provider Info:
+        provider_query = """
+            SELECT 
+                p.provider_uid,
+                p.name AS provider_name,
+                p.short_name AS provider_short_name,
+                CASE 
+                    WHEN pb.id IS NULL THEN 'Approved'
+                    ELSE 'Not Approved'
+                END AS approval_status
+            FROM 
+                providers p
+            LEFT JOIN 
+                provider_blacklists pb 
+                ON pb.provider_uid = p.provider_uid 
+                AND pb.agency_uid = :agency_uid
+            WHERE 
+                p.active = 1;
+        """
+
+        result = self.phoenix_db.execute(
+            text(provider_query), {"agency_uid": agency_info.agency_uid}
+        )
+
+        providers = [
+            {
+                "provider_uid": row["provider_uid"],
+                "name": row["provider_name"],
+                "short_name": row["provider_short_name"],
+                "approval_status": row["approval_status"],
+            }
+            for row in result.mappings()
+        ]
 
         # Return the formatted result as per the DTO
         return {
@@ -148,4 +210,5 @@ class AgencyService:
             "updated_at": agency_info.updated_at,
             "deleted_at": agency_info.deleted_at,
             "users": users,
+            "providers": providers,
         }

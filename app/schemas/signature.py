@@ -4,7 +4,8 @@ from .base import BaseDTO
 # REQUEST SCHEMAS
 # ===================================================================================================
 
+
 class SignatureRequestDTO(BaseDTO):
     email: Optional[str] = None
     application_uid: Optional[str] = None
-    signature_file_name: str
+    signature_file_name: Optional[str]
