@@ -19,9 +19,6 @@ class AgencyService:
         agencies_query = (
             self.db.query(Agency)
             .filter(Agency.deleted_at == None)
-        agencies_query = (
-            self.db.query(Agency)
-            .filter(Agency.deleted_at == None)
             .order_by(Agency.created_at.desc())
             .all()
         )
@@ -32,11 +29,6 @@ class AgencyService:
             if agency.eo_file is None:
                 eo_file_exists = False
             else:
-                eo_file_presigned_url = (
-                    await generate_presigned_url(agency.eo_file)
-                    if agency.eo_file
-                    else None
-                )
                 eo_file_presigned_url = (
                     await generate_presigned_url(agency.eo_file)
                     if agency.eo_file
@@ -59,7 +51,6 @@ class AgencyService:
         return agencies
 
     # update  agency status
-    # update  agency status
     def update_agency_approval(self, id: int, approved: bool):
         try:
             agency = self.db.query(Agency).filter(Agency.id == id).first()
@@ -76,10 +67,7 @@ class AgencyService:
             raise e
 
     # agency overview
-
-    # agency overview
     async def agency_details(self, agency_id: int):
-        # Define the query to get the agency details along with associated users and roles
         # Define the query to get the agency details along with associated users and roles
         query = (
             self.db.query(
@@ -93,24 +81,13 @@ class AgencyService:
             .join(User, AgencyUser.user_id == User.id)
             .outerjoin(UserRole, User.id == UserRole.user_id)
             .filter(Agency.id == agency_id, Agency.deleted_at == None)
-                Agency,
-                User.id.label("user_id"),
-                User.name.label("user_name"),
-                User.email.label("user_email"),
-                UserRole.role_id.label("user_role"),
-            )
-            .join(AgencyUser, Agency.id == AgencyUser.agency_id)
-            .join(User, AgencyUser.user_id == User.id)
-            .outerjoin(UserRole, User.id == UserRole.user_id)
-            .filter(Agency.id == agency_id, Agency.deleted_at == None)
         )
 
-        # Execute the query and return the results
         # Execute the query and return the results
         result = query.all()
 
         if not result:
-            return None  # Handle case where no data is found
+            return None
 
         # Format the result into a single agency object with associated users
         agency_info = result[0][0]
@@ -121,7 +98,6 @@ class AgencyService:
         for _, user_id, user_name, user_email, user_role in result:
             if user_role == ADMIN:
                 user_role = "ADMIN"
-            elif user_role == AGENCY_ADMIN:
             elif user_role == AGENCY_ADMIN:
                 user_role = "AGENCY_ADMIN"
             elif user_role == AGENCY_MEMBER:

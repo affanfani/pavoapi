@@ -79,7 +79,6 @@ async def void_application(
     db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    print("print_1")
     roles = getattr(session_data, "roles", [])
     if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")   
