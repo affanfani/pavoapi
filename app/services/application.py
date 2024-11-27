@@ -106,6 +106,10 @@ class ApplicationService:
 
             recordData["applicationUID"] = application_uid
             recordData["response"] = response.text
+
+            slack_util = Slack()
+            slack_message = f"New Endorsement Created for application: {application_uid}"
+            slack_util.send_message(slack_message, "#portal-new-applications")
             
             airTable = AirTable("Endorsements")
             
@@ -327,11 +331,12 @@ class ApplicationService:
             performance_stats["total_finance_premium"] += finance_premium
         return performance_stats
 
-    def complete_pfa(self, application_uid: str):
-        application = self.get_application(application_uid)
+    async def complete_pfa(self, application_uid: str):
 
-        accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == application_uid).first()
+        application = await self.get_application(application_uid)
         
+        accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == application_uid).first()
+
         quote = application["quotes"][0]
         provider_short_name = quote["providerShortName"]
         document_url = quote["pfa"]
