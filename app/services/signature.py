@@ -59,6 +59,6 @@ class SignatureService:
             self.db.commit()
 
             # Trigger merging of the pdf with signatures
-            if signature.application_uid is not "app_2olDlICmuc4zL0nrMOnCpTGFRmu":
+            if signature.application_uid != "app_2olDlICmuc4zL0nrMOnCpTGFRmu":
                 application_service = ApplicationService(self.db)
                 application_service.complete_pfa(signature.application_uid)
