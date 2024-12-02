@@ -10,4 +10,4 @@ class SessionResponseDTO(BaseDTO):
     is_approved: bool
     is_admin: bool
     account_exists: bool
-    user: Optional[UserResponseDTO]
+    user: Optional[UserResponseDTO] = None

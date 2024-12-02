@@ -72,3 +72,17 @@ async def application_quote_status_update(
 
     applicationService = ApplicationService(db)
     return await applicationService.application_quote_status_update(application_id, quote_uid ,quote_status.status)
+
+@router.patch("/status/void/{application_id}")
+async def void_application(
+    application_id: int,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")   
+
+    applicationService = ApplicationService(db)
+
+    return await applicationService.void_application(application_id)

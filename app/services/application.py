@@ -108,6 +108,10 @@ class ApplicationService:
 
             recordData["applicationUID"] = application_uid
             recordData["response"] = response.text
+
+            slack_util = Slack()
+            slack_message = f"New Endorsement Created for application: {application_uid}"
+            slack_util.send_message(slack_message, "#portal-new-applications")
             
             airTable = AirTable("Endorsements")
             
@@ -141,7 +145,7 @@ class ApplicationService:
     # Get detail of an application
     # ==============================================================================
     
-    def get_application(self, application_uid: str):
+    async def get_application(self, application_uid: str):
         
         url = "/applications/" + application_uid + "/"
 
@@ -149,9 +153,15 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
+            quote_uid = self.db.query(AcceptedQuote.quote_uid).filter(AcceptedQuote.application_uid == application_uid).first()
+            if quote_uid:
+                pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
+            else:
+                pfa_signed = None
             data = response.json()
 
             response_data = self.modify_application_response(data)
+            response_data["pfa_signed"] = pfa_signed
 
             return response_data
         else:
@@ -323,11 +333,12 @@ class ApplicationService:
             performance_stats["total_finance_premium"] += finance_premium
         return performance_stats
 
-    def complete_pfa(self, application_uid: str):
-        application = self.get_application(application_uid)
+    async def complete_pfa(self, application_uid: str):
 
-        accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == application_uid).first()
+        application = await self.get_application(application_uid)
         
+        accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == application_uid).first()
+
         quote = application["quotes"][0]
         provider_short_name = quote["providerShortName"]
         document_url = quote["pfa"]

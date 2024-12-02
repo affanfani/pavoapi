@@ -45,29 +45,29 @@ async def check_session(
         signature = db.query(Signature).filter(Signature.email == session_data.email).first()
         if signature:
             signature_file = signature.signature_file
-    
-    print(user.id)
-    
+
     userDTO = UserResponseDTO(
-        userId=user.id,
         email=session_data.email,
     )
 
-    print(userDTO)
-
     if user:
+        userDTO.userId = user.id
+        
         isApproved = False
         for agency_user in user.agency_users:
             agency = agency_user.agency
             isApproved = agency.approved
             userDTO.agencyUid = agency.agency_uid
+
+        print(user.role_users)
         
         isAdmin = False
         for role_user in user.role_users:
-            if role_user.role.id == 'ADMIN':
+            print(role_user.role.id)
+            if role_user.role.id == ADMIN:
                 isAdmin = True
                 break
-            if role_user.role.id == 'AGENCY_ADMIN':
+            if role_user.role.id == AGENCY_ADMIN:
                 isAdmin = True
                 break
         

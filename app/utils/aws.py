@@ -23,9 +23,13 @@ async def upload_to_s3(file: UploadFile = File(...)):
     file_name_array = file_name.split('.')[:-1]
     file_name = '.'.join(file_name_array)
     file_key = KsuidMs()
-    
-    put_key = file_name+"_"+str(file_key)+"."+extension
-    
+
+    if file_name.startswith("FinanceAgreement_"):
+        put_key = file_name+"."+extension
+    else:
+        put_key = file_name+"_"+str(file_key)+"."+extension
+
+
     file_obj = BytesIO(contents)
     s3.upload_fileobj(
         Fileobj=file_obj,
