@@ -542,7 +542,7 @@ class ApplicationService:
             )
 
         # Update the external_identifiers with the new account number
-        external_identifier["account_number"] = account_number
+        external_identifier["AccountNumber"] = account_number
 
         # Convert the updated external_identifiers back to a string format for storage
         updated_external_identifiers = str(external_identifier)
@@ -688,7 +688,6 @@ class ApplicationService:
         try:
             # Make the API request to update the application status
             response = await self.api.make_request("PATCH", url, body_data=body_data)
-            print("API response:", response)
             
             if response.status_code == 204:
                 return {"message": "success"}
@@ -697,3 +696,4 @@ class ApplicationService:
         
         except Exception as e:
             return {"message": "fail", "error": str(e)}
+        
