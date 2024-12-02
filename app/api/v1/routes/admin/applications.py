@@ -55,7 +55,7 @@ async def update_application(
         raise UnauthorizedException(detail="Access denied. Admins only.")   
 
     applicationService = ApplicationService(db)
-    return await applicationService.update_application_status(application_id, body_data.account_number)
+    return await applicationService.update_application_status(application_id, body_data.AccountNumber)
 
 
 @router.patch("/{application_id}/quote/status/{quote_uid}")
