@@ -1,6 +1,7 @@
 import requests
 import os
 from datetime import datetime
+from fastapi import HTTPException
 
 from app.models.user_roles import UserRole
 from app.schemas.agency import AgencyDataDTO, UserUpdateRequestDTO, convert_request_to_response
@@ -414,6 +415,32 @@ class AgencyService:
         
         except Exception as e:
             raise PassthroughException(500, f"Failed to update user, Error: {e}")
+        
+    async def get_logo_url(self, agency_uid: str):
+        agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
+        if not agency or not agency.logo_url:
+            raise HTTPException(status_code=404, detail="Logo not found")
+
+        return agency.logo_url
+
+    async def upload_logo(self, agency_uid: int, file_name: str = None):
+        agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
+
+        if not agency:
+            raise HTTPException(status_code=404, detail="Agency not found")
+
+        try:
+            file_url = await generate_presigned_url(file_name)
+
+            # Save the logo URL in the database
+            agency.logo_url = file_url
+            self.db.commit()
+        except Exception as e:
+            print(f"Error generating presigned URL: {e}")
+            raise HTTPException(status_code=500, detail="Failed to generate presigned URL")
+
+        return file_url
+
     
     def seed_agencies(self):
         # retrieve all agencies from Airtable
