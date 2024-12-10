@@ -495,10 +495,10 @@ class ApplicationService:
 
             policy_data["fees"] = {
                 "taxStampFee": {
-                    "amount": policy.fees.policyFee
+                    "amount": policy.fees.taxStampFee
                 },
                 "policyFee": {
-                    "amount": policy.fees.taxStampFee
+                    "amount": policy.fees.policyFee
                 },
                 "brokerFee": {
                     "amount": policy.fees.brokerFee
@@ -550,10 +550,10 @@ class ApplicationService:
 
             policy_data["fees"] = {
                 "taxStampFee": {
-                    "amount": policy.fees.policyFee
+                    "amount": policy.fees.taxStampFee
                 },
                 "policyFee": {
-                    "amount": policy.fees.taxStampFee
+                    "amount": policy.fees.policyFee
                 },
                 "brokerFee": {
                     "amount": policy.fees.brokerFee
