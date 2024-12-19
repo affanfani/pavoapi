@@ -84,14 +84,30 @@ class PaymentService:
     async def get_payment_information(self, custom_amount, db):
         url = "/payments/" + self.application_uid + f"?custom_amount={custom_amount}"
 
-        accepted_quote = db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == self.application_uid).first()
-        
         # Make the GET request
         response = self.api.make_request("GET", url)
         
         if response.status_code == 200:
             data = response.json()
-            data['pfa_signed'] = accepted_quote.pfa_signed
+            data['pfa_signed'] = True
+
+            quotes = data["payment_details"]["quotes_info"]
+            for quote in quotes:
+                if quote["endorsementUid"] is None:
+                    data["pfa_original_url"] = quote["pfa"]
+                    break
+            
+            for quote in quotes:
+                accepted_quote = db.query(AcceptedQuote).filter(
+                    AcceptedQuote.application_uid == self.application_uid,
+                    AcceptedQuote.quote_uid == quote["quoteUid"],
+                    AcceptedQuote.deleted_at == None).order_by(AcceptedQuote.created_at.desc()).first()
+                
+                if accepted_quote.pfa_signed == 0 and accepted_quote.insured_signature_id is None:
+                    data["pfa_signed"] = False
+                    data["quote_uid_to_sign"] = quote["quoteUid"]
+                    data["pfa_url"] = quote["pfa"]
+                    break
             return data
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")

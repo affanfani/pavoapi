@@ -331,13 +331,22 @@ class ApplicationService:
             performance_stats["total_finance_premium"] += finance_premium
         return performance_stats
 
-    async def complete_pfa(self, application_uid: str):
+    async def complete_pfa(self, application_uid: str, quote_uid: str):
 
         application = await self.get_application(application_uid)
         
-        accepted_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == application_uid).first()
+        accepted_quote = self.db.query(AcceptedQuote).filter(
+            AcceptedQuote.application_uid == application_uid,
+            AcceptedQuote.quote_uid == quote_uid,
+            AcceptedQuote.deleted_at == None
+        ).order_by(AcceptedQuote.created_at.desc()
+        ).first()
 
-        quote = application["quotes"][0]
+        # find quote in application["quotes"] with quote_uid
+        for quote in application["quotes"]:
+            if quote["uid"] == quote_uid:
+                break
+        
         provider_short_name = quote["providerShortName"]
         document_url = quote["pfa"]
 
