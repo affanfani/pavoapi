@@ -67,7 +67,7 @@ class PaymentRequestDTO(BaseDTO):
         first_cc_recurring = values.get('first_ccrecurring')
         transaction_id = values.get('transaction_id')
 
-        if (payment_method == 'credit_card' and credit_card is None) or first_cc or first_cc_recurring:
+        if (payment_method == 'credit_card' and credit_card is None) and not (first_cc or first_cc_recurring):
             raise ValueError('Credit card details must be provided for credit card payments.')
         if payment_method == 'bank_account' and bank_account is None:
             raise ValueError('Bank account details must be provided for bank account payments.')
