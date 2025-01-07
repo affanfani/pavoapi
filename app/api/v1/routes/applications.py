@@ -93,14 +93,14 @@ async def send_link(
     email_queue = EmailQueue()
 
     # Retrieve application details
-    application = application_service.get_application(application_uid)
+    application = await application_service.get_application(application_uid)
     if not application:
         return JSONResponse(
             status_code=404, content={"message": "Application not found"}
         )
 
     # Extract insured details
-    insured = application.insured if application.insured else {}
+    insured = application.get("insured", {})
     name = insured.get("name")
     contact = insured.get("contact", {})
     email = contact.get("email")
