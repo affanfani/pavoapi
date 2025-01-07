@@ -100,7 +100,7 @@ async def send_link(
         )
 
     # Extract insured details
-    insured = application.get("insured", {})
+    insured = application.insured if application.insured else {}
     name = insured.get("name")
     contact = insured.get("contact", {})
     email = contact.get("email")
