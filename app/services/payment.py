@@ -1,16 +1,31 @@
 from datetime import datetime
+import uuid
 import random
+import os
 from app.schemas.payment import AccountDetailsResponseDTO, PayeeResponseDTO, PaymentRequestDTO, PaymentResponseDTO, PolicyHolderResponseDTO, makePaymentRequestDTO, postPaymentRequestDTO
 from app.utils.exceptions import PassthroughException
 from app.utils.pavo_api import PavoAPI
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.payments import Payment
+from app.models.agencies import Agency
+from app.models.agency_users import AgencyUser
+from app.models.users import User
 from app.utils.strings import generate_uid
 from app.utils.aws import generate_presigned_url
+from sqlalchemy.orm.session import Session
+from sqlalchemy import text, and_
+
 class PaymentService:
     
-    def __init__(self, application_uid = None):
+    def __init__(
+        self,
+        db: Session,
+        phoenix_db: Session,
+        application_uid=None,
+    ):
         self = self
+        self.db = db
+        self.phoenix_db = phoenix_db
         self.application_uid = application_uid
         self.api = PavoAPI()
 
@@ -119,8 +134,55 @@ class PaymentService:
  
     async def make_payment(self, payment: PaymentRequestDTO):
         url = "/payments/"
-
         body_data = payment.model_dump()
+
+        application_query = """
+            SELECT agency_uid, broker_email
+            FROM applications
+            WHERE application_uid = :application_uid;
+        """
+
+        application_record = self.phoenix_db.execute(
+            text(application_query), {"application_uid": self.application_uid}
+        )
+        application_result = application_record.mappings().first()
+
+        broker_email = application_result["broker_email"]
+
+        
+        # unsubscribe url
+        unsubscribe_token = str(uuid.uuid4())
+        unsubscribe_link = (
+            os.environ.get("PAVO_API_URL") + f"/api/v1/unsubscribe/{unsubscribe_token}"
+        )
+
+        # save the token in db
+        unsubscribe_check_query = """
+            SELECT COUNT(*) 
+            FROM unsubscribe_tokens 
+            WHERE email = :email;
+"""
+
+        # Check if the email already exists
+        result = self.phoenix_db.execute(
+            text(unsubscribe_check_query), {"email": broker_email}
+        ).scalar()
+
+        if result == 0:
+            unsubscribe_query = """
+                INSERT INTO unsubscribe_tokens (email, token, is_used)
+                VALUES (:email, :token, :is_used);
+            """
+            self.phoenix_db.execute(
+                text(unsubscribe_query),
+                {"email": broker_email, "token": unsubscribe_token, "is_used": False}
+            )
+            self.db.commit()
+
+
+            # added them to body data
+            body_data["unsubscribe_link"] = unsubscribe_link
+
         
         # Make the POST request
         response = self.api.make_request("POST", url, body_data)
