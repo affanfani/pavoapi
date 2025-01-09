@@ -1,4 +1,5 @@
 from datetime import datetime
+import uuid
 import random
 import os
 
@@ -16,8 +17,15 @@ from sqlalchemy.orm.session import Session
 from sqlalchemy import text, and_
 class PaymentService:
     
-    def __init__(self, application_uid = None):
+    def __init__(
+        self,
+        db: Session,
+        phoenix_db: Session,
+        application_uid=None,
+    ):
         self = self
+        self.db = db
+        self.phoenix_db = phoenix_db
         self.application_uid = application_uid
         self.api = PavoAPI()
 
@@ -141,7 +149,6 @@ class PaymentService:
         application_uid = payment.application_uid
         
         url = "/payments/"
-
         body_data = payment.model_dump()
 
         application_query = """
