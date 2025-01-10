@@ -149,41 +149,39 @@ class PaymentService:
 
         broker_email = application_result["broker_email"]
 
-        
-        # unsubscribe url
-        unsubscribe_token = str(uuid.uuid4())
-        unsubscribe_link = (
-            os.environ.get("PAVO_API_URL") + f"/api/v1/unsubscribe/{unsubscribe_token}"
-        )
+        # Check latest `unsubscribe_tokens` record for broker_email
+        latest_token_query = """
+            SELECT is_used
+            FROM unsubscribe_tokens
+            WHERE email = :email
+            ORDER BY created_at DESC
+            LIMIT 1;
+        """
 
-        # save the token in db
-        unsubscribe_check_query = """
-            SELECT COUNT(*) 
-            FROM unsubscribe_tokens 
-            WHERE email = :email;
-"""
+        latest_token_record = self.phoenix_db.execute(
+            text(latest_token_query), {"email": broker_email}
+        ).mappings().first()
 
-        # Check if the email already exists
-        result = self.phoenix_db.execute(
-            text(unsubscribe_check_query), {"email": broker_email}
-        ).scalar()
+        # Only insert a new token if no record exists or the latest token is not used
+        if not latest_token_record or not latest_token_record["is_used"]:
+            unsubscribe_token = str(uuid.uuid4())
+            unsubscribe_link = (
+                os.environ.get("PAVO_API_URL") + f"/api/v1/unsubscribe/{unsubscribe_token}"
+            )
 
-        if result == 0:
             unsubscribe_query = """
                 INSERT INTO unsubscribe_tokens (email, token, is_used)
                 VALUES (:email, :token, :is_used);
             """
             self.phoenix_db.execute(
                 text(unsubscribe_query),
-                {"email": broker_email, "token": unsubscribe_token, "is_used": False}
+                {"email": broker_email, "token": unsubscribe_token, "is_used": False},
             )
             self.db.commit()
 
-
-            # added them to body data
+            # Add unsubscribe link to body data
             body_data["unsubscribe_link"] = unsubscribe_link
 
-        
         # Make the POST request
         response = self.api.make_request("POST", url, body_data)
 
