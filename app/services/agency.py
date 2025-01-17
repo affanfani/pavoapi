@@ -421,7 +421,8 @@ class AgencyService:
         if not agency or not agency.logo_url:
             raise HTTPException(status_code=404, detail="Logo not found")
 
-        return agency.logo_url
+        file_url = await generate_presigned_url(agency.logo_url)
+        return file_url
 
     async def upload_logo(self, agency_uid: int, file_name: str = None):
         agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
@@ -433,7 +434,7 @@ class AgencyService:
             file_url = await generate_presigned_url(file_name)
 
             # Save the logo URL in the database
-            agency.logo_url = file_url
+            agency.logo_url = file_name
             self.db.commit()
         except Exception as e:
             print(f"Error generating presigned URL: {e}")
