@@ -570,7 +570,7 @@ class ApplicationService:
             )
 
         # Prepare the response DTO
-        admin_update_application = AdminUpdateApplication(account_number=account_number)
+        admin_update_application = AdminUpdateApplication(AccountNumber=account_number)
         admin_external_identifier = AdminExternalIdentifier(
             import_id=external_identifier.get("import_id"),
             QuoteNumber=external_identifier.get("QuoteNumber"),

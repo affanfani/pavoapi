@@ -280,7 +280,7 @@ class AdminApplicationDTO(BaseDTO):
 # ========================================================
 # update application:
 class AdminUpdateApplication(BaseDTO):
-    account_number: str
+    AccountNumber: str
 
 
 class AdminExternalIdentifier(BaseDTO):

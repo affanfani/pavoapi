@@ -8,4 +8,5 @@ from .base import BaseDTO
 class SignatureRequestDTO(BaseDTO):
     email: Optional[str] = None
     application_uid: Optional[str] = None
+    quote_uid: Optional[str] = None
     signature_file_name: Optional[str]
