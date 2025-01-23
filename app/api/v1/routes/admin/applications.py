@@ -8,17 +8,18 @@ from app.utils.roles import ADMIN
 from app.db.database import session_scope_phoenix
 from app.schemas.application import (
     AdminUpdateApplication,
-    AdminUpdateQuoteStatusDTO
-    )
+    AdminUpdateQuoteStatusDTO,
+    AdminUpdateApplicationStatus,
+)
 
 router = APIRouter()
+
 
 @router.get("")
 async def get_applications(
     db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-
     roles = getattr(session_data, "roles", [])
     if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")
@@ -37,25 +38,27 @@ async def get_application(
 ):
     roles = getattr(session_data, "roles", [])
     if ADMIN not in roles:
-        raise UnauthorizedException(detail="Access denied. Admins only.")   
+        raise UnauthorizedException(detail="Access denied. Admins only.")
 
     applicationService = ApplicationService(db)
     return await applicationService.get_application_by_id(application_id)
 
 
 @router.patch("/status/{application_id}")
-async def update_application(
+async def activate_application(
     application_id: int,
     body_data: AdminUpdateApplication,
     db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
-    ):
+):
     roles = getattr(session_data, "roles", [])
     if ADMIN not in roles:
-        raise UnauthorizedException(detail="Access denied. Admins only.")   
+        raise UnauthorizedException(detail="Access denied. Admins only.")
 
     applicationService = ApplicationService(db)
-    return await applicationService.update_application_status(application_id, body_data.AccountNumber)
+    return await applicationService.activate_application(
+        application_id, body_data.account_number
+    )
 
 
 @router.patch("/{application_id}/quote/status/{quote_uid}")
@@ -65,13 +68,16 @@ async def application_quote_status_update(
     quote_status: AdminUpdateQuoteStatusDTO,
     db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
-    ):
+):
     roles = getattr(session_data, "roles", [])
     if ADMIN not in roles:
-        raise UnauthorizedException(detail="Access denied. Admins only.")   
+        raise UnauthorizedException(detail="Access denied. Admins only.")
 
     applicationService = ApplicationService(db)
-    return await applicationService.application_quote_status_update(application_id, quote_uid ,quote_status.status)
+    return await applicationService.application_quote_status_update(
+        application_id, quote_uid, quote_status.status
+    )
+
 
 @router.patch("/status/void/{application_id}")
 async def void_application(
@@ -81,8 +87,25 @@ async def void_application(
 ):
     roles = getattr(session_data, "roles", [])
     if ADMIN not in roles:
-        raise UnauthorizedException(detail="Access denied. Admins only.")   
+        raise UnauthorizedException(detail="Access denied. Admins only.")
 
     applicationService = ApplicationService(db)
 
     return await applicationService.void_application(application_id)
+
+
+@router.patch("/status/update/{application_id}")
+async def update_application_status(
+    application_status: AdminUpdateApplicationStatus,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")
+
+    applicationService = ApplicationService(db)
+
+    return await applicationService.update_application_status(
+        application_status.application_id, application_status.status
+    )
