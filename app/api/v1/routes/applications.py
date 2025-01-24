@@ -93,7 +93,7 @@ async def send_link(
     email_queue = EmailQueue()
 
     # Retrieve application details
-    application = application_service.get_application(application_uid)
+    application = await application_service.get_application(application_uid)
     if not application:
         return JSONResponse(
             status_code=404, content={"message": "Application not found"}
@@ -106,7 +106,8 @@ async def send_link(
     email = contact.get("email")
     agencyUid = application.get("agencyUid")
     # set payment link
-    payment_link = os.environ.get("PORTAL_URL") + "insured/dashboard/" + application_uid
+    payment_url = os.environ.get("PORTAL_URL") + "insured/dashboard/" + application_uid
+    payment_link = application.get("paymentUrl", payment_url)
 
     # Extract the quote uid
     accepted_quote = application.get("quotes", {})[0]

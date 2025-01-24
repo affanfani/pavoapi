@@ -54,11 +54,16 @@ class SignatureService:
                 self.db.commit()
 
             # update accept_quote to add the insured signature
-            accept_quote = self.db.query(AcceptedQuote).filter(AcceptedQuote.application_uid == signature.application_uid).first()
+            accept_quote = self.db.query(AcceptedQuote).filter(
+                AcceptedQuote.application_uid == signature.application_uid,
+                AcceptedQuote.quote_uid == signature.quote_uid,
+                AcceptedQuote.insured_signature_id == None,
+                AcceptedQuote.deleted_at == None
+            ).first()
             accept_quote.insured_signature_id = signature_id
             self.db.commit()
-
+            
             # Trigger merging of the pdf with signatures
             if signature.application_uid != "app_2nw8sH4EMo6Cuh52gKvCEERd7VV":
                 application_service = ApplicationService(self.db)
-                application_service.complete_pfa(signature.application_uid)
+                await application_service.complete_pfa(signature.application_uid, signature.quote_uid)
