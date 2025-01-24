@@ -377,6 +377,12 @@ class ApplicationService:
                 (0, 320, 660),
                 (0, 34, 660)
             ]
+        elif provider_short_name == 'siuprem':
+            text_elements = []
+            positions = [
+                (0, 200, 745),
+                (0, 400, 555)
+            ]
         else:
             text_elements = [
                 (0, 48, 578, f"{day}{day_suffix}"),
