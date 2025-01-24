@@ -691,6 +691,7 @@ class ApplicationService:
 
         response_dto = ApplicationsResponseDTO.model_validate(response_data)
         return response_dto
+
     
     def get_day_suffix(self, day):
         day_suffix = "th"
