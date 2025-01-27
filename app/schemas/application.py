@@ -88,6 +88,10 @@ class EndorsementRequestDTO(BaseDTO):
     policies: list[PolicyEndorsementDTO]
 
 
+class ApplicationFileUpdateRequestDTO(BaseDTO):
+    file_type: str
+
+
 # RESPONSE SCHEMAS
 # ===================================================================================================
 

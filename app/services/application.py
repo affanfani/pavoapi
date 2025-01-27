@@ -16,11 +16,11 @@ from app.models.signatures import Signature
 
 from app.services.auth import AuthService
 
-from app.utils.exceptions import PassthroughException
+from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.airtable import AirTable
 from app.utils.slack import Slack
-from app.utils.aws import download_from_s3, upload_file, generate_presigned_url
+from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
 
 class ApplicationService:
     
@@ -262,6 +262,77 @@ class ApplicationService:
         if response.status_code == 200:
             data = response.json()
             return self.list_applications_response(agency_uid, data["applications"])
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+
+    # ==============================================================================
+    # Get all files for an Application
+    # ==============================================================================
+    
+    def get_application_files(self, application_uid: str):
+        
+        url = "/applications/" + application_uid + "/files"
+
+        response = self.api.make_request("GET", url)
+
+        if response.status_code == 200:
+            return response.json()
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+        
+    # ==============================================================================
+    # submit application file
+    # ==============================================================================
+    
+    async def submit_application_file(self, application_uid, file_type, file):
+        
+        url = "/applications/files"
+
+        try:
+            upload_response = await upload_to_s3(file)
+            file_url = await generate_presigned_url(upload_response["fileName"])
+        except:
+            print(f"Failed to upload file to S3")
+            raise InternalException()
+        
+
+        body = {
+            "application_uid": application_uid,
+            "name": file.filename,
+            "type": file_type,
+            "url": file_url
+        }
+
+        response = self.api.make_request("POST", url, body)
+        if response.status_code == 200:
+            return response.json()
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+        
+    def delete_application_file(self, file_id: str):
+        
+        url = "/applications/files/" + str(file_id)
+
+        response = self.api.make_request("DELETE", url)
+        if response.status_code == 200:
+            return response.json()
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+        
+    def update_application_file_type(self, file_id, file_type):
+
+        url = "/applications/files/" + str(file_id)
+
+        body = {
+            "file_type": file_type
+        }
+        response = self.api.make_request("PATCH", url, body)
+        if response.status_code == 200:
+            return response.json()
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
