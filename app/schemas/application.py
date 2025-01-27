@@ -14,6 +14,7 @@ from .address import AddressDTO, ContactDTO
 class SendQuotesData(BaseDTO):
     email: str
 
+
 class AcceptQuoteDTO(BaseDTO):
     application_status: str
     pfa_signed: bool = False
@@ -107,45 +108,50 @@ class ApplicationsResponseDTO(BaseDTO):
     finance_companies_stats: dict[str, list] = {}
 
 
-
 # ADMIN SCHEMAS
 # ===================================================================================================
+
 
 class AdminInsuredDTO(BaseDTO):
     uid: str
     name: str
 
-class AdminPartnerDTO(BaseDTO): 
-    uid: str 
+
+class AdminPartnerDTO(BaseDTO):
+    uid: str
     name: str
 
-class AdminAgencyDTO(BaseDTO): 
-    uid: str 
+
+class AdminAgencyDTO(BaseDTO):
+    uid: str
     name: str
 
-class AdminCarrierDTO(BaseDTO): 
+
+class AdminCarrierDTO(BaseDTO):
     uid: Optional[str]
     name: Optional[str]
 
+
 class AdminApplicationResponseDTO(BaseDTO):
     id: int
-    uid: str  
-    type: str  
+    uid: str
+    type: str
     version: int
     partner: AdminPartnerDTO
     agency: AdminAgencyDTO
     insured: AdminInsuredDTO
     carrier: Optional[AdminCarrierDTO]
     status: Optional[str]
-    status_created_at: Optional[datetime]  
-    status_updated_at: Optional[datetime]  
+    status_created_at: Optional[datetime]
+    status_updated_at: Optional[datetime]
     broker_signature_email: Optional[str] = None
     insured_signature_email: Optional[str] = None
     abandoned: bool
-    created_at: datetime  
+    created_at: datetime
     updated_at: Optional[datetime]
     is_deleted: Optional[bool]
     selected_quotes: int
+
 
 class AdminApplicationsListResponseDTO(BaseDTO):
     count: int
@@ -156,6 +162,7 @@ class AdminApplicationsListResponseDTO(BaseDTO):
 class AdminProviderIdDTO(BaseDTO):
     uid: str
     name: str
+
 
 class AdminQuoteIdDTO(BaseDTO):
     quote_uid: str
@@ -174,6 +181,7 @@ class AdminQuoteIdDTO(BaseDTO):
     quote_url: Optional[str]
     status: Optional[str]
 
+
 class AdminAddressIdDTO(BaseDTO):
     address1: Optional[str]
     address2: Optional[str]
@@ -182,17 +190,21 @@ class AdminAddressIdDTO(BaseDTO):
     state: Optional[str]
     country: Optional[str]
 
+
 class AdminCarrierIdDTO(BaseDTO):
     uid: str
     name: str
+
 
 class AdminIntermediaryIdDTO(BaseDTO):
     uid: str
     name: str
 
+
 class AdminLineOfBusinessIdDTO(BaseDTO):
     uid: str
     name: str
+
 
 class AdminInsuredIdDTO(BaseDTO):
     insured_uid: str
@@ -206,9 +218,11 @@ class AdminInsuredIdDTO(BaseDTO):
     contact_fax: Optional[str]
     business_address: AdminAddressIdDTO
 
+
 class AdminFeeDTO(BaseDTO):
-    fee_type_name: str 
+    fee_type_name: str
     fee_amount: float
+
 
 class AdminPolicyIdDTO(BaseDTO):
     policy_uid: str
@@ -230,8 +244,10 @@ class AdminPolicyIdDTO(BaseDTO):
     created_at: datetime
     updated_at: Optional[datetime]
 
+
 class AdminPaymentIdDTO(BaseDTO):
     payment_data: Optional[dict]
+
 
 class AdminFileIdDTO(BaseDTO):
     name: str
@@ -265,12 +281,11 @@ class AdminApplicationDTO(BaseDTO):
     payments: Optional[AdminPaymentIdDTO] = None
 
 
-
-
 # ========================================================
 # update application:
 class AdminUpdateApplication(BaseDTO):
-    account_number: str
+    AccountNumber: str
+
 
 class AdminExternalIdentifier(BaseDTO):
     import_id: Optional[str]
@@ -281,8 +296,15 @@ class AdminAcceptIdentifier(BaseDTO):
     AdminExternalIdentifier
     AdminUpdateApplication
 
+
 class AdminQuoteStatusDTO(BaseDTO):
     ListStatus: list[str] = []
 
+
 class AdminUpdateQuoteStatusDTO(BaseDTO):
+    status: str
+
+
+class AdminUpdateApplicationStatus(BaseDTO):
+    application_id: Optional[int]
     status: str
