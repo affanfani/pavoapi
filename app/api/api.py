@@ -10,7 +10,9 @@ from .v1.routes import (
     payments,
     session,
     signatures,
-    intermediary,ledger
+    intermediary,
+    ledger,
+    line_of_business
 )
 
 from .v1.routes.admin import( 
@@ -41,6 +43,7 @@ router_v1_secured.include_router(applications.router, prefix="/applications", ta
 router_v1_secured.include_router(session.router, prefix="/session", tags=["session"])
 router_v1_secured.include_router(intermediary.router, prefix="/intermediary", tags=["intermediary"])
 router_v1_secured.include_router(ledger.router,prefix="/ledger",tags=["ledger"]) 
+router_v1_secured.include_router(line_of_business.router,prefix="/lob",tags=["lob"]) 
 
 #router_v1_secured.include_router(files.router, prefix="/files", tags=["files"])
 #router_v1_secured.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
