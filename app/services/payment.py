@@ -2,7 +2,15 @@ from datetime import datetime
 import uuid
 import random
 import os
-from app.schemas.payment import AccountDetailsResponseDTO, PayeeResponseDTO, PaymentRequestDTO, PaymentResponseDTO, PolicyHolderResponseDTO, makePaymentRequestDTO, postPaymentRequestDTO
+from app.schemas.payment import (
+    AccountDetailsResponseDTO,
+    PayeeResponseDTO,
+    PaymentRequestDTO,
+    PaymentResponseDTO,
+    PolicyHolderResponseDTO,
+    makePaymentRequestDTO,
+    postPaymentRequestDTO,
+)
 from app.utils.exceptions import PassthroughException
 from app.utils.pavo_api import PavoAPI
 from app.models.accepted_quotes import AcceptedQuote
@@ -148,39 +156,29 @@ class PaymentService:
         application_result = application_record.mappings().first()
 
         broker_email = application_result["broker_email"]
+        agency_uid = application_result["agency_uid"]
 
-        # Check latest `unsubscribe_tokens` record for broker_email
-        latest_token_query = """
-            SELECT is_used
-            FROM unsubscribe_tokens
-            WHERE email = :email
-            ORDER BY created_at DESC
-            LIMIT 1;
-        """
+        result = (
+            self.db.query(User.id, User.mails_flag)
+            .join(AgencyUser, User.id == AgencyUser.user_id)
+            .join(Agency, Agency.id == AgencyUser.agency_id)
+            .filter(Agency.agency_uid == agency_uid)
+            .filter(User.email == broker_email)
+            .filter(Agency.deleted_at.is_(None))
+            .filter(User.deleted_at.is_(None))
+            .filter(AgencyUser.deleted_at.is_(None))
+            .first()
+        )
 
-        latest_token_record = self.phoenix_db.execute(
-            text(latest_token_query), {"email": broker_email}
-        ).mappings().first()
+        user_id = result.id
+        flag = result.mails_flag
 
-        # Only insert a new token if no record exists or the latest token is not used
-        if not latest_token_record or not latest_token_record["is_used"]:
-            unsubscribe_token = str(uuid.uuid4())
-            unsubscribe_link = (
-                os.environ.get("PAVO_API_URL") + f"/api/v1/unsubscribe/{unsubscribe_token}"
-            )
-
-            unsubscribe_query = """
-                INSERT INTO unsubscribe_tokens (email, token, is_used)
-                VALUES (:email, :token, :is_used);
-            """
-            self.phoenix_db.execute(
-                text(unsubscribe_query),
-                {"email": broker_email, "token": unsubscribe_token, "is_used": False},
-            )
-            self.db.commit()
-
-            # Add unsubscribe link to body data
-            body_data["unsubscribe_link"] = unsubscribe_link
+        # Add unsubscribe link to body data
+        unsubscribe_link = (
+            os.environ.get("PORTAL_API_URL") + f"/api/v1/unsubscribe/mails/{user_id}"
+        )
+        body_data["unsubscribe_link"] = unsubscribe_link
+        body_data["mails_flag"] = flag
 
         # Make the POST request
         response = self.api.make_request("POST", url, body_data)
