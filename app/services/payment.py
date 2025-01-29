@@ -17,8 +17,9 @@ from sqlalchemy.orm.session import Session
 from sqlalchemy import text, and_
 class PaymentService:
     
-    def __init__(self):
+    def __init__(self, application_uid=None):
         self = self
+        self.application_uid = application_uid
         self.api = PavoAPI()
 
     async def get_payment(self, payment_uid, db: Session):
