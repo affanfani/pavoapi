@@ -25,19 +25,11 @@ from sqlalchemy import text, and_
 
 class PaymentService:
     
-    def __init__(
-        self,
-        db: Session,
-        phoenix_db: Session,
-        application_uid=None,
-    ):
+    def __init__(self):
         self = self
-        self.db = db
-        self.phoenix_db = phoenix_db
-        self.application_uid = application_uid
         self.api = PavoAPI()
 
-    async def get_payment(self, payment_uid, db):
+    async def get_payment(self, payment_uid, db: Session):
         payment = db.query(Payment).filter(Payment.payment_uid == payment_uid).first()
 
         payee_dto = PayeeResponseDTO(
@@ -82,7 +74,7 @@ class PaymentService:
             account_details=account_details_dto
         )
 
-    async def post_payment(self, payment: postPaymentRequestDTO, db):
+    async def post_payment(self, payment: postPaymentRequestDTO, db: Session):
         print("Payment object: ", payment)
 
         payment_uid = payment.payment_uid
@@ -104,7 +96,7 @@ class PaymentService:
 
         return True
     
-    async def get_payment_information(self, custom_amount, db):
+    async def get_payment_information(self, custom_amount, db: Session):
         url = "/payments/" + self.application_uid + f"?custom_amount={custom_amount}"
 
         # Make the GET request
@@ -136,11 +128,13 @@ class PaymentService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
-    async def get_payments(self, agency_uid, db):
+    async def get_payments(self, agency_uid, db: Session):
         payments = db.query(Payment).filter(Payment.agency_uid == agency_uid).all()
         return payments
  
-    async def make_payment(self, payment: PaymentRequestDTO):
+    async def make_payment(self, payment: PaymentRequestDTO, db: Session, phoenix_db: Session):
+        application_uid = payment.application_uid
+        
         url = "/payments/"
         body_data = payment.model_dump()
 
@@ -150,8 +144,8 @@ class PaymentService:
             WHERE application_uid = :application_uid;
         """
 
-        application_record = self.phoenix_db.execute(
-            text(application_query), {"application_uid": self.application_uid}
+        application_record = phoenix_db.execute(
+            text(application_query), {"application_uid": application_uid}
         )
         application_result = application_record.mappings().first()
 
@@ -159,7 +153,7 @@ class PaymentService:
         agency_uid = application_result["agency_uid"]
 
         result = (
-            self.db.query(User.id, User.mails_flag)
+            db.query(User.id, User.mails_flag)
             .join(AgencyUser, User.id == AgencyUser.user_id)
             .join(Agency, Agency.id == AgencyUser.agency_id)
             .filter(Agency.agency_uid == agency_uid)
@@ -189,7 +183,7 @@ class PaymentService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
-    async def make_payment_api(self, payment: makePaymentRequestDTO, db):
+    async def make_payment_api(self, payment: makePaymentRequestDTO, db: Session):
         payment_uid = generate_uid("pay")
         payment_attributes = {
             'payment_uid': payment_uid,
