@@ -286,7 +286,7 @@ email_body = """
 <td class="pad">
 <div style="font-family: sans-serif">
 <div class="" style="color: #f9f9f9; font-size: 12px; font-family: Montserrat, Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif; mso-line-height-alt: 14.399999999999999px; line-height: 1.2;">
-<p style="margin: 0; font-size: 12px; text-align: center; mso-line-height-alt: 14.399999999999999px;">Copyright © 2024 | PAVO Insurance Solutions | All rights reserved.</p>
+<p style="margin: 0; font-size: 12px; text-align: center; mso-line-height-alt: 14.399999999999999px;">Copyright © {year} | PAVO Insurance Solutions | All rights reserved.</p>
 </div>
 </div>
 </td>
