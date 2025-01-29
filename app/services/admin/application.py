@@ -506,7 +506,7 @@ class ApplicationService:
 
         return response_dto
 
-    async def update_application_status(
+    async def activate_application(
         self, application_id: int, account_number: str
     ) -> AdminAcceptIdentifier:
         url = "/applications/status/"
@@ -570,7 +570,7 @@ class ApplicationService:
             )
 
         # Prepare the response DTO
-        admin_update_application = AdminUpdateApplication(account_number=account_number)
+        admin_update_application = AdminUpdateApplication(AccountNumber=account_number)
         admin_external_identifier = AdminExternalIdentifier(
             import_id=external_identifier.get("import_id"),
             QuoteNumber=external_identifier.get("QuoteNumber"),
@@ -676,9 +676,7 @@ class ApplicationService:
 
         return AdminUpdateQuoteStatusDTO(status=new_status)
 
-
     async def void_application(self, application_id: int):
-        print("reaching here")
         url = "/applications/status/"
 
         body_data = {
@@ -688,12 +686,30 @@ class ApplicationService:
         try:
             # Make the API request to update the application status
             response = await self.api.make_request("PATCH", url, body_data=body_data)
-            
+
             if response.status_code == 204:
                 return {"message": "success"}
             else:
                 return {"message": "fail", "details": response.text}
-        
+
         except Exception as e:
             return {"message": "fail", "error": str(e)}
-        
+
+    async def update_application_status(self, application_id: int, status: str):
+        url: str = "/applications/status/"
+        body_data = {
+            "uid": str(application_id),
+            "status": status,
+        }
+        try:
+            # Make the API request to update the application status
+            response = await self.api.make_request("PATCH", url, body_data=body_data)
+            print("---->res")
+
+            if response.status_code == 204:
+                return {"message": "success"}
+            else:
+                return {"message": "fail", "details": response.text}
+
+        except Exception as e:
+            return {"message": "fail", "error": str(e)}
