@@ -18,9 +18,9 @@ async def create_payment(
 ):
     print(f"payment: {payment}")
     
-    paymentService = PaymentService(application_uid=payment.application_uid, db=db, phoenix_db=phoenix_db)
+    paymentService = PaymentService()
 
-    response = await paymentService.make_payment(payment)
+    response = await paymentService.make_payment(payment, db=db, phoenix_db=phoenix_db)
 
     return response.json()
 
