@@ -5,7 +5,7 @@ from app.core.middleware.oauth import oauth_middleware
 
 from app.schemas.payment import PaymentRequestDTO, makePaymentRequestDTO, createPaymentResponseDTO, postPaymentRequestDTO  
 from app.services.payment import PaymentService
-from app.db.database import session_scope
+from app.db.database import session_scope, session_scope_phoenix
 from sqlalchemy.orm import Session
 
 router = APIRouter()
@@ -13,10 +13,12 @@ router = APIRouter()
 @router.post("")
 async def create_payment(
     payment: PaymentRequestDTO,
+    db: Session = Depends(session_scope),
+    phoenix_db: Session = Depends(session_scope_phoenix)
 ):
     print(f"payment: {payment}")
     
-    paymentService = PaymentService(payment.application_uid)
+    paymentService = PaymentService(application_uid=payment.application_uid, db=db, phoenix_db=phoenix_db)
 
     response = await paymentService.make_payment(payment)
 
