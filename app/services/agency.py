@@ -417,12 +417,15 @@ class AgencyService:
             raise PassthroughException(500, f"Failed to update user, Error: {e}")
         
     async def get_logo_url(self, agency_uid: str):
-        agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
-        if not agency or not agency.logo_url:
-            raise HTTPException(status_code=404, detail="Logo not found")
-
-        file_url = await generate_presigned_url(agency.logo_url)
-        return file_url
+        try:
+            agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
+            if not agency or not agency.logo_url:
+                return None
+            file_url = await generate_presigned_url(agency.logo_url)
+            return file_url
+        except Exception as e:
+            print(f"Error generating presigned URL: {e}")
+            raise HTTPException(status_code=500, detail="Failed to generate presigned URL")
 
     async def upload_logo(self, agency_uid: int, file_name: str = None):
         agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
