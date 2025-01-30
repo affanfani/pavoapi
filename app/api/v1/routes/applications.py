@@ -1,7 +1,7 @@
 import os
 from types import SimpleNamespace
 
-from fastapi import APIRouter, Depends, Body
+from fastapi import APIRouter, Depends, Body, UploadFile, File, Form
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -13,7 +13,7 @@ from app.db.database import session_scope
 
 from app.models.agencies import Agency
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData, AcceptQuoteDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData, AcceptQuoteDTO, ApplicationFileUpdateRequestDTO
 from app.services.application import ApplicationService
 from app.services.file import FileService
 from app.utils.aws import generate_presigned_url, upload_file
@@ -175,3 +175,39 @@ async def list_applications(
     return applicationService.list_applications(
         agency_uid, offset, limit, count, search, status, provider, session_data
     )
+
+@router.get("/{application_uid}/files")
+async def get_application_files(
+    application_uid: str,
+    db: Session = Depends(session_scope)
+):
+    application_service = ApplicationService(db)
+    return application_service.get_application_files(application_uid)
+
+@router.post("/files")
+async def submit_file(
+    application_uid: str = Form(...),
+    file_type: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(session_scope)
+):
+    application_service = ApplicationService(db)
+    return await application_service.submit_application_file(application_uid, file_type, file)
+
+@router.delete("/files/{file_id}")
+async def delete_file(
+    file_id: int,
+    db: Session = Depends(session_scope)
+):
+    application_service = ApplicationService(db)
+    return application_service.delete_application_file(file_id)
+
+
+@router.patch("/files/{file_id}")
+async def update_file_status(
+    file_id: int,
+    request: ApplicationFileUpdateRequestDTO,
+    db: Session = Depends(session_scope)
+):
+    application_service = ApplicationService(db)
+    return application_service.update_application_file_type(file_id, request.file_type)
