@@ -686,7 +686,7 @@ class ApplicationService:
 
         quotes = []
         for quote in body_data["quotes"]:
-            if quote["providerShortName"] in ["capital", "agile", "stetson", "input1"]:
+            if quote["providerShortName"] in ["capital", "agile", "stetson", "input1", "siuprem", "FIRSTLink"]:
                 # check if quote["agreements"] exists
                 if "agreements" in quote:
                     if "unsigned" in quote["agreements"]:
