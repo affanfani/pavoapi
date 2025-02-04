@@ -103,7 +103,7 @@ class PaymentService:
                     AcceptedQuote.quote_uid == quote["quoteUid"],
                     AcceptedQuote.deleted_at == None).order_by(AcceptedQuote.created_at.desc()).first()
                 
-                if accepted_quote.pfa_signed == 0 and accepted_quote.insured_signature_id is None:
+                if accepted_quote and accepted_quote.pfa_signed == 0 and accepted_quote.insured_signature_id is None:
                     data["pfa_signed"] = False
                     data["quote_uid_to_sign"] = quote["quoteUid"]
                     data["pfa_url"] = quote["pfa"]
