@@ -463,7 +463,7 @@ class ApplicationService:
                 (0, 28, 768, str(agent_date.month)),
                 (0, 56, 768, str(agent_date.day)),
                 (0, 78, 768, str(agent_date.year)),
-                (0, 254, 576, str(month)),
+                (0, 250, 576, str(today.month)),
                 (0, 275, 576, str(day)),
                 (0, 298, 576, str(today.year))
             ]
