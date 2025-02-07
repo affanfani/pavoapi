@@ -5,9 +5,10 @@ from sqlalchemy.orm import relationship
 
 from app.db.base import Base
 
+
 class Agency(Base):
     __tablename__ = "agencies"
-    __table_args__ = {'schema': 'portal'}
+    __table_args__ = {"schema": "portal"}
 
     id = Column(Integer, primary_key=True, autoincrement=True, nullable=False)
     agency_uid = Column(String(35), nullable=True, index=True)
@@ -26,12 +27,12 @@ class Agency(Base):
     broker_addon_points = Column(String(50), nullable=True)
     finance_broker_fees = Column(Boolean, server_default=sql.expression.false())
     eo_file = Column(String(256), nullable=True)
+    logo_url = Column(String(2000), nullable=True)
     referral_code = Column(String(128), nullable=True)
     approved = Column(Boolean, default=False)
     created_at = Column(DateTime, server_default=func.now())
-    updated_at = Column(DateTime,  nullable=True)
+    updated_at = Column(DateTime, nullable=True)
     deleted_at = Column(DateTime, nullable=True)
 
     # return relationships from other models
     agency_users = relationship("AgencyUser", back_populates="agency")
-    

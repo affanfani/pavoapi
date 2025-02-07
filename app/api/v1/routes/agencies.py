@@ -70,3 +70,25 @@ async def seed_agencies(
 
     return response
 
+
+@router.get("/{agency_uid}/file")
+async def upload_logo(
+    agency_uid: str,
+    file_name: str = None,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+
+    applicationService = AgencyService(db)
+    logo_url = await applicationService.upload_logo(agency_uid, file_name)
+    return {"logo_url": logo_url}
+
+@router.get("/{agency_uid}/logo")
+async def get_logo(
+    agency_uid: str,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    applicationService = AgencyService(db)
+    logo_url = await applicationService.get_logo_url(agency_uid)
+    return {"logo_url": logo_url}
