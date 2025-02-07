@@ -42,6 +42,8 @@ class ApplicationService:
         }
 
         airTable = AirTable("Applications")
+
+        # creating the body data
         body_data = self.create_application_body_data(application, application_uid)
         body_data["broker_email"] = session_data.email
         body_data_json = json.dumps(body_data)
@@ -561,7 +563,7 @@ class ApplicationService:
             policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
             
             policy_data = {
-                "carrierUid": policy.carrier_uid,
+                "carrier": [],
                 "intermediaries": [],
                 "policyNumber": policy.policy_number,
                 "lobUid": policy.lob_uid,
@@ -609,6 +611,23 @@ class ApplicationService:
                 }
             )
 
+            policy_data["carrier"].append(
+                {
+                    "uid": policy.carrier_uid,
+                    "name": policy.carrier.name if policy.carrier else None,
+                    "address": (
+                        {
+                            "address1": policy.carrier.address.address1,
+                            "city": policy.carrier.address.city,
+                            "state": policy.carrier.address.state,
+                            "zip": policy.carrier.address.zip,
+                        }
+                        if policy.carrier
+                        else None
+                    ),
+                    "placement": 1,
+                }
+            )
             body_data["policies"].append(policy_data)
 
         return body_data
@@ -651,8 +670,6 @@ class ApplicationService:
         return body_data
 
     def modify_application_response(self, data):
-    
-        print(f"Data: {data}")
         
         body_data = data
 
