@@ -57,7 +57,7 @@ async def activate_application(
 
     applicationService = ApplicationService(db)
     return await applicationService.activate_application(
-        application_id, body_data.account_number
+        application_id, body_data.AccountNumber
     )
 
 

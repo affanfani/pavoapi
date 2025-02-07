@@ -151,7 +151,7 @@ email_body = """
         <v:textbox inset="5px,0px,0px,0px">
         <center dir="false" style="color:#ffffff;font-family:Tahoma, sans-serif;font-size:16px">
         <![endif]-->
-        <a href="https://portal.pavoinsure.com/login" style="background-color:#006269;border-bottom:0px solid #8a3b8f;border-left:0px solid #8a3b8f;border-radius:4px;border-right:0px solid #8a3b8f;border-top:0px solid #8a3b8f;color:#ffffff;display:inline-block;font-family:Montserrat, Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif;font-size:16px;font-weight:undefined;mso-border-alt:none;padding-bottom:10px;padding-top:10px;text-align:center;text-decoration:none;width:auto;word-break:keep-all;" target="_blank"><span style="word-break: break-word; padding-left: 50px; padding-right: 50px;"><strong>Join the Marketplace</strong></span></a>
+        <a href={redirect_link} style="background-color:#006269;border-bottom:0px solid #8a3b8f;border-left:0px solid #8a3b8f;border-radius:4px;border-right:0px solid #8a3b8f;border-top:0px solid #8a3b8f;color:#ffffff;display:inline-block;font-family:Montserrat, Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif;font-size:16px;font-weight:undefined;mso-border-alt:none;padding-bottom:10px;padding-top:10px;text-align:center;text-decoration:none;width:auto;word-break:keep-all;" target="_blank"><span style="word-break: break-word; padding-left: 50px; padding-right: 50px;"><strong>Join the Marketplace</strong></span></a>
         <!--[if mso]>
         </center>
         </v:textbox>
@@ -286,7 +286,7 @@ email_body = """
 <td class="pad">
 <div style="font-family: sans-serif">
 <div class="" style="color: #f9f9f9; font-size: 12px; font-family: Montserrat, Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif; mso-line-height-alt: 14.399999999999999px; line-height: 1.2;">
-<p style="margin: 0; font-size: 12px; text-align: center; mso-line-height-alt: 14.399999999999999px;">Copyright © 2024 | PAVO Insurance Solutions | All rights reserved.</p>
+<p style="margin: 0; font-size: 12px; text-align: center; mso-line-height-alt: 14.399999999999999px;">Copyright © {year} | PAVO Insurance Solutions | All rights reserved.</p>
 </div>
 </div>
 </td>

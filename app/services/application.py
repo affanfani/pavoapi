@@ -712,6 +712,9 @@ class ApplicationService:
             quotes.append(quote)
 
         body_data["quotes"] = quotes
+
+        if "paymentUrl" not in body_data:
+            body_data["paymentUrl"] = os.environ.get("PORTAL_URL") + "insured/dashboard/" + body_data["uid"]
         
         return body_data
 
