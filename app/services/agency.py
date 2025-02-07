@@ -349,7 +349,8 @@ class AgencyService:
                 subject = f"Welcome! {agency.name} has added you to PAVO!"
                 # preparing email body
                 body = invite_user_email_body.format(
-                    agency_name=agency.name
+                    agency_name=agency.name,
+                    year=str(datetime.now().year)
                 )
                 response = email_queue.send_message(invite.email, subject, body)
 
