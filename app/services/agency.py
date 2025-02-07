@@ -350,7 +350,8 @@ class AgencyService:
                 # preparing email body
                 body = invite_user_email_body.format(
                     agency_name=agency.name,
-                    year=str(datetime.now().year)
+                    year=str(datetime.now().year),
+                    redirect_link=os.environ.get("PORTAL_URL") + "login",
                 )
                 response = email_queue.send_message(invite.email, subject, body)
 
