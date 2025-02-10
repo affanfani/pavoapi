@@ -457,6 +457,20 @@ class ApplicationService:
                 (0, 320, 660),
                 (0, 34, 660)
             ]
+        elif provider_short_name == 'siuprem':
+            agent_date = accepted_quote.created_at
+            text_elements = [
+                (0, 28, 774, str(agent_date.month)),
+                (0, 56, 774, str(agent_date.day)),
+                (0, 78, 774, str(agent_date.year)),
+                (0, 252, 569, str(today.month)),
+                (0, 279, 569, str(day)),
+                (0, 301, 569, str(today.year))
+            ]
+            positions = [
+                (0, 200, 750),
+                (0, 400, 550)
+            ]
         else:
             text_elements = [
                 (0, 48, 578, f"{day}{day_suffix}"),
