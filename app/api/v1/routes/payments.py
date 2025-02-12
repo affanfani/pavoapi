@@ -67,6 +67,17 @@ async def get_payment(
     
     return response
 
+@router.get("/payment_history/{application_uid}")
+async def get_payment_history(
+    application_uid: str,
+    db: Session = Depends(session_scope)
+):
+    paymentService = PaymentService(application_uid)
+
+    response = await paymentService.get_payment_history(db)
+    
+    return response
+
 @router.get("/{application_uid}")
 async def get_payment_information(
     application_uid: str,
