@@ -713,7 +713,7 @@ class ApplicationService:
 
         body_data["quotes"] = quotes
 
-        if "paymentUrl" not in body_data:
+        if "paymentUrl" not in body_data and quote["providerShortName"] not in ["input1"]:
             body_data["paymentUrl"] = os.environ.get("PORTAL_URL") + "insured/dashboard/" + body_data["uid"]
         
         return body_data
@@ -766,7 +766,7 @@ class ApplicationService:
                 policy_fee = Decimal(policy["fees"]["policyFee"]["amount"])
                 broker_fee = Decimal(policy["fees"]["brokerFee"]["amount"])
             
-            total_premium += premium + tax_stamp_fee + policy_fee + broker_fee
+                total_premium += premium + tax_stamp_fee + policy_fee + broker_fee
         
             return_application["premium"] = total_premium
 
