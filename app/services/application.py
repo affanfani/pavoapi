@@ -699,17 +699,21 @@ class ApplicationService:
         body_data["policies"] = policies
 
         quotes = []
-        for quote in body_data["quotes"]:
-            if quote["providerShortName"] in ["capital", "agile", "stetson", "input1", "siuprem", "FIRSTLink"]:
-                # check if quote["agreements"] exists
-                if "agreements" in quote:
-                    if "unsigned" in quote["agreements"]:
-                        quote["pfa"] = quote["agreements"]["unsigned"]["url"]
-            
-            quote.pop("agreements", None)
-            quote.pop("policies", None)
+        # count quotes in body_data["quotes"]
+        nbr_quotes = len(body_data["quotes"])
 
-            quotes.append(quote)
+        if nbr_quotes > 0:
+            for quote in body_data["quotes"]:
+                if quote["providerShortName"] in ["capital", "agile", "stetson", "input1", "siuprem", "FIRSTLink"]:
+                    # check if quote["agreements"] exists
+                    if "agreements" in quote:
+                        if "unsigned" in quote["agreements"]:
+                            quote["pfa"] = quote["agreements"]["unsigned"]["url"]
+                
+                quote.pop("agreements", None)
+                quote.pop("policies", None)
+
+                quotes.append(quote)
 
         body_data["quotes"] = quotes
 
