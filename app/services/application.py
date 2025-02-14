@@ -717,8 +717,11 @@ class ApplicationService:
 
         body_data["quotes"] = quotes
 
-        if "paymentUrl" not in body_data and quote["providerShortName"] not in ["input1"]:
-            body_data["paymentUrl"] = os.environ.get("PORTAL_URL") + "insured/dashboard/" + body_data["uid"]
+        if nbr_quotes > 0:
+            if "paymentUrl" not in body_data and quote["providerShortName"] not in ["input1"]:
+                body_data["paymentUrl"] = os.environ.get("PORTAL_URL") + "insured/dashboard/" + body_data["uid"]
+        else:
+            body_data["paymentUrl"] = None
         
         return body_data
 
