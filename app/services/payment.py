@@ -141,7 +141,7 @@ class PaymentService:
         application_uid = payment.application_uid
         
         url = "/payments/"
-        
+
         body_data = payment.model_dump()
 
         application_query = """
