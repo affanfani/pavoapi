@@ -1,5 +1,4 @@
 from datetime import datetime
-import uuid
 import random
 import os
 
@@ -17,7 +16,7 @@ from sqlalchemy.orm.session import Session
 from sqlalchemy import text, and_
 class PaymentService:
     
-    def __init__(self, application_uid=None):
+    def __init__(self, application_uid = None):
         self = self
         self.application_uid = application_uid
         self.api = PavoAPI()
@@ -135,7 +134,6 @@ class PaymentService:
             raise PassthroughException(response.status_code, response.text)
         
     async def get_payments(self, agency_uid, db: Session):
-    async def get_payments(self, agency_uid, db: Session):
         payments = db.query(Payment).filter(Payment.agency_uid == agency_uid).all()
         return payments
  
@@ -143,6 +141,7 @@ class PaymentService:
         application_uid = payment.application_uid
         
         url = "/payments/"
+        
         body_data = payment.model_dump()
 
         application_query = """
