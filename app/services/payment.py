@@ -135,6 +135,7 @@ class PaymentService:
             raise PassthroughException(response.status_code, response.text)
         
     async def get_payments(self, agency_uid, db: Session):
+    async def get_payments(self, agency_uid, db: Session):
         payments = db.query(Payment).filter(Payment.agency_uid == agency_uid).all()
         return payments
  
