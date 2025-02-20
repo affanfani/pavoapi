@@ -57,6 +57,7 @@ class PaymentRequestDTO(BaseDTO):
     first_cc: Optional[bool] = None
     first_cc_recurring: Optional[bool] = None
     transaction_id : Optional[str] = None
+    paid_by : Optional[str] = None
 
     @model_validator(mode='before')
     def check_payment_method(cls, values):
