@@ -144,7 +144,7 @@ class AdminApplicationResponseDTO(BaseDTO):
     status: Optional[str]
     status_created_at: Optional[datetime]
     status_updated_at: Optional[datetime]
-    broker_signature_email: Optional[str] = None
+    broker_email: Optional[str] = None
     insured_signature_email: Optional[str] = None
     abandoned: bool
     created_at: datetime
