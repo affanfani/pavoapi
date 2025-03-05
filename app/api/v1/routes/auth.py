@@ -15,6 +15,19 @@ async def authenticate(
 
     return Response(status_code=200)
 
+@router.post("/login/insured")
+async def authenticate(
+    login: LoginRequestDTO,
+    response: Response
+):
+    authService = AuthService()
+    result = authService.logininsured(login)  # Assuming it returns only the status code
+
+    if result == True:
+        return Response(status_code=200)
+    else:
+     return Response(status_code=404)
+
 @router.post("/gettoken")
 async def get_session_token(
     token: TokenRequestDTO,

@@ -14,7 +14,7 @@ from app.models.signatures import Signature
 from app.schemas.session import SessionResponseDTO
 from app.schemas.user import UserResponseDTO
 from app.utils.airtable import AirTable
-from app.utils.roles import (ADMIN, AGENCY_ADMIN,AGENCY_MEMBER)
+from app.utils.roles import (ADMIN, AGENCY_ADMIN,AGENCY_MEMBER,INSURED)
 
 from app.db.database import session_scope
 
@@ -23,6 +23,7 @@ router = APIRouter()
 ADMIN = ADMIN
 AGENCY_ADMIN = AGENCY_ADMIN
 AGENCY_MEMBER = AGENCY_MEMBER
+INSURED= INSURED
 
 @router.post("/check")
 async def check_session(
@@ -62,6 +63,7 @@ async def check_session(
         print(user.role_users)
         
         isAdmin = False
+        isInsured=False
         for role_user in user.role_users:
             print(role_user.role.id)
             if role_user.role.id == ADMIN:
@@ -69,6 +71,9 @@ async def check_session(
                 break
             if role_user.role.id == AGENCY_ADMIN:
                 isAdmin = True
+                break
+            if role_user.role.id == INSURED:
+                isInsured = True
                 break
         
         accountExists = True
@@ -86,5 +91,6 @@ async def check_session(
         is_approved=isApproved,
         is_admin=isAdmin,
         account_exists=accountExists,
+        is_insured=isInsured,
         user=userDTO,
     )

@@ -265,6 +265,23 @@ class ApplicationService:
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+        
+    # ==============================================================================
+    # Check if the email exists or not
+    # ==============================================================================
+    
+    def check_email_exists(self,  email: str =""):
+        
+        url = f"/applications/email-exist-in-applications-table/{email}"
+ 
+        # Make the GET request
+        response = self.api.make_request("GET", url,)
+
+        if response.status_code == 200:
+            data = response.json()
+            return True
+        else:
+            return False
 
     # ==============================================================================
     # Get all files for an Application

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from sqlalchemy import text
 
 from app.schemas.auth import LoginRequestDTO, TokenRequestDTO, TokenResponseDTO
-from app.utils.exceptions import BadRequestException
+from app.utils.exceptions import BadRequestException, NotFoundException
 from app.utils.slack import Slack
 from app.utils.airtable import AirTable
 
@@ -120,3 +120,83 @@ class AuthService:
         print(f"Admin Role: {has_admin_role}")
         
         return True if has_admin_role else False
+    
+
+
+    def is_insured(self, insured_email: str):
+        # Check if the user is an admin
+        db_url = f"mysql+mysqldb://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+        engine = create_engine(db_url)
+        Session = sessionmaker(bind=engine)
+        db_session = Session()
+        
+        sql_text = text(
+            """
+            SELECT ur.role_id 
+            FROM portal.user_roles as ur 
+            INNER JOIN portal.users as u ON u.id = ur.user_id
+            WHERE u.email = :email 
+            AND ur.role_id = 6
+            """
+        )
+        has_insured_role = db_session.execute(sql_text, {"email": insured_email}).fetchone()
+
+        print(f"insured role: {has_insured_role}")
+        
+        return True if has_insured_role else False
+    
+
+    def logininsured(self, login: LoginRequestDTO = None):
+        if login.email is None:
+            # If email is not provided, raise BadRequestException
+            raise BadRequestException("Email is required")
+        else: 
+            #connecting to db
+            db_url = f"mysql+mysqldb://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+            engine = create_engine(db_url)
+            Session = sessionmaker(bind=engine)
+            db_session = Session()
+
+            #query to check email in users table
+            sql_text = text("SELECT id FROM portal.users WHERE email = :email")
+            existing_user_portal = db_session.execute(sql_text, {"email": login.email}).fetchone()
+
+            #checking if the user is ensured with the provided email
+            role_is_insured= self.is_insured(login.email)
+            
+            if existing_user_portal is not None and role_is_insured:
+                #inUsers isinsured
+                #generate magic link through Stytch
+                self.client.magic_links.email.login_or_create(
+                email=login.email,
+                login_magic_link_url=os.environ.get("PORTAL_URL")+"auth/magiclink",
+                signup_magic_link_url=os.environ.get("PORTAL_URL")+"auth/magiclink",)   
+                db_session.commit()
+                db_session.close()
+                return True
+           
+            else:
+                #inapplications obviously ensured
+                sql_text = text("SELECT * FROM phoenix.applications WHERE insured_signature_email = :email")
+                existing_user_phoenix = db_session.execute(sql_text, {"email": login.email}).fetchone()
+
+                if existing_user_phoenix is not None:
+                    #found in the phoenix.applications table
+
+                    #update the record in the user roles table
+
+                    #sending the stytch magic link
+                    self.client.magic_links.email.login_or_create(
+                    email=login.email,
+                    login_magic_link_url=os.environ.get("PORTAL_URL")+"auth/magiclink",
+                    signup_magic_link_url=os.environ.get("PORTAL_URL")+"auth/magiclink",
+                    
+                    )
+                    db_session.commit()
+                    db_session.close()
+                    return True
+                else:
+                    #not a valid user: niether in phoenix.applications table nor in portal.users table
+                    db_session.commit()
+                    db_session.close()
+                    return False
