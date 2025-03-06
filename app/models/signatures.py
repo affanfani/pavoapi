@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, String, DateTime, Integer, func
+from sqlalchemy import Column, String, DateTime, Integer, func, JSON
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
@@ -13,6 +13,7 @@ class Signature(Base):
     email = Column(String(128), nullable=True)
     application_uid = Column(String(35), nullable=True)
     signature_file = Column(String(128), nullable=True)
+    meta_data = Column(JSON, nullable=True) 
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)
