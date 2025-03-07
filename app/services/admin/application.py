@@ -365,16 +365,43 @@ class ApplicationService:
             .filter(AcceptedQuote.application_uid == applications[0].application_uid)
             .first()
         )
+
+        # Initialize file list
+        file_list = []
         if accepted_quote:
             filename = f"FinanceAgreement_{accepted_quote.quote_uid}_signed.pdf"
             presigned_url = await generate_presigned_url(filename)
 
-            file_dto = AdminFileIdDTO(
-                name=filename, created_at=accepted_quote.created_at, url=presigned_url
+            file_list.append(
+                AdminFileIdDTO(
+                    name=filename,
+                    file_type="Signed PFA",
+                    created_at=accepted_quote.created_at,
+                    url=presigned_url,
+                )
             )
+
         else:
             presigned_url = None
             file_dto = None
+
+        # get all the file uploaded
+        url = "/applications/" + applications[0].application_uid + "/files"
+
+        response = self.api.make_request("GET", url)
+        if response.status_code == 200:
+            files_data = response.json()
+
+            # Append all files from the response to file_list
+            for file in files_data["files"]:
+                file_dto = AdminFileIdDTO(
+                    name=file["name"],
+                    file_type=file["type"],
+                    created_at=file["createdAt"],
+                    url=await generate_presigned_url(file["name"]),
+                )
+                file_list.append(file_dto)
+
 
         policies = []
         quotes = []
@@ -497,7 +524,7 @@ class ApplicationService:
             insured=insured,
             policies=policies,
             quotes=quotes,
-            file=file_dto,
+            file=file_list,
             payments=PaymentDTO,
             application_status=applications[0].application_status,
             status_created_at=applications[0].status_created_at,
