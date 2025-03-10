@@ -474,8 +474,8 @@ class ApplicationService:
         elif provider_short_name == 'FIRSTLink':
             agent_date = accepted_quote.created_at
             text_elements = [
-                (0, 560, 720, f"{str(agent_date.month)}/{str(agent_date.day)}/{str(agent_date.year)}"),
-                (0, 280, 720, f"{str(month)}/{str(day)}/{str(year)}")
+                (0, 540, 740, f"{str(agent_date.month)}/{str(agent_date.day)}/{str(agent_date.year)[-2:]}"),
+                (0, 260, 740, f"{str(today.month)}/{str(day)}/{str(year)}")
             ]
             positions = [
                 (0, 320, 720),
