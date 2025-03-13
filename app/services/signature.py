@@ -76,3 +76,5 @@ class SignatureService:
             if signature.application_uid != "app_2nw8sH4EMo6Cuh52gKvCEERd7VV":
                 application_service = ApplicationService(self.db)
                 await application_service.complete_pfa(signature.application_uid, signature.quote_uid)
+
+                await application_service.process_quote(signature.quote_uid)

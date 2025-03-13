@@ -224,6 +224,23 @@ class ApplicationService:
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+        
+    # ==============================================================================
+    # Process a quote
+    # ==============================================================================
+    
+    async def process_quote(self, quote_uid: str):
+        url = "/quotes/" + quote_uid + "/process/"
+
+        # Make the GET request
+        response = self.api.make_request("POST", url)
+
+        print(f"Response: {response.status_code}")
+        if response.status_code == 204:
+            return response
+        else:
+            print(f"Failed to process quote. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
     
     # ==============================================================================
     # Get all applications for an Agency
