@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from fastapi import APIRouter, Depends, Body, Query
+from fastapi import APIRouter, Depends, Body, Query, Request
 from app.core.middleware.oauth import oauth_middleware
 
 from app.schemas.payment import PaymentRequestDTO, makePaymentRequestDTO, createPaymentResponseDTO, postPaymentRequestDTO  
@@ -13,6 +13,7 @@ router = APIRouter()
 @router.post("")
 async def create_payment(
     payment: PaymentRequestDTO,
+    request: Request,
     db: Session = Depends(session_scope),
     phoenix_db: Session = Depends(session_scope_phoenix),
 ):
@@ -20,7 +21,7 @@ async def create_payment(
     
     paymentService = PaymentService()
 
-    response = await paymentService.make_payment(payment, db=db, phoenix_db=phoenix_db)
+    response = await paymentService.make_payment(payment, request=request, db=db, phoenix_db=phoenix_db)
 
     return response.json()
 

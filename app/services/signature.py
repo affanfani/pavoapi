@@ -1,6 +1,8 @@
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
+from fastapi import Request
+
 from app.models.signatures import Signature
 from app.models.accepted_quotes import AcceptedQuote
 
@@ -15,7 +17,12 @@ class SignatureService:
     def __init__(self, db: Session):
         self.db = db
 
-    async def add_signature(self, signature: SignatureRequestDTO):
+    async def add_signature(self, signature: SignatureRequestDTO, request: Request):
+        
+        user_ip = request.headers.get("X-User-IP")
+        print(f"User IP: {user_ip}")
+
+        meta_data = {"ip-address": user_ip} if user_ip else None
         
         if signature.email is None and signature.application_uid is None:
             raise PassthroughException(detail="Email or Application UID is required")
@@ -28,7 +35,8 @@ class SignatureService:
             if signature_record is None:
                 signature_data = {
                     "email": signature.email,
-                    "signature_file": signature.signature_file_name
+                    "signature_file": signature.signature_file_name,
+                    "meta_data": meta_data,
                 }
                 new_signature = Signature(**signature_data)
                 self.db.add(new_signature)
@@ -41,7 +49,8 @@ class SignatureService:
             if signature_record is None:
                 signature_data = {
                     "application_uid": signature.application_uid,
-                    "signature_file": signature.signature_file_name
+                    "signature_file": signature.signature_file_name,
+                    "meta_data": meta_data,
                 }
                 new_signature = Signature(**signature_data)
                 self.db.add(new_signature)
@@ -67,3 +76,5 @@ class SignatureService:
             if signature.application_uid != "app_2nw8sH4EMo6Cuh52gKvCEERd7VV":
                 application_service = ApplicationService(self.db)
                 await application_service.complete_pfa(signature.application_uid, signature.quote_uid)
+
+                await application_service.process_quote(signature.quote_uid)

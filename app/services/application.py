@@ -224,6 +224,23 @@ class ApplicationService:
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+        
+    # ==============================================================================
+    # Process a quote
+    # ==============================================================================
+    
+    async def process_quote(self, quote_uid: str):
+        url = "/quotes/" + quote_uid + "/process/"
+
+        # Make the GET request
+        response = self.api.make_request("POST", url)
+
+        print(f"Response: {response.status_code}")
+        if response.status_code == 204:
+            return response
+        else:
+            print(f"Failed to process quote. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
     
     # ==============================================================================
     # Get all applications for an Agency
@@ -470,6 +487,16 @@ class ApplicationService:
             positions = [
                 (0, 200, 750),
                 (0, 400, 550)
+            ]
+        elif provider_short_name == 'FIRSTLink':
+            agent_date = accepted_quote.created_at
+            text_elements = [
+                (0, 540, 740, f"{str(agent_date.month)}/{str(agent_date.day)}/{str(agent_date.year)[-2:]}"),
+                (0, 260, 740, f"{str(today.month)}/{str(day)}/{str(year)}")
+            ]
+            positions = [
+                (0, 320, 720),
+                (0, 40, 720)
             ]
         else:
             text_elements = [

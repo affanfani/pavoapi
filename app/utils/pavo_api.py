@@ -9,12 +9,13 @@ class PavoAPI:
     def __init__(self):
         self = self
 
-    def make_request(self, method: str, endpoint: str, body_data: dict = None):
+    def make_request(self, method: str, endpoint: str, body_data: dict = None, ip_address: str = None):
         
         url = os.environ.get("PAVO_API_URL") + "/api/v1" + endpoint
         
         headers = {
-            'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}'
+            'Authorization': f'Bearer {os.environ.get("PAVO_API_TOKEN")}',
+            'X-User-IP': ip_address
         }
         
         if method == "POST":
