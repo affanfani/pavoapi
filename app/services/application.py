@@ -21,6 +21,7 @@ from app.utils.pavo_api import PavoAPI
 from app.utils.airtable import AirTable
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
+from app.models.accepted_quotes import AcceptedQuote
 
 class ApplicationService:
     
@@ -158,8 +159,14 @@ class ApplicationService:
                 pfa_signed = None
             data = response.json()
 
+            dp_collected = self.db.query(AcceptedQuote.dp_collected).filter(AcceptedQuote.application_uid == application_uid).scalar()
+
+            if dp_collected is None:
+                dp_collected = 0
+
             response_data = self.modify_application_response(data)
             response_data["pfa_signed"] = pfa_signed
+            response_data["dp_collected"] = dp_collected
 
             return response_data
         else:
@@ -196,6 +203,7 @@ class ApplicationService:
 
         body_data = {
             "application_status": accepted_quote.application_status,
+            "dp_collected": accepted_quote.dp_collected
         }
 
         # Make the GET request
@@ -213,7 +221,8 @@ class ApplicationService:
                 "application_uid": application_uid,
                 "quote_uid": quote_uid,
                 "broker_signature_id": signature.id,
-                "pfa_signed": accepted_quote.pfa_signed
+                "pfa_signed": accepted_quote.pfa_signed,
+                "dp_collected": accepted_quote.dp_collected,
             }
 
             accepted_quote = AcceptedQuote(**accepted_quote_data)
@@ -242,6 +251,29 @@ class ApplicationService:
             print(f"Failed to process quote. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
     
+    # ==============================================================================
+    # Update Applcation Status
+    # ==============================================================================
+
+
+    def update_application_status(self, application_uid: str, status: str):
+        url = "/applications/update_status/"
+
+        body_data = {
+            "uid": application_uid,
+            "status":status
+        }
+        
+        # Make the GET request
+        response = self.api.make_request("PATCH", url, body_data)
+
+        print(f"Response: {response.status_code}")
+        if response.status_code == 204:
+          
+            return response
+        else:
+            print(f"Failed to update the  data Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
     # ==============================================================================
     # Get all applications for an Agency
     # ==============================================================================
@@ -687,7 +719,6 @@ class ApplicationService:
 
     def modify_application_response(self, data):
     
-        print(f"Data: {data}")
         
         body_data = data
 

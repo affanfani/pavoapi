@@ -18,7 +18,7 @@ class AcceptedQuote(Base):
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)
-
+    dp_collected = Column(Boolean, nullable=True, server_default=sql.expression.false())
     # relationships with other models
 
     
