@@ -422,8 +422,11 @@ class AgencyService:
         
     async def get_logo_url(self, agency_uid: str):
         agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
-        if not agency or not agency.logo_url:
+        if not agency:
             raise HTTPException(status_code=404, detail="Logo not found")
+        if not agency.logo_url:
+            return {"status": "success", "message": "No logo uploaded", "logo_url": None}
+
 
         file_url = await generate_presigned_url(agency.logo_url)
         return file_url
