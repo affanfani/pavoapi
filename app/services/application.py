@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.users import User
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO, ApplicationDetailsInsuredRequestDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO
 
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
