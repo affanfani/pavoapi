@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.users import User
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO, ApplicationDetailsInsuredRequestDTO
 
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
@@ -822,6 +822,35 @@ class ApplicationService:
         else:
             day_suffix = ["st", "nd", "rd"][day % 10 - 1]
         return day_suffix
+    
+
+
+    def update_application_details(self, insured_uid: str, insured_info: ApplicationRequestDTO):
+        """
+        Updates the details of an application for a specific insured user.
+
+        Args:
+            insured_uid (str): The unique identifier of the insured user.
+            insured_info (ApplicationRequestDTO): An object containing the updated application details.
+
+        Returns:
+            dict: The updated application data if the request is successful.
+
+        Raises:
+            PassthroughException: If the API request fails, an exception is raised with the status code
+                                  and response text from the API.
+        """
+
+        body_data = self.create_application_body_data(insured_info)
+
+        response = self.api.make_request("PATCH", f"/applications/{insured_uid}", body_data)
+
+        if response.status_code == 200:
+            data = response.json()
+            return data
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
 
 
 def get_policy_by_lob(policies, lob_uid):

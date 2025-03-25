@@ -8,15 +8,18 @@ from sqlalchemy.orm import Session
 from app.utils.email import EmailQueue
 from app.templates.send_insured_link import email_body
 from app.core.middleware.oauth import oauth_middleware
+from app.utils.roles import AGENCY_ADMIN, AGENCY_MEMBER
+
 
 from app.db.database import session_scope
 
 from app.models.agencies import Agency
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData, AcceptQuoteDTO, ApplicationFileUpdateRequestDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData, AcceptQuoteDTO, ApplicationFileUpdateRequestDTO, ApplicationDetailsInsuredRequestDTO
 from app.services.application import ApplicationService
 from app.services.file import FileService
 from app.utils.aws import generate_presigned_url, upload_file
+from app.utils.exceptions import UnauthorizedException
 
 router = APIRouter()
 
@@ -211,3 +214,43 @@ async def update_file_status(
 ):
     application_service = ApplicationService(db)
     return application_service.update_application_file_type(file_id, request.file_type)
+
+
+
+@router.patch("/details/{insured_uid}")
+async def update_application_details(
+    insured_uid: str,
+    insured_info: ApplicationRequestDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Updates the details of an application for a specific insured user.
+
+    Args:
+        insured_uid (str): The unique identifier of the insured user whose application details are to be updated.
+        insured_info (ApplicationRequestDTO): The data transfer object containing the updated application details.
+        db (Session): The database session dependency.
+        session_data (SimpleNamespace): The session data obtained from the OAuth middleware.
+
+    Returns:
+        dict: The updated application details.
+
+    Raises:
+        HTTPException: If the user does not have the required roles or if the update operation fails.
+    """
+
+    print(insured_info)
+    validate_roles(session_data)
+    application_service = ApplicationService(db)
+    return application_service.update_application_details(insured_uid, insured_info)
+
+
+
+def validate_roles(session_data: SimpleNamespace):
+    """
+    Validate the roles of the user in the session data.
+    """
+    roles = getattr(session_data, "roles", [])
+    if AGENCY_ADMIN not in roles and AGENCY_MEMBER not in roles:
+        raise UnauthorizedException(detail="Access denied, user must have both agency admin and agency member roles.")
