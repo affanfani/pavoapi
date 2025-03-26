@@ -15,7 +15,7 @@ from app.db.database import session_scope
 
 from app.models.agencies import Agency
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData, AcceptQuoteDTO, ApplicationFileUpdateRequestDTO, ApplicationDetailsInsuredRequestDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData, AcceptQuoteDTO, ApplicationFileUpdateRequestDTO
 from app.services.application import ApplicationService
 from app.services.file import FileService
 from app.utils.aws import generate_presigned_url, upload_file
