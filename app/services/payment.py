@@ -18,7 +18,7 @@ from sqlalchemy.orm.session import Session
 from sqlalchemy import text, and_
 class PaymentService:
     
-    def __init__(self, application_uid = None):
+    def __init__(self, application_uid = None,db: Session = None):
         self = self
         self.application_uid = application_uid
         self.api = PavoAPI()
@@ -117,12 +117,18 @@ class PaymentService:
                     data["quote_uid_to_sign"] = quote["quoteUid"]
                     data["pfa_url"] = quote["pfa"]
                     break
+
+            dp_collected = db.query(AcceptedQuote.dp_collected).filter(AcceptedQuote.application_uid == self.application_uid ).scalar()
+            if dp_collected is None:
+                dp_collected = 0
+
+            data["dp_collected"] = dp_collected   
             return data
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
-    async def get_payment_history(self, db):
+    async def get_payment_history(self, db: Session):
         url = "/payments/payment_history/" + self.application_uid
 
         # Make the GET request

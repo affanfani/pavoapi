@@ -18,6 +18,7 @@ class SendQuotesData(BaseDTO):
 class AcceptQuoteDTO(BaseDTO):
     application_status: str
     pfa_signed: bool = False
+    dp_collected: bool = False
 
 
 class InsuredDTO(BaseDTO):
@@ -40,9 +41,14 @@ class IntermediaryDTO(BaseDTO):
     name: Optional[str] = None
     address: AddressDTO
 
+class CarriersDTO(BaseDTO):
+    name: Optional[str] = None
+    address: AddressDTO
+
 
 class PolicyDTO(BaseDTO):
     carrier_uid: Optional[str] = Field(None, alias="carrierUid")
+    carrier: Optional[CarriersDTO] = None
     intermediary_uid: Optional[str] = Field(None, alias="intermediaryUid")
     intermediary: Optional[IntermediaryDTO] = None
     policy_number: Optional[str] = None
@@ -90,6 +96,11 @@ class EndorsementRequestDTO(BaseDTO):
 
 class ApplicationFileUpdateRequestDTO(BaseDTO):
     file_type: str
+
+
+class UpdateStatusDTO(BaseDTO):
+    applicationUid: str
+    applicationStatus: str
 
 
 # RESPONSE SCHEMAS

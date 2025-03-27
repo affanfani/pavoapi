@@ -19,9 +19,9 @@ from app.services.auth import AuthService
 
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
-from app.utils.airtable import AirTable
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
+from app.models.accepted_quotes import AcceptedQuote
 
 class ApplicationService:
     
@@ -42,7 +42,6 @@ class ApplicationService:
             "response": ""
         }
 
-        airTable = AirTable("Applications")
         body_data = self.create_application_body_data(application, application_uid)
         body_data["broker_email"] = session_data.email
         body_data_json = json.dumps(body_data)
@@ -62,15 +61,10 @@ class ApplicationService:
             recordData["applicationUID"] = data["uid"]
             recordData["response"] = response.text
             
-            recordData["custom_guid"] = airResponse["id"]
-            airTable = AirTable("Applications")
-
             slack_util = Slack()
             slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
             slack_util.send_message(slack_message, "#portal-new-applications")
             
-            airTable.update_record(airResponse["id"], recordData)
-
             return self.create_application_response(application, data["uid"], data["quotes"])
             
         else:
@@ -88,16 +82,11 @@ class ApplicationService:
             "response": ""
         }
 
-        airTable = AirTable("Endorsements")
         body_data = self.create_endorsement_body_data(endorsement, application_uid)
         body_data_json = json.dumps(body_data)
         recordData["endorsement"] = body_data_json
         recordData["applicationUID"] = application_uid
         
-        airResponse = airTable.create_record(recordData)
-        
-        body_data["customGuid"] = airResponse["id"]
-
         # Make the POST request
         response = self.api.make_request("POST", "/applications/" + application_uid + "/endorsement", body_data)
 
@@ -111,10 +100,6 @@ class ApplicationService:
             slack_message = f"New Endorsement Created for application: {application_uid}"
             slack_util.send_message(slack_message, "#portal-new-applications")
             
-            airTable = AirTable("Endorsements")
-            
-            airTable.update_record(airResponse["id"], recordData)
-
             return response
             
         else:
@@ -158,8 +143,14 @@ class ApplicationService:
                 pfa_signed = None
             data = response.json()
 
+            dp_collected = self.db.query(AcceptedQuote.dp_collected).filter(AcceptedQuote.application_uid == application_uid).scalar()
+
+            if dp_collected is None:
+                dp_collected = 0
+
             response_data = self.modify_application_response(data)
             response_data["pfa_signed"] = pfa_signed
+            response_data["dp_collected"] = dp_collected
 
             return response_data
         else:
@@ -191,11 +182,12 @@ class ApplicationService:
     # Accept a quote
     # ==============================================================================
     
-    def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace):
+    def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace, phoenix_db:Session):
         url = "/quotes/" + quote_uid + "/accept/"
 
         body_data = {
             "application_status": accepted_quote.application_status,
+            "dp_collected": accepted_quote.dp_collected
         }
 
         # Make the GET request
@@ -203,9 +195,39 @@ class ApplicationService:
 
         print(f"Response: {response.status_code}")
         if response.status_code == 204:
+            query: str = """
+            SELECT 
+                p.short_name AS provider_short_name,
+                i.name AS insured_name
+            FROM quotes q
+            JOIN applications a ON q.application_id = a.id
+            JOIN insureds i ON a.insured_uid = i.insured_uid
+            JOIN providers p ON q.provider_uid = p.provider_uid
+            WHERE q.quote_uid = :quote_uid
+            AND a.application_uid = :application_uid;
+"""
+            result = phoenix_db.execute(
+                text(query),
+                {"quote_uid": quote_uid, "application_uid": application_uid},
+            ).fetchone()
+
+            provider_short_name, insured_name = result
+
+            # slack message
             slack_util = Slack()
-            slack_message = f"Quote Accepted: {quote_uid}"
-            slack_util.send_message(slack_message, "#portal-accepted-quotes")
+            if accepted_quote.application_status == "quoteAccepted" and not accepted_quote.pfa_signed:
+                slack_message = (
+                    f"Quote Accepted PAVO process: {provider_short_name} ({quote_uid} - {insured_name})"
+                )
+                slack_util.send_message(slack_message, "#portal-accepted-quotes")
+
+            elif accepted_quote.application_status == "quoteAccepted" and accepted_quote.pfa_signed:
+                slack_message = f"Quote Accepted PFA uploaded - no down payment: {provider_short_name} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, "#portal-accepted-quotes")
+
+            elif accepted_quote.application_status == "pendingApproval" and accepted_quote.pfa_signed:
+                slack_message = f"Quote Accepted PFA uploaded - down payment collected: {provider_short_name} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, "#portal-accepted-quotes")
 
             signature = self.db.query(Signature).filter(Signature.email == session_data.email).first()
             
@@ -213,7 +235,8 @@ class ApplicationService:
                 "application_uid": application_uid,
                 "quote_uid": quote_uid,
                 "broker_signature_id": signature.id,
-                "pfa_signed": accepted_quote.pfa_signed
+                "pfa_signed": accepted_quote.pfa_signed,
+                "dp_collected": accepted_quote.dp_collected,
             }
 
             accepted_quote = AcceptedQuote(**accepted_quote_data)
@@ -242,6 +265,29 @@ class ApplicationService:
             print(f"Failed to process quote. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
     
+    # ==============================================================================
+    # Update Applcation Status
+    # ==============================================================================
+
+
+    def update_application_status(self, application_uid: str, status: str):
+        url = "/applications/update_status/"
+
+        body_data = {
+            "uid": application_uid,
+            "status":status
+        }
+        
+        # Make the GET request
+        response = self.api.make_request("PATCH", url, body_data)
+
+        print(f"Response: {response.status_code}")
+        if response.status_code == 204:
+          
+            return response
+        else:
+            print(f"Failed to update the  data Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
     # ==============================================================================
     # Get all applications for an Agency
     # ==============================================================================
@@ -596,7 +642,7 @@ class ApplicationService:
             policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
             
             policy_data = {
-                "carrierUid": policy.carrier_uid,
+                "carrier": [],
                 "intermediaries": [],
                 "policyNumber": policy.policy_number,
                 "lobUid": policy.lob_uid,
@@ -644,6 +690,23 @@ class ApplicationService:
                 }
             )
 
+            policy_data["carrier"].append(
+                {
+                    "uid": policy.carrier_uid,
+                    "name": policy.carrier.name if policy.carrier else None,
+                    "address": (
+                        {
+                            "address1": policy.carrier.address.address1,
+                            "city": policy.carrier.address.city,
+                            "state": policy.carrier.address.state,
+                            "zip": policy.carrier.address.zip,
+                        }
+                        if policy.carrier
+                        else None
+                    ),
+                    "placement": 1,
+                }
+            )
             body_data["policies"].append(policy_data)
 
         return body_data

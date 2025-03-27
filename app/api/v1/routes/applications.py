@@ -11,7 +11,7 @@ from app.core.middleware.oauth import oauth_middleware
 from app.utils.roles import AGENCY_ADMIN, AGENCY_MEMBER
 
 
-from app.db.database import session_scope
+from app.db.database import session_scope, session_scope_phoenix
 
 from app.models.agencies import Agency
 
@@ -156,10 +156,13 @@ async def accept_quote(
     quote_uid: str,
     data: AcceptQuoteDTO = Body(...),
     db: Session = Depends(session_scope),
+    phoenix_db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
-    return applicationService.accept_quote(application_uid, quote_uid, data, session_data)
+    return applicationService.accept_quote(
+        application_uid, quote_uid, data, session_data, phoenix_db
+    )
 
 
 @router.get("")
