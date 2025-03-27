@@ -15,6 +15,7 @@ from app.db.database import session_scope
 
 from app.models.agencies import Agency
 
+from app.schemas.insured import InsuredDTO
 from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData, AcceptQuoteDTO, ApplicationFileUpdateRequestDTO
 from app.services.application import ApplicationService
 from app.services.file import FileService
@@ -220,27 +221,19 @@ async def update_file_status(
 @router.patch("/details/{insured_uid}")
 async def update_application_details(
     insured_uid: str,
-    insured_info: ApplicationRequestDTO,
+    insured_info: InsuredDTO,
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     """
-    Updates the details of an application for a specific insured user.
+    This endpoint allows updating the application details of a user identified by their unique insured UID. 
+    It validates the roles of the session data before proceeding with the update operation.
 
-    Args:
-        insured_uid (str): The unique identifier of the insured user whose application details are to be updated.
-        insured_info (ApplicationRequestDTO): The data transfer object containing the updated application details.
-        db (Session): The database session dependency.
-        session_data (SimpleNamespace): The session data obtained from the OAuth middleware.
+    insured_info (InsuredDTO): The data transfer object containing the updated application details.
 
-    Returns:
-        dict: The updated application details.
-
-    Raises:
-        HTTPException: If the user does not have the required roles or if the update operation fails.
+    dict: A dictionary containing the updated application details.
     """
 
-    print(insured_info)
     validate_roles(session_data)
     application_service = ApplicationService(db)
     return application_service.update_application_details(insured_uid, insured_info)

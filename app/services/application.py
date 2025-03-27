@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.users import User
+from app.schemas.insured import InsuredDTO
 from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO
 
 from app.models.accepted_quotes import AcceptedQuote
@@ -50,7 +51,6 @@ class ApplicationService:
         recordData["custom_guid"] = ""
 
         airResponse = airTable.create_record(recordData)
-        
         body_data["customGuid"] = airResponse["id"]
 
         # Make the POST request
@@ -825,7 +825,7 @@ class ApplicationService:
     
 
 
-    def update_application_details(self, insured_uid: str, insured_info: ApplicationRequestDTO):
+    def update_application_details(self, insured_uid: str, insured_info: InsuredDTO):
         """
         Updates the details of an application for a specific insured user.
 
@@ -841,9 +841,10 @@ class ApplicationService:
                                   and response text from the API.
         """
 
-        body_data = self.create_application_body_data(insured_info)
+        insured_info = insured_info.dict()
+        insured_info["addresses"]["risk_matches_business_address"] = True
 
-        response = self.api.make_request("PATCH", f"/applications/{insured_uid}", body_data)
+        response = self.api.make_request("PATCH", f"/applications/{insured_uid}", insured_info)
 
         if response.status_code == 200:
             data = response.json()
