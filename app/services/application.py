@@ -216,6 +216,10 @@ class ApplicationService:
                 "pfa_signed": accepted_quote.pfa_signed
             }
 
+            if accepted_quote_data["pfa_signed"] == 1:
+                accepted_quote_data["date_pfa_signed"] = datetime.now()
+
+
             accepted_quote = AcceptedQuote(**accepted_quote_data)
             self.db.add(accepted_quote)
             self.db.commit()

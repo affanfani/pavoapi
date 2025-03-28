@@ -15,6 +15,7 @@ class AcceptedQuote(Base):
     broker_signature_id = Column(Integer,ForeignKey('signatures.id', name='fk_aqu_broker_sign_id'), nullable=True)
     insured_signature_id = Column(Integer,ForeignKey('signatures.id', name='fk_aqu_insured_sign_id'), nullable=True)
     pfa_signed = Column(Boolean, nullable=False, server_default=sql.expression.false())
+    date_pfa_signed = Column(DateTime, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)
