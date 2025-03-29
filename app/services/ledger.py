@@ -38,22 +38,12 @@ class LedgerService:
 
             # Merge broker names back into the data
             print(broker_names)
-
+            
             # get all accepted quotes
             accepted_quotes = self.db.query(AcceptedQuote).all()
         
-
             # Creating a dictionary for O(1) lookup
             quotes_dict = {quote.application_uid: quote.date_pfa_signed for quote in accepted_quotes}
-
-            # Printing the dictionary
-            print(quotes_dict)    
-
-        
-            print("------>last",quotes_dict.get("app_2uXpaA1RjWA5LI6MxEprbszKcCp"))
-
-
-
 
             for item in data: 
 
@@ -66,12 +56,8 @@ class LedgerService:
                 else:
                     item['endorsement_uid'] = 'Endorsement'     
 
-               
-
                 if 'user_email' in item:
                     item['user_name'] = broker_names.get(item['user_email'], 'Unknown')
-
-                print("------->",item)
 
             
         else:
