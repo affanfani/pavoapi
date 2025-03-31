@@ -2,6 +2,8 @@ from datetime import datetime
 import random
 import os
 
+from fastapi import Request
+
 from app.schemas.payment import AccountDetailsResponseDTO, PayeeResponseDTO, PaymentRequestDTO, PaymentResponseDTO, PolicyHolderResponseDTO, makePaymentRequestDTO, postPaymentRequestDTO
 from app.utils.exceptions import PassthroughException
 from app.utils.pavo_api import PavoAPI
@@ -137,7 +139,7 @@ class PaymentService:
         payments = db.query(Payment).filter(Payment.agency_uid == agency_uid).all()
         return payments
  
-    async def make_payment(self, payment: PaymentRequestDTO, db: Session, phoenix_db: Session):
+    async def make_payment(self, payment: PaymentRequestDTO, request: Request, db: Session, phoenix_db: Session):
         application_uid = payment.application_uid
         
         url = "/payments/"
@@ -179,9 +181,12 @@ class PaymentService:
         )
         body_data["unsubscribe_link"] = unsubscribe_link
         body_data["mails_flag"] = flag
+
+        userIp = request.headers.get("X-User-IP")
+        print(f"User IP: {userIp}")
         
         # Make the POST request
-        response = self.api.make_request("POST", url, body_data)
+        response = self.api.make_request("POST", url, body_data, userIp)
 
         if response.status_code == 200:
             return response
