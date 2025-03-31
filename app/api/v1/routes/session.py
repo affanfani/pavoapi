@@ -49,6 +49,8 @@ async def check_session(
         email=session_data.email,
     )
 
+    user_role = "NOT_USER"
+
     if user:
         userDTO.userId = user.id
         
@@ -61,13 +63,16 @@ async def check_session(
         print(user.role_users)
         
         isAdmin = False
+        user_role = "AGENCY_MEMBER"
         for role_user in user.role_users:
             print(role_user.role.id)
             if role_user.role.id == ADMIN:
                 isAdmin = True
+                user_role = "ADMIN"
                 break
             if role_user.role.id == AGENCY_ADMIN:
                 isAdmin = True
+                user_role = "AGENCY_ADMIN"
                 break
         
         accountExists = True
@@ -86,4 +91,5 @@ async def check_session(
         is_admin=isAdmin,
         account_exists=accountExists,
         user=userDTO,
+        user_role = user_role
     )
