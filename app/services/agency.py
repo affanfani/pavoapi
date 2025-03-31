@@ -6,7 +6,6 @@ from fastapi import HTTPException
 from app.models.user_roles import UserRole
 from app.schemas.agency import AgencyDataDTO, UserUpdateRequestDTO, convert_request_to_response
 from app.utils.exceptions import PassthroughException
-from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
@@ -168,29 +167,6 @@ class AgencyService:
             self.db.add(new_agency_user)
             self.db.commit()
             
-            airTable = AirTable("Agents")
-            recordData = {
-                "Email": agency.agent.email, 
-                "Name": agency.agent.name,  
-                "Type": "Admin",
-                "UID": data["agencyUid"], 
-                "Insurance Company": agency.name,
-                "LicenseNo": agency.license,
-                "LicenseState": agency.licenseState,
-                "Address": agency.address.address1,
-                "City": agency.address.city,
-                "State": agency.address.state,
-                "Zip": agency.address.zip,
-                "Phone": agency.agent.phone,
-                "YearsInBusiness": agency.yearsInBusiness,
-                "Employees": agency.employees,
-                "AnnualVolume": agency.annualVolume,
-                "AnnualPremiums": agency.annualPremium,
-                "Referral": referral_code,
-                "Approval": approved
-            }
-            airResponse = airTable.create_record(recordData)
-
             # Pdf form filling starts from here
             input_pdf_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
             output_pdf_path = f'/tmp/{data["agencyUid"]}_new_agency.pdf'
@@ -331,20 +307,6 @@ class AgencyService:
                 self.db.add(new_user_role)
                 self.db.commit()
 
-                # add each invite to airtable for Agents
-                airTable = AirTable("Agents")
-                #record = airTable.search_record({"UID": invites.agencyUid, "Email": invite.email})
-                
-                #if record is None:
-                recordData = {
-                    "Email": invite.email, 
-                    "Name": invite.name,  
-                    "Type": "Member",
-                    "UID": invites.agencyUid, 
-                    "Approval": True,
-                }
-                airTable.create_record(recordData)
-
                 email_queue = EmailQueue()
                 subject = f"Welcome! {agency.name} has added you to PAVO!"
                 # preparing email body
@@ -368,40 +330,31 @@ class AgencyService:
                 
         print(f"Agency Users: {agency_users}")
         
-        airTable = AirTable("Agents")
-        records = airTable.search_records({"UID": agency_uid})
-
         response = []
-        for record in records:
-            
+        for agency_user in agency_users:
+            user = agency_user[0]
+            agency = agency_user[2]
+
+            user_roles = self.db.query(UserRole).filter_by(user_id=user.id).all()
+            for role in user_roles:
+                if role.role_id == self.AGENCY_ADMIN_ROLE:
+                    isAdmin = True
+                    break
+                else:
+                    isAdmin = False
+
             data = {
-                "name": record["fields"]["Name"],
-                "email": record["fields"]["Email"],
-                "isAdmin": True if record["fields"]["Type"] == "Admin" else False,
-                "isApproved": True if "Approval" in record["fields"] else False,
+                "name": user.name,
+                "email": user.email,
+                "isAdmin": isAdmin,
+                "isApproved": agency.approved,
             }
-            
             response.append(data)
-        
+
         return response
     
     def update_user(self, data = UserUpdateRequestDTO):
         try:
-            airTable = AirTable("Agents")
-            record = airTable.search_record({"UID": data.agency_uid, "Email": data.user.email})
-
-            uid = record["id"]
-
-            update_data = {}
-            if data.user.name is not None:
-                update_data["Name"] = data.user.name
-            if data.user.is_admin is not None:
-                update_data["Type"] = "Admin" if data.user.is_admin else "Member"
-            if data.user.is_approved is not None:
-                update_data["Approval"] = True if data.user.is_approved else False
-
-            airTable.update_record(uid, update_data)
-
             user = self.db.query(User).filter_by(email=data.user.email).first()
             if user is not None:
                 if data.user.name is not None:
@@ -450,7 +403,9 @@ class AgencyService:
     
     def seed_agencies(self):
         # retrieve all agencies from Airtable
-        airTable = AirTable("Agents")
+        return True
+        
+        """ airTable = AirTable("Agents")
         records = airTable.get_records()
 
         for record in records:
@@ -529,6 +484,6 @@ class AgencyService:
 
             new_user_role = UserRole(**user_role_data)
             self.db.add(new_user_role)
-            self.db.commit()
+            self.db.commit() """
 
 
