@@ -18,7 +18,6 @@ from app.services.auth import AuthService
 
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
-from app.utils.airtable import AirTable
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
 
@@ -41,7 +40,6 @@ class ApplicationService:
             "response": ""
         }
 
-        airTable = AirTable("Applications")
         body_data = self.create_application_body_data(application, application_uid)
         body_data["broker_email"] = session_data.email
         body_data_json = json.dumps(body_data)
@@ -49,9 +47,7 @@ class ApplicationService:
         recordData["broker_email"] = session_data.email
         recordData["custom_guid"] = ""
 
-        airResponse = airTable.create_record(recordData)
-        
-        body_data["customGuid"] = airResponse["id"]
+        body_data["customGuid"] = ""
 
         # Make the POST request
         response = self.api.make_request("POST", "/applications", body_data)
@@ -62,15 +58,10 @@ class ApplicationService:
             recordData["applicationUID"] = data["uid"]
             recordData["response"] = response.text
             
-            recordData["custom_guid"] = airResponse["id"]
-            airTable = AirTable("Applications")
-
             slack_util = Slack()
             slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
             slack_util.send_message(slack_message, "#portal-new-applications")
             
-            airTable.update_record(airResponse["id"], recordData)
-
             return self.create_application_response(application, data["uid"], data["quotes"])
             
         else:
@@ -88,16 +79,11 @@ class ApplicationService:
             "response": ""
         }
 
-        airTable = AirTable("Endorsements")
         body_data = self.create_endorsement_body_data(endorsement, application_uid)
         body_data_json = json.dumps(body_data)
         recordData["endorsement"] = body_data_json
         recordData["applicationUID"] = application_uid
         
-        airResponse = airTable.create_record(recordData)
-        
-        body_data["customGuid"] = airResponse["id"]
-
         # Make the POST request
         response = self.api.make_request("POST", "/applications/" + application_uid + "/endorsement", body_data)
 
@@ -111,10 +97,6 @@ class ApplicationService:
             slack_message = f"New Endorsement Created for application: {application_uid}"
             slack_util.send_message(slack_message, "#portal-new-applications")
             
-            airTable = AirTable("Endorsements")
-            
-            airTable.update_record(airResponse["id"], recordData)
-
             return response
             
         else:
