@@ -347,7 +347,7 @@ class AgencyService:
                 "name": user.name,
                 "email": user.email,
                 "isAdmin": isAdmin,
-                "isApproved": agency.approved,
+                "isApproved": True if agency_user[1].deleted_at is None else False,
             }
             response.append(data)
 
