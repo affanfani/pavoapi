@@ -13,7 +13,6 @@ from app.models.signatures import Signature
 
 from app.schemas.session import SessionResponseDTO
 from app.schemas.user import UserResponseDTO
-from app.utils.airtable import AirTable
 from app.utils.roles import (ADMIN, AGENCY_ADMIN,AGENCY_MEMBER)
 
 from app.db.database import session_scope
@@ -56,7 +55,7 @@ async def check_session(
         isApproved = False
         for agency_user in user.agency_users:
             agency = agency_user.agency
-            isApproved = agency.approved
+            isApproved = True if agency_user.deleted_at is None else False
             userDTO.agencyUid = agency.agency_uid
 
         print(user.role_users)
