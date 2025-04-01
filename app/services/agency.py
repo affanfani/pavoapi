@@ -401,9 +401,35 @@ class AgencyService:
                 update_data["Approval"] = True if data.user.is_approved else False
 
             airTable.update_record(uid, update_data)
-
+            
             user = self.db.query(User).filter_by(email=data.user.email).first()
             if user is not None:
+                agency = self.db.query(Agency).filter_by(agency_uid=data.agency_uid).first()
+                if agency is None:
+                    raise HTTPException(status_code=404, detail="Agency not found")
+                
+                # check if user is already assigned to agency
+                agency_user = self.db.query(AgencyUser).filter_by(user_id=user.id, agency_id = agency.id).first()
+
+                if data.user.is_approved:
+                    if agency_user is None:
+                        agency_user_data = {
+                            "agency_id": agency.id,
+                            "user_id": user.id,
+                        }
+                        new_agency_user = AgencyUser(**agency_user_data)
+                        self.db.add(new_agency_user)
+                        self.db.commit()
+                    else:
+                        # set deleted_at to None
+                        agency_user.deleted_at = None
+                        self.db.commit()
+                else:
+                    if agency_user is not None:
+                        # set deleted_at to current time
+                        agency_user.deleted_at = datetime.now()
+                        self.db.commit()
+
                 if data.user.name is not None:
                     user.name = data.user.name
                 if data.user.is_admin is not None:
