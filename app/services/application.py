@@ -173,7 +173,7 @@ class ApplicationService:
     # Accept a quote
     # ==============================================================================
     
-    def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace):
+    def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace, phoenix_db:Session):
         url = "/quotes/" + quote_uid + "/accept/"
 
         body_data = {
@@ -185,9 +185,39 @@ class ApplicationService:
 
         print(f"Response: {response.status_code}")
         if response.status_code == 204:
+            query: str = """
+            SELECT 
+                p.short_name AS provider_short_name,
+                i.name AS insured_name
+            FROM quotes q
+            JOIN applications a ON q.application_id = a.id
+            JOIN insureds i ON a.insured_uid = i.insured_uid
+            JOIN providers p ON q.provider_uid = p.provider_uid
+            WHERE q.quote_uid = :quote_uid
+            AND a.application_uid = :application_uid;
+"""
+            result = phoenix_db.execute(
+                text(query),
+                {"quote_uid": quote_uid, "application_uid": application_uid},
+            ).fetchone()
+
+            provider_short_name, insured_name = result
+
+            # slack message
             slack_util = Slack()
-            slack_message = f"Quote Accepted: {quote_uid}"
-            slack_util.send_message(slack_message, "#portal-accepted-quotes")
+            if accepted_quote.application_status == "quoteAccepted" and not accepted_quote.pfa_signed:
+                slack_message = (
+                    f"Quote Accepted PAVO process: {provider_short_name} ({quote_uid} - {insured_name})"
+                )
+                slack_util.send_message(slack_message, "#portal-accepted-quotes")
+
+            elif accepted_quote.application_status == "quoteAccepted" and accepted_quote.pfa_signed:
+                slack_message = f"Quote Accepted PFA uploaded - no down payment: {provider_short_name} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, "#portal-accepted-quotes")
+
+            elif accepted_quote.application_status == "pendingApproval" and accepted_quote.pfa_signed:
+                slack_message = f"Quote Accepted PFA uploaded - down payment collected: {provider_short_name} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, "#portal-accepted-quotes")
 
             signature = self.db.query(Signature).filter(Signature.email == session_data.email).first()
             
@@ -578,7 +608,7 @@ class ApplicationService:
             policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
             
             policy_data = {
-                "carrierUid": policy.carrier_uid,
+                "carrier": [],
                 "intermediaries": [],
                 "policyNumber": policy.policy_number,
                 "lobUid": policy.lob_uid,
@@ -626,6 +656,23 @@ class ApplicationService:
                 }
             )
 
+            policy_data["carrier"].append(
+                {
+                    "uid": policy.carrier_uid,
+                    "name": policy.carrier.name if policy.carrier else None,
+                    "address": (
+                        {
+                            "address1": policy.carrier.address.address1,
+                            "city": policy.carrier.address.city,
+                            "state": policy.carrier.address.state,
+                            "zip": policy.carrier.address.zip,
+                        }
+                        if policy.carrier
+                        else None
+                    ),
+                    "placement": 1,
+                }
+            )
             body_data["policies"].append(policy_data)
 
         return body_data
@@ -668,8 +715,6 @@ class ApplicationService:
         return body_data
 
     def modify_application_response(self, data):
-    
-        print(f"Data: {data}")
         
         body_data = data
 
