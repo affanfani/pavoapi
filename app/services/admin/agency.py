@@ -38,6 +38,7 @@ class AgencyService:
             agencies.append(
                 {
                     "id": agency.id,
+                    "agency_uid": agency.agency_uid,
                     "name": agency.name,
                     "city": agency.city,
                     "address": agency.address,

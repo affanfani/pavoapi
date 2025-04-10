@@ -35,28 +35,23 @@ class ApplicationService:
 
         application_uid = application.uid if application.is_endorsement == True else None
 
-        recordData = {
-            "applicationUID": "", 
-            "response": ""
-        }
-
         body_data = self.create_application_body_data(application, application_uid)
+
         body_data["broker_email"] = session_data.email
-        body_data_json = json.dumps(body_data)
-        recordData["application"] = body_data_json
-        recordData["broker_email"] = session_data.email
-        recordData["custom_guid"] = ""
-
         body_data["customGuid"] = ""
+        body_data["created_by"] = application.created_by
 
-        # Make the POST request
+        if application.agency_data:
+            body_data.update({
+                "broker_email": application.agency_data["agentInfo"]["agent_email"],
+                "agencyUid": application.agency_data["agencyInfo"]["agency_uid"]
+            })
+
+
         response = self.api.make_request("POST", "/applications", body_data)
 
         if response.status_code == 200:
             data = response.json()
-
-            recordData["applicationUID"] = data["uid"]
-            recordData["response"] = response.text
             
             slack_util = Slack()
             slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
