@@ -4,8 +4,8 @@ import os
 
 from fastapi import APIRouter, Depends
 from app.core.middleware.oauth import oauth_middleware
-from sqlalchemy.orm import Session, aliased, contains_eager, joinedload, subqueryload
-
+from sqlalchemy.orm import Session, aliased, contains_eager, joinedload, subqueryload, sessionmaker
+from sqlalchemy import text, create_engine
 from app.models.agency_users import AgencyUser
 from app.models.user_roles import UserRole
 from app.models.users import User
@@ -25,6 +25,12 @@ AGENCY_ADMIN = AGENCY_ADMIN
 AGENCY_MEMBER = AGENCY_MEMBER
 INSURED= INSURED
 
+def get_phoenix_session():
+    db_url = f"mysql+mysqldb://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+    engine = create_engine(db_url)
+    Session = sessionmaker(bind=engine)
+    return Session()
+
 @router.post("/check")
 async def check_session(
     db: Session = Depends(session_scope),
@@ -42,14 +48,32 @@ async def check_session(
     )
 
     signature_file = ""
+    # in case of agent session the application_uid will be  ""
+    application_uid = ""
+
     if user:
         signature = db.query(Signature).filter(Signature.email == session_data.email).first()
         if signature:
             signature_file = signature.signature_file
+    
+    # find the application_uid for the insured
+    phoenix_session = get_phoenix_session()
+    try:
+        app_match = phoenix_session.execute(
+            text("SELECT * FROM phoenix.applications WHERE insured_signature_email = :email"),
+            {"email": session_data.email}
+        ).fetchone()
+
+        if app_match:
+            application_uid = app_match[1]
+    finally:
+        phoenix_session.close()
 
     userDTO = UserResponseDTO(
         email=session_data.email,
+        applicationUid=application_uid
     )
+
 
     if user:
         userDTO.userId = user.id
@@ -86,6 +110,8 @@ async def check_session(
         isApproved = False
         isAdmin = False
         accountExists = False
+        isInsured = False 
+        
     
     return SessionResponseDTO(
         is_approved=isApproved,

@@ -21,7 +21,7 @@ async def authenticate(
     response: Response
 ):
     authService = AuthService()
-    result = authService.logininsured(login)  # Assuming it returns only the status code
+    result = authService.logininsured(login) 
 
     if result == True:
         return Response(status_code=200)

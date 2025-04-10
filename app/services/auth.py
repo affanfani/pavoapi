@@ -10,6 +10,8 @@ from app.utils.slack import Slack
 from app.utils.airtable import AirTable
 
 from app.models.referrals import Referral
+from app.models.users import User
+from app.models.user_roles import UserRole
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -141,7 +143,6 @@ class AuthService:
         )
         has_insured_role = db_session.execute(sql_text, {"email": insured_email}).fetchone()
 
-        print(f"insured role: {has_insured_role}")
         
         return True if has_insured_role else False
     
@@ -180,10 +181,31 @@ class AuthService:
                 sql_text = text("SELECT * FROM phoenix.applications WHERE insured_signature_email = :email")
                 existing_user_phoenix = db_session.execute(sql_text, {"email": login.email}).fetchone()
 
+                # if the application found with repect to insured email
                 if existing_user_phoenix is not None:
-                    #found in the phoenix.applications table
+                    # Found in the phoenix.applications table, retrieve the insured_uid
+                    insured_uid = existing_user_phoenix[7]
 
-                    #update the record in the user roles table
+                    # Query to get the name from the insured table
+                    sql_text = text("SELECT name FROM phoenix.insureds WHERE insured_uid = :insured_uid")
+                    insured_data = db_session.execute(sql_text, {"insured_uid": insured_uid}).fetchone()
+
+                    if insured_data:
+                        # Create a new user record in the users table
+                        new_user = User(
+                            email=login.email,
+                            name=insured_data[0],
+                        )
+                        db_session.add(new_user)
+                        db_session.commit()
+
+                        new_user_role = UserRole(
+                            user_id=new_user.id,
+                            role_id=6  
+                        )
+                        db_session.add(new_user_role)
+                        db_session.commit()
+
 
                     #sending the stytch magic link
                     self.client.magic_links.email.login_or_create(
