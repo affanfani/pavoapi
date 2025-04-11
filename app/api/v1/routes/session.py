@@ -55,9 +55,9 @@ async def check_session(
     try:
         app_match = phoenix_db.execute(text("""
             SELECT a.application_uid
-            FROM phoenix.contacts c
-            JOIN phoenix.insureds i ON c.contact_uid = i.contact_uid
-            JOIN phoenix.applications a ON i.insured_uid = a.insured_uid
+            FROM contacts c
+            JOIN insureds i ON c.contact_uid = i.contact_uid
+            JOIN applications a ON i.insured_uid = a.insured_uid
             WHERE c.email = :email
         """), {"email": session_data.email}).fetchone()
 

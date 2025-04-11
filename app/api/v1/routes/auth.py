@@ -1,16 +1,21 @@
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Response
+from sqlalchemy.orm import Session
 
 from app.schemas.auth import LoginRequestDTO, TokenRequestDTO
 from app.services.auth import AuthService
+
+from app.db.database import session_scope, session_scope_phoenix
 
 router = APIRouter()
 
 @router.post("/login", status_code=200)
 async def authenticate(
     login: LoginRequestDTO,
-    response: Response
+    response: Response,
+    db: Session = Depends(session_scope),
+    phoenix_db: Session = Depends(session_scope_phoenix)
 ):
-    authService = AuthService()
+    authService = AuthService(db, phoenix_db)
     authService.login(login)
 
     return Response(status_code=200)
@@ -18,9 +23,11 @@ async def authenticate(
 @router.post("/login/insured")
 async def authenticate(
     login: LoginRequestDTO,
-    response: Response
+    response: Response,
+    db: Session = Depends(session_scope),
+    phoenix_db: Session = Depends(session_scope_phoenix)
 ):
-    authService = AuthService()
+    authService = AuthService(db, phoenix_db)
     result = authService.logininsured(login) 
 
     if result == True:

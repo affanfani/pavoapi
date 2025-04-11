@@ -9,7 +9,7 @@ from app.utils.email import EmailQueue
 from app.templates.send_insured_link import email_body
 from app.core.middleware.oauth import oauth_middleware
 
-from app.db.database import session_scope
+from app.db.database import session_scope, session_scope_phoenix
 
 from app.models.agencies import Agency
 
@@ -168,6 +168,7 @@ async def list_applications(
     limit: int = 100,
     count: bool = False,
     db: Session = Depends(session_scope),
+    db_phoenix: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
