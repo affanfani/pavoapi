@@ -177,10 +177,14 @@ class AuthService:
                 return True
            
             else:
-                #inapplications obviously ensured
-                sql_text = text("SELECT * FROM phoenix.applications WHERE insured_signature_email = :email")
+                sql_text = text("""
+                    SELECT a.*
+                    FROM phoenix.contacts c
+                    JOIN phoenix.insureds i ON c.contact_uid = i.contact_uid
+                    JOIN phoenix.applications a ON i.insured_uid = a.insured_uid
+                    WHERE c.email = :email
+                """)
                 existing_user_phoenix = db_session.execute(sql_text, {"email": login.email}).fetchone()
-
                 # if the application found with repect to insured email
                 if existing_user_phoenix is not None:
                     # Found in the phoenix.applications table, retrieve the insured_uid

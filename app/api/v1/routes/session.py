@@ -59,13 +59,21 @@ async def check_session(
     # find the application_uid for the insured
     phoenix_session = get_phoenix_session()
     try:
-        app_match = phoenix_session.execute(
-            text("SELECT * FROM phoenix.applications WHERE insured_signature_email = :email"),
-            {"email": session_data.email}
-        ).fetchone()
+    #     app_match = phoenix_session.execute(
+    #         text("SELECT * FROM phoenix.applications WHERE insured_signature_email = :email"),
+    #         {"email": session_data.email}
+    #     ).fetchone()
+        app_match = phoenix_session.execute(text("""
+            SELECT a.application_uid
+            FROM phoenix.contacts c
+            JOIN phoenix.insureds i ON c.contact_uid = i.contact_uid
+            JOIN phoenix.applications a ON i.insured_uid = a.insured_uid
+            WHERE c.email = :email
+        """), {"email": session_data.email}).fetchone()
+
 
         if app_match:
-            application_uid = app_match[1]
+            application_uid = app_match[0]
     finally:
         phoenix_session.close()
 
