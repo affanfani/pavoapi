@@ -16,7 +16,7 @@ from app.schemas.user import UserResponseDTO
 from app.utils.airtable import AirTable
 from app.utils.roles import (ADMIN, AGENCY_ADMIN,AGENCY_MEMBER,INSURED)
 
-from app.db.database import session_scope
+from app.db.database import session_scope, session_scope_phoenix
 
 router = APIRouter()
 
@@ -25,15 +25,10 @@ AGENCY_ADMIN = AGENCY_ADMIN
 AGENCY_MEMBER = AGENCY_MEMBER
 INSURED= INSURED
 
-def get_phoenix_session():
-    db_url = f"mysql+mysqldb://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASSWORD')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
-    engine = create_engine(db_url)
-    Session = sessionmaker(bind=engine)
-    return Session()
-
 @router.post("/check")
 async def check_session(
     db: Session = Depends(session_scope),
+    phoenix_db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware)
 ):  
     user = (
@@ -57,9 +52,8 @@ async def check_session(
             signature_file = signature.signature_file
     
     # find the application_uid for the insured
-    phoenix_session = get_phoenix_session()
     try:
-        app_match = phoenix_session.execute(text("""
+        app_match = phoenix_db.execute(text("""
             SELECT a.application_uid
             FROM phoenix.contacts c
             JOIN phoenix.insureds i ON c.contact_uid = i.contact_uid
@@ -71,7 +65,7 @@ async def check_session(
         if app_match:
             application_uid = app_match[0]
     finally:
-        phoenix_session.close()
+        phoenix_db.close()
 
     userDTO = UserResponseDTO(
         email=session_data.email,
