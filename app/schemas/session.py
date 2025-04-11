@@ -9,6 +9,7 @@ from app.schemas.user import UserResponseDTO
 class SessionResponseDTO(BaseDTO):
     is_approved: bool
     is_admin: bool
+    is_insured:bool
     account_exists: bool
     user: Optional[UserResponseDTO] = None
     user_role: Optional[str] = None

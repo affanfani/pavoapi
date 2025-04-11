@@ -174,6 +174,7 @@ async def list_applications(
     limit: int = 100,
     count: bool = False,
     db: Session = Depends(session_scope),
+    db_phoenix: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)

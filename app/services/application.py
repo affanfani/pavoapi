@@ -270,7 +270,7 @@ class ApplicationService:
         if provider != "":
             filters["provider"] = provider
 
-        auth_service = AuthService()
+        auth_service = AuthService(db=self.db)
         if session_data.email == "hello@pavoinsure.com" or auth_service.is_admin(session_data.email) == False:
             filters["broker_email"] = session_data.email
 
@@ -293,6 +293,7 @@ class ApplicationService:
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+        
 
     # ==============================================================================
     # Get all files for an Application
