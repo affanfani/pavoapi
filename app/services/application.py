@@ -601,6 +601,10 @@ class ApplicationService:
         
         if application.is_endorsement is not None:
             body_data["isEndorsement"] = application.is_endorsement
+        
+        # Add confirmationDate if present
+        if application.confirmation_date:
+            body_data["confirmationDate"] = application.confirmation_date.isoformat()
 
         for policy in application.policies:
             effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
