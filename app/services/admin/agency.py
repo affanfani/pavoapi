@@ -141,7 +141,7 @@ class AgencyService:
             LEFT JOIN 
                 provider_blacklists pb 
                 ON pb.provider_uid = p.provider_uid 
-                AND pb.agency_uid = :agency_uid
+                AND pb.record_uid = :agency_uid
             WHERE 
                 p.active = 1;
         """
