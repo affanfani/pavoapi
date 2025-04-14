@@ -37,30 +37,16 @@ class ApplicationService:
 
         application_uid = application.uid if application.is_endorsement == True else None
 
-        recordData = {
-            "applicationUID": "", 
-            "response": ""
-        }
-
         body_data = self.create_application_body_data(application, application_uid)
         body_data["broker_email"] = session_data.email
         body_data_json = json.dumps(body_data)
-        recordData["application"] = body_data_json
-        recordData["broker_email"] = session_data.email
-        recordData["custom_guid"] = ""
-
-        airResponse = airTable.create_record(recordData)
-        body_data["customGuid"] = airResponse["id"]
-
+        
         # Make the POST request
         response = self.api.make_request("POST", "/applications", body_data)
 
         if response.status_code == 200:
             data = response.json()
 
-            recordData["applicationUID"] = data["uid"]
-            recordData["response"] = response.text
-            
             slack_util = Slack()
             slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
             slack_util.send_message(slack_message, "#portal-new-applications")
@@ -77,24 +63,14 @@ class ApplicationService:
     
     def create_endorsement(self, application_uid: str, endorsement: EndorsementRequestDTO, session_data):
 
-        recordData = {
-            "applicationUID": "", 
-            "response": ""
-        }
-
         body_data = self.create_endorsement_body_data(endorsement, application_uid)
         body_data_json = json.dumps(body_data)
-        recordData["endorsement"] = body_data_json
-        recordData["applicationUID"] = application_uid
         
         # Make the POST request
         response = self.api.make_request("POST", "/applications/" + application_uid + "/endorsement", body_data)
 
         if response.status_code == 200:
             data = response.json()
-
-            recordData["applicationUID"] = application_uid
-            recordData["response"] = response.text
 
             slack_util = Slack()
             slack_message = f"New Endorsement Created for application: {application_uid}"
