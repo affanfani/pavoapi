@@ -749,8 +749,6 @@ class ApplicationService:
         return body_data
 
     def modify_application_response(self, data):
-    
-        print(f"Data: {data}")
         
         body_data = data
 
