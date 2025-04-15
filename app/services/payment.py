@@ -181,6 +181,13 @@ class PaymentService:
         )
         body_data["unsubscribe_link"] = unsubscribe_link
         body_data["mails_flag"] = flag
+        
+        if hasattr(payment, 'paid_by') and payment.paid_by:
+            body_data["paid_by"] = payment.paid_by
+            print(f"Payment made by: {payment.paid_by}")
+        else:
+            body_data["paid_by"] = "insured"
+            print("Payment made by: insured (default)")
 
         userIp = request.headers.get("X-User-IP")
         print(f"User IP: {userIp}")
