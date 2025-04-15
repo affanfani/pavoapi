@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from types import SimpleNamespace
 from app.services.admin.application import ApplicationService
@@ -109,3 +109,18 @@ async def update_application_status(
     return await applicationService.update_application_status(
         application_status.application_id, application_status.status
     )
+
+@router.post("/files")
+async def upload_file(
+    application_id: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")
+    
+    applicationService = ApplicationService(db)
+
+    return await applicationService.upload_file(application_id, file)
