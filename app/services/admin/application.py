@@ -1,6 +1,6 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from app.utils.aws import generate_presigned_url
+from app.utils.aws import generate_presigned_url, upload_to_s3
 from app.utils.exceptions import PassthroughException
 from app.models.accepted_quotes import AcceptedQuote
 import ast
@@ -30,6 +30,7 @@ from app.schemas.application import (
 )
 from app.schemas.insured import InsuredDTO
 from fastapi import HTTPException
+from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 
 
@@ -733,7 +734,6 @@ class ApplicationService:
         try:
             # Make the API request to update the application status
             response = await self.api.make_request("PATCH", url, body_data=body_data)
-            print("---->res")
 
             if response.status_code == 204:
                 return {"message": "success"}
@@ -742,7 +742,6 @@ class ApplicationService:
 
         except Exception as e:
             return {"message": "fail", "error": str(e)}
-        
     
     def update_insured_details_admin(self, insured_uid: str, insured_info: InsuredDTO):
         """
@@ -766,6 +765,45 @@ class ApplicationService:
         if response.status_code == 200:
             data = response.json()
             return data
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+
+    async def upload_file(self, application_id, file):
+        url = "/applications/files"
+
+        try:
+            upload_response = await upload_to_s3(file)
+            file_url = await generate_presigned_url(upload_response["fileName"])
+        except Exception:
+            print("Failed to upload file to S3")
+            raise InternalException()
+
+
+        uid_query = '''
+        SELECT application_uid 
+        FROM applications
+        WHERE id = :application_id
+        '''     
+        result = self.db.execute(text(uid_query), {"application_id": application_id}).fetchone()
+
+        if not result:
+            print("No application found with the given ID")
+            raise InternalException()
+
+        application_uid = result.application_uid
+
+        body = {
+            "application_uid": application_uid,
+            "name": file.filename,
+            "type": "Signed PFA",
+            "url": file_url,
+        }
+
+
+        response = self.api.make_request("POST", url, body)
+        if response.status_code == 200:
+            return response.json()
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
