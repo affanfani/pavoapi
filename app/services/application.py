@@ -130,7 +130,7 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
-            quote_uid = self.db.query(AcceptedQuote.quote_uid).filter(AcceptedQuote.application_uid == application_uid).order_by(AcceptedQuote.created_at.asc).first()
+            quote_uid = self.db.query(AcceptedQuote.quote_uid).filter(AcceptedQuote.application_uid == application_uid).order_by(AcceptedQuote.created_at.asc()).first()
             if quote_uid:
                 pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
             else:
