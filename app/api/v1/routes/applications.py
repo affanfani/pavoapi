@@ -105,6 +105,7 @@ async def send_link(
     contact = insured.get("contact", {})
     email = contact.get("email")
     agencyUid = application.get("agencyUid")
+    
     # set payment link
     payment_url = os.environ.get("PORTAL_URL") + "insured/dashboard/" + application_uid
     payment_link = application.get("paymentUrl", payment_url)
@@ -132,9 +133,12 @@ async def send_link(
         
         presigned_url = await generate_presigned_url("FinanceAgreement_"+accepted_quote["uid"]+".pdf")
         
-        # preparing email body
+        # preparing email body with all required variables
         body = email_body.format(
-            agency_name=agency.name, payment_link=payment_link, presigned_url=presigned_url
+            insured_name=name,
+            agency_name=agency.name,
+            agent_email=session_data.email,
+            payment_link=payment_link
         )
 
         response = email_queue.send_message(email, subject, body)
