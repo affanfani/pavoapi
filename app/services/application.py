@@ -152,14 +152,14 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
-            quote_uid = self.db.query(AcceptedQuote.quote_uid).filter(AcceptedQuote.application_uid == application_uid).first()
+            quote_uid = self.db.query(AcceptedQuote.quote_uid).filter(AcceptedQuote.application_uid == application_uid).order_by(AcceptedQuote.created_at.asc()).first()
             if quote_uid:
                 pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
             else:
                 pfa_signed = None
             data = response.json()
 
-            dp_collected = self.db.query(AcceptedQuote.dp_collected).filter(AcceptedQuote.application_uid == application_uid).scalar()
+            dp_collected = self.db.query(AcceptedQuote.dp_collected).filter(AcceptedQuote.application_uid == application_uid, AcceptedQuote.quote_uid == quote_uid).scalar()
 
             if dp_collected is None:
                 dp_collected = 0
