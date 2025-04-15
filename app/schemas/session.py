@@ -12,4 +12,3 @@ class SessionResponseDTO(BaseDTO):
     is_insured:bool
     account_exists: bool
     user: Optional[UserResponseDTO] = None
-    user_role: Optional[str] = None

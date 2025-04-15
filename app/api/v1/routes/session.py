@@ -71,8 +71,6 @@ async def check_session(
         applicationUid=application_uid
     )
 
-    user_role = "NOT_USER"
-
     if user:
         userDTO.userId = user.id
         
@@ -87,14 +85,16 @@ async def check_session(
                 isApproved = True if agency_user.deleted_at is None else False
             
             userDTO.agencyUid = agency.agency_uid
+
+        print(user.role_users)
         
         isAdmin = False
         user_role = "AGENCY_MEMBER"
         isInsured=False
         for role_user in user.role_users:
+            print(role_user.role.id)
             if role_user.role.id == ADMIN:
                 isAdmin = True
-                user_role = "ADMIN"
                 break
             if role_user.role.id == AGENCY_ADMIN:
                 isAdmin = True
@@ -123,5 +123,4 @@ async def check_session(
         account_exists=accountExists,
         is_insured=isInsured,
         user=userDTO,
-        user_role = user_role
     )
