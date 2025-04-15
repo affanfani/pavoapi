@@ -75,6 +75,7 @@ class ApplicationRequestDTO(BaseDTO):
     is_cancellation: Optional[bool] = False
     type: Optional[str] = "Commercial"
     insured: Optional[InsuredDTO] = None
+    confirmation_date: Optional[datetime] = None
     policies: list[PolicyDTO]
     custom_guid: Optional[str] = Field(default=None, alias="customGuid")
 
