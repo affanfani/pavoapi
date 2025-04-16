@@ -1,6 +1,7 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.utils.aws import generate_presigned_url, upload_to_s3
+from app.utils.exceptions import PassthroughException
 from app.models.accepted_quotes import AcceptedQuote
 import ast
 from app.schemas.application import (
@@ -27,6 +28,7 @@ from app.schemas.application import (
     AdminPaymentIdDTO,
     AdminFileIdDTO,
 )
+from app.schemas.insured import InsuredDTO
 from fastapi import HTTPException
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
@@ -776,6 +778,28 @@ class ApplicationService:
         response = self.api.make_request("POST", url, body)
         if response.status_code == 200:
             return response.json()
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+
+    def update_insured_details_admin(self, insured_uid: str, insured_info: InsuredDTO):
+        """
+        Updates the details of an insured user in the application.
+        This method sends a PATCH request to update the application details for a specific insured user
+        identified by their unique identifier. The updated details are provided in the form of an 
+        InsuredDTO object, which is converted to a dictionary before being sent in the request.
+        insured_info (InsuredDTO): An object containing the updated application details.
+        PassthroughException: Raised if the API request fails, containing the status code and 
+                                response text from the API.
+        """
+        insured_info = insured_info.dict()
+        insured_info["addresses"]["risk_matches_business_address"] = True
+
+        response = self.api.make_request("PATCH", f"/applications/{insured_uid}", insured_info)
+
+        if response.status_code == 200:
+            data = response.json()
+            return data
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
