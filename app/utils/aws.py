@@ -83,7 +83,7 @@ async def get_from_s3(file_name):
     return FileResponse(local_file, media_type=extension_type)
 
 async def generate_presigned_url(object_name, expiration=604800):
-        """Generate a presigned URL to share an S3 object"""
+        """Generate a presigned URL to share an S3 object"""    
         if not check_file_exists(BUCKET_NAME, object_name):
             return None
         try:

@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.users import User
+from app.schemas.insured import InsuredDTO
 from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO
 
 from app.models.accepted_quotes import AcceptedQuote
@@ -18,7 +19,6 @@ from app.services.auth import AuthService
 
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
-from app.utils.airtable import AirTable
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
 from app.models.accepted_quotes import AcceptedQuote
@@ -37,41 +37,28 @@ class ApplicationService:
 
         application_uid = application.uid if application.is_endorsement == True else None
 
-        recordData = {
-            "applicationUID": "", 
-            "response": ""
-        }
-
-        airTable = AirTable("Applications")
         body_data = self.create_application_body_data(application, application_uid)
+
         body_data["broker_email"] = session_data.email
-        body_data_json = json.dumps(body_data)
-        recordData["application"] = body_data_json
-        recordData["broker_email"] = session_data.email
-        recordData["custom_guid"] = ""
+        body_data["customGuid"] = ""
+        body_data["created_by"] = application.created_by
 
-        airResponse = airTable.create_record(recordData)
-        
-        body_data["customGuid"] = airResponse["id"]
+        if application.agency_data:
+            body_data.update({
+                "broker_email": application.agency_data["agentInfo"]["agent_email"],
+                "agencyUid": application.agency_data["agencyInfo"]["agency_uid"]
+            })
 
-        # Make the POST request
+
         response = self.api.make_request("POST", "/applications", body_data)
 
         if response.status_code == 200:
             data = response.json()
-
-            recordData["applicationUID"] = data["uid"]
-            recordData["response"] = response.text
             
-            recordData["custom_guid"] = airResponse["id"]
-            airTable = AirTable("Applications")
-
             slack_util = Slack()
             slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
             slack_util.send_message(slack_message, "#portal-new-applications")
             
-            airTable.update_record(airResponse["id"], recordData)
-
             return self.create_application_response(application, data["uid"], data["quotes"])
             
         else:
@@ -89,16 +76,11 @@ class ApplicationService:
             "response": ""
         }
 
-        airTable = AirTable("Endorsements")
         body_data = self.create_endorsement_body_data(endorsement, application_uid)
         body_data_json = json.dumps(body_data)
         recordData["endorsement"] = body_data_json
         recordData["applicationUID"] = application_uid
         
-        airResponse = airTable.create_record(recordData)
-        
-        body_data["customGuid"] = airResponse["id"]
-
         # Make the POST request
         response = self.api.make_request("POST", "/applications/" + application_uid + "/endorsement", body_data)
 
@@ -112,10 +94,6 @@ class ApplicationService:
             slack_message = f"New Endorsement Created for application: {application_uid}"
             slack_util.send_message(slack_message, "#portal-new-applications")
             
-            airTable = AirTable("Endorsements")
-            
-            airTable.update_record(airResponse["id"], recordData)
-
             return response
             
         else:
@@ -198,7 +176,7 @@ class ApplicationService:
     # Accept a quote
     # ==============================================================================
     
-    def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace):
+    def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace, phoenix_db:Session):
         url = "/quotes/" + quote_uid + "/accept/"
 
         body_data = {
@@ -211,9 +189,39 @@ class ApplicationService:
 
         print(f"Response: {response.status_code}")
         if response.status_code == 204:
+            query: str = """
+            SELECT 
+                p.short_name AS provider_short_name,
+                i.name AS insured_name
+            FROM quotes q
+            JOIN applications a ON q.application_id = a.id
+            JOIN insureds i ON a.insured_uid = i.insured_uid
+            JOIN providers p ON q.provider_uid = p.provider_uid
+            WHERE q.quote_uid = :quote_uid
+            AND a.application_uid = :application_uid;
+"""
+            result = phoenix_db.execute(
+                text(query),
+                {"quote_uid": quote_uid, "application_uid": application_uid},
+            ).fetchone()
+
+            provider_short_name, insured_name = result
+
+            # slack message
             slack_util = Slack()
-            slack_message = f"Quote Accepted: {quote_uid}"
-            slack_util.send_message(slack_message, "#portal-accepted-quotes")
+            if accepted_quote.application_status == "quoteAccepted" and not accepted_quote.pfa_signed:
+                slack_message = (
+                    f"Quote Accepted PAVO process: {provider_short_name} ({quote_uid} - {insured_name})"
+                )
+                slack_util.send_message(slack_message, "#portal-accepted-quotes")
+
+            elif accepted_quote.application_status == "quoteAccepted" and accepted_quote.pfa_signed:
+                slack_message = f"Quote Accepted PFA uploaded - no down payment: {provider_short_name} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, "#portal-accepted-quotes")
+
+            elif accepted_quote.application_status == "pendingApproval" and accepted_quote.pfa_signed:
+                slack_message = f"Quote Accepted PFA uploaded - down payment collected: {provider_short_name} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, "#portal-accepted-quotes")
 
             signature = self.db.query(Signature).filter(Signature.email == session_data.email).first()
             
@@ -224,6 +232,10 @@ class ApplicationService:
                 "pfa_signed": accepted_quote.pfa_signed,
                 "dp_collected": accepted_quote.dp_collected,
             }
+
+            if accepted_quote_data["pfa_signed"] == 1:
+                accepted_quote_data["date_pfa_signed"] = datetime.now()
+
 
             accepted_quote = AcceptedQuote(**accepted_quote_data)
             self.db.add(accepted_quote)
@@ -291,7 +303,7 @@ class ApplicationService:
         if provider != "":
             filters["provider"] = provider
 
-        auth_service = AuthService()
+        auth_service = AuthService(db=self.db)
         if session_data.email == "hello@pavoinsure.com" or auth_service.is_admin(session_data.email) == False:
             filters["broker_email"] = session_data.email
 
@@ -314,6 +326,7 @@ class ApplicationService:
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+        
 
     # ==============================================================================
     # Get all files for an Application
@@ -621,6 +634,10 @@ class ApplicationService:
         
         if application.is_endorsement is not None:
             body_data["isEndorsement"] = application.is_endorsement
+        
+        # Add confirmationDate if present
+        if application.confirmation_date:
+            body_data["confirmationDate"] = application.confirmation_date.isoformat()
 
         for policy in application.policies:
             effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
@@ -628,7 +645,7 @@ class ApplicationService:
             policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
             
             policy_data = {
-                "carrierUid": policy.carrier_uid,
+                "carrier": [],
                 "intermediaries": [],
                 "policyNumber": policy.policy_number,
                 "lobUid": policy.lob_uid,
@@ -676,6 +693,23 @@ class ApplicationService:
                 }
             )
 
+            policy_data["carrier"].append(
+                {
+                    "uid": policy.carrier_uid,
+                    "name": policy.carrier.name if policy.carrier else None,
+                    "address": (
+                        {
+                            "address1": policy.carrier.address.address1,
+                            "city": policy.carrier.address.city,
+                            "state": policy.carrier.address.state,
+                            "zip": policy.carrier.address.zip,
+                        }
+                        if policy.carrier
+                        else None
+                    ),
+                    "placement": 1,
+                }
+            )
             body_data["policies"].append(policy_data)
 
         return body_data
@@ -718,7 +752,6 @@ class ApplicationService:
         return body_data
 
     def modify_application_response(self, data):
-    
         
         body_data = data
 
@@ -853,6 +886,36 @@ class ApplicationService:
         else:
             day_suffix = ["st", "nd", "rd"][day % 10 - 1]
         return day_suffix
+    
+
+
+    def update_application_details(self, insured_uid: str, insured_info: InsuredDTO):
+        """
+        Updates the details of an application for a specific insured user.
+
+        Args:
+            insured_uid (str): The unique identifier of the insured user.
+            insured_info (ApplicationRequestDTO): An object containing the updated application details.
+
+        Returns:
+            dict: The updated application data if the request is successful.
+
+        Raises:
+            PassthroughException: If the API request fails, an exception is raised with the status code
+                                  and response text from the API.
+        """
+
+        insured_info = insured_info.dict()
+        insured_info["addresses"]["risk_matches_business_address"] = True
+
+        response = self.api.make_request("PATCH", f"/applications/{insured_uid}", insured_info)
+
+        if response.status_code == 200:
+            data = response.json()
+            return data
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
 
 
 def get_policy_by_lob(policies, lob_uid):

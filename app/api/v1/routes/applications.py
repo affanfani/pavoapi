@@ -8,15 +8,19 @@ from sqlalchemy.orm import Session
 from app.utils.email import EmailQueue
 from app.templates.send_insured_link import email_body
 from app.core.middleware.oauth import oauth_middleware
+from app.utils.roles import AGENCY_ADMIN, AGENCY_MEMBER
 
-from app.db.database import session_scope
+
+from app.db.database import session_scope, session_scope_phoenix
 
 from app.models.agencies import Agency
 
+from app.schemas.insured import InsuredDTO
 from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData, AcceptQuoteDTO, ApplicationFileUpdateRequestDTO
 from app.services.application import ApplicationService
 from app.services.file import FileService
 from app.utils.aws import generate_presigned_url, upload_file
+from app.utils.exceptions import UnauthorizedException
 
 router = APIRouter()
 
@@ -28,7 +32,6 @@ async def create_application(
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
-
     response = applicationService.create(application, session_data)
 
     return response
@@ -105,6 +108,7 @@ async def send_link(
     contact = insured.get("contact", {})
     email = contact.get("email")
     agencyUid = application.get("agencyUid")
+    
     # set payment link
     payment_url = os.environ.get("PORTAL_URL") + "insured/dashboard/" + application_uid
     payment_link = application.get("paymentUrl", payment_url)
@@ -132,9 +136,12 @@ async def send_link(
         
         presigned_url = await generate_presigned_url("FinanceAgreement_"+accepted_quote["uid"]+".pdf")
         
-        # preparing email body
+        # preparing email body with all required variables
         body = email_body.format(
-            agency_name=agency.name, payment_link=payment_link, presigned_url=presigned_url
+            insured_name=name,
+            agency_name=agency.name,
+            agent_email=session_data.email,
+            payment_link=payment_link
         )
 
         response = email_queue.send_message(email, subject, body)
@@ -152,10 +159,13 @@ async def accept_quote(
     quote_uid: str,
     data: AcceptQuoteDTO = Body(...),
     db: Session = Depends(session_scope),
+    phoenix_db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
-    return applicationService.accept_quote(application_uid, quote_uid, data, session_data)
+    return applicationService.accept_quote(
+        application_uid, quote_uid, data, session_data, phoenix_db
+    )
 
 
 @router.get("")
@@ -168,6 +178,7 @@ async def list_applications(
     limit: int = 100,
     count: bool = False,
     db: Session = Depends(session_scope),
+    db_phoenix: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
@@ -211,3 +222,35 @@ async def update_file_status(
 ):
     application_service = ApplicationService(db)
     return application_service.update_application_file_type(file_id, request.file_type)
+
+
+
+@router.patch("/details/{insured_uid}")
+async def update_application_details(
+    insured_uid: str,
+    insured_info: InsuredDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    This endpoint allows updating the application details of a user identified by their unique insured UID. 
+    It validates the roles of the session data before proceeding with the update operation.
+
+    insured_info (InsuredDTO): The data transfer object containing the updated application details.
+
+    dict: A dictionary containing the updated application details.
+    """
+
+    validate_roles(session_data)
+    application_service = ApplicationService(db)
+    return application_service.update_application_details(insured_uid, insured_info)
+
+
+
+def validate_roles(session_data: SimpleNamespace):
+    """
+    Validate the roles of the user in the session data.
+    """
+    roles = getattr(session_data, "roles", [])
+    if AGENCY_ADMIN not in roles and AGENCY_MEMBER not in roles:
+        raise UnauthorizedException(detail="Access denied, user must have both agency admin and agency member roles.")

@@ -1,6 +1,7 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from app.utils.aws import generate_presigned_url
+from app.utils.aws import generate_presigned_url, upload_to_s3
+from app.utils.exceptions import PassthroughException
 from app.models.accepted_quotes import AcceptedQuote
 import ast
 from app.schemas.application import (
@@ -26,8 +27,11 @@ from app.schemas.application import (
     AdminUpdateQuoteStatusDTO,
     AdminPaymentIdDTO,
     AdminFileIdDTO,
+    AdminEndorsementIdDTO
 )
+from app.schemas.insured import InsuredDTO
 from fastapi import HTTPException
+from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 
 
@@ -483,6 +487,102 @@ class ApplicationService:
                 )
                 quotes.append(quote)
 
+
+        # New: Endorsement Fetch
+        query_endorsements = """
+            SELECT
+                e.endorsement_uid,
+                ep.id AS endorsement_policy_id,
+                 ep.policy_uid,
+                ep.effective_date,
+                ep.premium,
+                ep.created_at AS endorsement_created_at,
+                ep.updated_at AS endorsement_updated_at,
+                f.amount AS fee_amount,
+                ft.name AS fee_type_name,
+
+                -- From policies
+                p.expiration_date,
+                p.minimum_earned_percent,
+                p.days_to_cancel,
+                p.auditable_policy,
+                p.has_filings,
+                p.has_short_rate_terms,
+                p.carrier_uid,
+                p.line_of_business_uid,
+
+                -- From carriers
+                c.name AS carrier_name,
+
+                -- From lines_of_business
+                lob.name AS line_of_business_name,
+
+                -- From intermediaries via policy_intermediaries
+                i.name AS intermediary_name
+
+            FROM endorsements e
+
+            LEFT JOIN endorsement_policies ep ON e.endorsement_uid = ep.endorsement_uid AND ep.deleted_at IS NULL
+            LEFT JOIN endorsement_policy_fees epf ON ep.id = epf.endorsement_policy_id AND epf.deleted_at IS NULL
+            LEFT JOIN fees f ON epf.fee_id = f.id AND f.deleted_at IS NULL
+            LEFT JOIN fee_types ft ON f.fee_type_id = ft.id AND ft.deleted_at IS NULL
+
+            -- Join with policies
+            LEFT JOIN policies p ON ep.policy_uid = p.policy_uid AND p.deleted_at IS NULL
+
+            -- Join with carriers
+            LEFT JOIN carriers c ON p.carrier_uid = c.carrier_uid AND c.deleted_at IS NULL
+
+            -- Join with line_of_business
+            LEFT JOIN lines_of_business lob ON p.line_of_business_uid = lob.line_of_business_uid AND lob.deleted_at IS NULL
+
+            -- Join with policy_intermediaries and intermediaries
+            LEFT JOIN policy_intermediaries pi ON p.policy_uid = pi.policy_uid AND pi.deleted_at IS NULL
+            LEFT JOIN intermediaries i ON pi.intermediary_uid = i.intermediary_uid AND i.deleted_at IS NULL
+
+            WHERE
+                e.application_id = :application_id
+                AND e.deleted_at IS NULL
+        """
+
+        endorsement_result = self.db.execute(text(query_endorsements), {"application_id": application_id})
+        endorsement_rows = endorsement_result.mappings().fetchall()
+        endorsements = []
+        endorsement_map = {}
+
+        for row in endorsement_rows:
+            uid = row.endorsement_uid
+
+            if uid not in endorsement_map:
+                endorsement = AdminEndorsementIdDTO(
+                    endorsement_uid=uid,
+                    policy_uid=row.policy_uid,
+                    effective_date=row.effective_date,
+                    premium=row.premium,
+                    created_at=row.endorsement_created_at,
+                    updated_at=row.endorsement_updated_at,  
+                    expiration_date=row.expiration_date,
+                    minimum_earned_percent=row.minimum_earned_percent,
+                    days_to_cancel=row.days_to_cancel,
+                    auditable_policy=row.auditable_policy,
+                    has_filings=row.has_filings,
+                    has_short_rate_terms=row.has_short_rate_terms,
+                    carrier_name=row.carrier_name,
+                    line_of_business_name=row.line_of_business_name,
+                    intermediary_name=row.intermediary_name,
+                    fees=[],
+                )
+                endorsement_map[uid] = endorsement
+                endorsements.append(endorsement)
+
+            if row.fee_amount is not None and row.fee_type_name is not None:
+                fee_dto = AdminFeeDTO(
+                    fee_type_name=row.fee_type_name,
+                    fee_amount=row.fee_amount,
+                )
+                endorsement_map[uid].fees.append(fee_dto)
+
+
         # Handling insured details
         insured = AdminInsuredIdDTO(
             insured_uid=applications[0].insured_uid,
@@ -526,6 +626,7 @@ class ApplicationService:
             quotes=quotes,
             file=file_list,
             payments=PaymentDTO,
+            endorsements=endorsements,
             application_status=applications[0].application_status,
             status_created_at=applications[0].status_created_at,
             status_updated_at=applications[0].status_updated_at,
@@ -731,7 +832,6 @@ class ApplicationService:
         try:
             # Make the API request to update the application status
             response = await self.api.make_request("PATCH", url, body_data=body_data)
-            print("---->res")
 
             if response.status_code == 204:
                 return {"message": "success"}
@@ -740,3 +840,68 @@ class ApplicationService:
 
         except Exception as e:
             return {"message": "fail", "error": str(e)}
+    
+    def update_insured_details_admin(self, insured_uid: str, insured_info: InsuredDTO):
+        """
+        Updates the details of an insured user in the application.
+
+        This method sends a PATCH request to update the application details for a specific insured user
+        identified by their unique identifier. The updated details are provided in the form of an 
+        InsuredDTO object, which is converted to a dictionary before being sent in the request.
+
+        insured_info (InsuredDTO): An object containing the updated application details.
+
+
+        PassthroughException: Raised if the API request fails, containing the status code and 
+                                response text from the API.
+        """
+        insured_info = insured_info.dict()
+        insured_info["addresses"]["risk_matches_business_address"] = True
+
+        response = self.api.make_request("PATCH", f"/applications/{insured_uid}", insured_info)
+
+        if response.status_code == 200:
+            data = response.json()
+            return data
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+
+    async def upload_file(self, application_id, file):
+        url = "/applications/files"
+
+        try:
+            upload_response = await upload_to_s3(file)
+            file_url = await generate_presigned_url(upload_response["fileName"])
+        except Exception:
+            print("Failed to upload file to S3")
+            raise InternalException()
+
+
+        uid_query = '''
+        SELECT application_uid 
+        FROM applications
+        WHERE id = :application_id
+        '''     
+        result = self.db.execute(text(uid_query), {"application_id": application_id}).fetchone()
+
+        if not result:
+            print("No application found with the given ID")
+            raise InternalException()
+
+        application_uid = result.application_uid
+
+        body = {
+            "application_uid": application_uid,
+            "name": file.filename,
+            "type": "Signed PFA",
+            "url": file_url,
+        }
+
+
+        response = self.api.make_request("POST", url, body)
+        if response.status_code == 200:
+            return response.json()
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)

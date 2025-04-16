@@ -6,7 +6,6 @@ from fastapi import HTTPException
 from app.models.user_roles import UserRole
 from app.schemas.agency import AgencyDataDTO, UserUpdateRequestDTO, convert_request_to_response
 from app.utils.exceptions import PassthroughException
-from app.utils.airtable import AirTable
 from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
@@ -26,6 +25,7 @@ from app.models.agency_users import AgencyUser
 from app.templates.invite_user import email_body as invite_user_email_body
 from app.templates.new_agency import email_body as new_agency_email_body
 from app.templates.send_attachments import generate_email_body
+from app.db.queries.agency import GET_AGENCY_USERS
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -168,29 +168,6 @@ class AgencyService:
             self.db.add(new_agency_user)
             self.db.commit()
             
-            airTable = AirTable("Agents")
-            recordData = {
-                "Email": agency.agent.email, 
-                "Name": agency.agent.name,  
-                "Type": "Admin",
-                "UID": data["agencyUid"], 
-                "Insurance Company": agency.name,
-                "LicenseNo": agency.license,
-                "LicenseState": agency.licenseState,
-                "Address": agency.address.address1,
-                "City": agency.address.city,
-                "State": agency.address.state,
-                "Zip": agency.address.zip,
-                "Phone": agency.agent.phone,
-                "YearsInBusiness": agency.yearsInBusiness,
-                "Employees": agency.employees,
-                "AnnualVolume": agency.annualVolume,
-                "AnnualPremiums": agency.annualPremium,
-                "Referral": referral_code,
-                "Approval": approved
-            }
-            airResponse = airTable.create_record(recordData)
-
             # Pdf form filling starts from here
             input_pdf_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
             output_pdf_path = f'/tmp/{data["agencyUid"]}_new_agency.pdf'
@@ -206,10 +183,12 @@ class AgencyService:
                 "Text1": agency.agent.name,
                 "Text3": agency.agent.phone,
                 "Text2": agency.agent.email,
-                "Text10": str(agency.yearsInBusiness),
-                "Text11": str(agency.employees),
-                "Text12": str(agency.annualVolume),
-                "Text13": str(agency.annualPremium),
+                "Text10": str(agency.annualVolume),
+                "Text11": str(agency.annualPremium),
+                "Text12": str(agency.yearsInBusiness),
+                "Text13": str(agency.employees),
+                "Text14": str(agency.brokerAddOnPoints),
+                "Text15": str(agency.financeBrokerFees),
                 "Date15_af_date": str(datetime.today().date()),
                 "Check Box20": "1",
             }
@@ -331,20 +310,6 @@ class AgencyService:
                 self.db.add(new_user_role)
                 self.db.commit()
 
-                # add each invite to airtable for Agents
-                airTable = AirTable("Agents")
-                #record = airTable.search_record({"UID": invites.agencyUid, "Email": invite.email})
-                
-                #if record is None:
-                recordData = {
-                    "Email": invite.email, 
-                    "Name": invite.name,  
-                    "Type": "Member",
-                    "UID": invites.agencyUid, 
-                    "Approval": True,
-                }
-                airTable.create_record(recordData)
-
                 email_queue = EmailQueue()
                 subject = f"Welcome! {agency.name} has added you to PAVO!"
                 # preparing email body
@@ -368,42 +333,59 @@ class AgencyService:
                 
         print(f"Agency Users: {agency_users}")
         
-        airTable = AirTable("Agents")
-        records = airTable.search_records({"UID": agency_uid})
-
         response = []
-        for record in records:
-            
+        for agency_user in agency_users:
+            user = agency_user[0]
+            agency = agency_user[2]
+
+            user_roles = self.db.query(UserRole).filter_by(user_id=user.id).all()
+            for role in user_roles:
+                if role.role_id == self.AGENCY_ADMIN_ROLE:
+                    isAdmin = True
+                    break
+                else:
+                    isAdmin = False
+
             data = {
-                "name": record["fields"]["Name"],
-                "email": record["fields"]["Email"],
-                "isAdmin": True if record["fields"]["Type"] == "Admin" else False,
-                "isApproved": True if "Approval" in record["fields"] else False,
+                "name": user.name,
+                "email": user.email,
+                "isAdmin": isAdmin,
+                "isApproved": True if agency_user[1].deleted_at is None else False,
             }
-            
             response.append(data)
-        
+
         return response
     
     def update_user(self, data = UserUpdateRequestDTO):
         try:
-            airTable = AirTable("Agents")
-            record = airTable.search_record({"UID": data.agency_uid, "Email": data.user.email})
-
-            uid = record["id"]
-
-            update_data = {}
-            if data.user.name is not None:
-                update_data["Name"] = data.user.name
-            if data.user.is_admin is not None:
-                update_data["Type"] = "Admin" if data.user.is_admin else "Member"
-            if data.user.is_approved is not None:
-                update_data["Approval"] = True if data.user.is_approved else False
-
-            airTable.update_record(uid, update_data)
-
             user = self.db.query(User).filter_by(email=data.user.email).first()
             if user is not None:
+                agency = self.db.query(Agency).filter_by(agency_uid=data.agency_uid).first()
+                if agency is None:
+                    raise HTTPException(status_code=404, detail="Agency not found")
+                
+                # check if user is already assigned to agency
+                agency_user = self.db.query(AgencyUser).filter_by(user_id=user.id, agency_id = agency.id).first()
+
+                if data.user.is_approved:
+                    if agency_user is None:
+                        agency_user_data = {
+                            "agency_id": agency.id,
+                            "user_id": user.id,
+                        }
+                        new_agency_user = AgencyUser(**agency_user_data)
+                        self.db.add(new_agency_user)
+                        self.db.commit()
+                    else:
+                        # set deleted_at to None
+                        agency_user.deleted_at = None
+                        self.db.commit()
+                else:
+                    if agency_user is not None:
+                        # set deleted_at to current time
+                        agency_user.deleted_at = datetime.now()
+                        self.db.commit()
+
                 if data.user.name is not None:
                     user.name = data.user.name
                 if data.user.is_admin is not None:
@@ -420,8 +402,11 @@ class AgencyService:
         
     async def get_logo_url(self, agency_uid: str):
         agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
-        if not agency or not agency.logo_url:
+        if not agency:
             raise HTTPException(status_code=404, detail="Logo not found")
+        if not agency.logo_url:
+            return {"status": "success", "message": "No logo uploaded", "logo_url": None}
+
 
         file_url = await generate_presigned_url(agency.logo_url)
         return file_url
@@ -443,11 +428,56 @@ class AgencyService:
             raise HTTPException(status_code=500, detail="Failed to generate presigned URL")
 
         return file_url
+    
+    async def all_agencies_with_agents(self):
+        """
+        Retrieves all agencies along with their associated agents.
+
+        This asynchronous method queries the database to fetch information about
+        agencies and their agents. It organizes the data into a structured format
+        where each agency contains a list of its agents.
+
+        Returns:
+            list: A list of dictionaries, where each dictionary represents an agency
+            with the following structure:
+                - id (int): The ID of the agency.
+                - agency_uid (str): The unique identifier of the agency.
+                - name (str): The name of the agency.
+                - agents (list): A list of dictionaries, each representing an agent
+                  with the following keys:
+                    - name (str): The name of the agent.
+                    - email (str): The email address of the agent.
+        """
+
+
+        result = self.db.execute(
+            text(GET_AGENCY_USERS)
+        )
+        agencies_info = result.mappings().fetchall()
+
+        agencies = {}
+        for item in agencies_info:
+            uid = item['agency_uid']
+            if uid not in agencies:
+                agencies[uid] = {
+                    "id": item['agency_id'],
+                    "agency_uid": uid,
+                    "name": item['agency_name'],
+                    "agents": []
+                }
+            agencies[uid]["agents"].append({
+                "name": item['agent_name'],
+                "email": item['agent_email']
+            })
+
+        return list(agencies.values())
 
     
     def seed_agencies(self):
         # retrieve all agencies from Airtable
-        airTable = AirTable("Agents")
+        return True
+        
+        """ airTable = AirTable("Agents")
         records = airTable.get_records()
 
         for record in records:
@@ -526,6 +556,6 @@ class AgencyService:
 
             new_user_role = UserRole(**user_role_data)
             self.db.add(new_user_role)
-            self.db.commit()
+            self.db.commit() """
 
 

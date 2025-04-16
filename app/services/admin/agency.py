@@ -38,6 +38,7 @@ class AgencyService:
             agencies.append(
                 {
                     "id": agency.id,
+                    "agency_uid": agency.agency_uid,
                     "name": agency.name,
                     "city": agency.city,
                     "address": agency.address,
@@ -141,7 +142,7 @@ class AgencyService:
             LEFT JOIN 
                 provider_blacklists pb 
                 ON pb.provider_uid = p.provider_uid 
-                AND pb.agency_uid = :agency_uid
+                AND pb.record_uid = :agency_uid
             WHERE 
                 p.active = 1;
         """
