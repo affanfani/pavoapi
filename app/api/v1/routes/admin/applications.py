@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from types import SimpleNamespace
 from app.services.admin.application import ApplicationService
@@ -10,7 +10,9 @@ from app.schemas.application import (
     AdminUpdateApplication,
     AdminUpdateQuoteStatusDTO,
     AdminUpdateApplicationStatus,
+    AdminApplicationDTO
 )
+from app.schemas.insured import InsuredDTO
 
 router = APIRouter()
 
@@ -109,3 +111,58 @@ async def update_application_status(
     return await applicationService.update_application_status(
         application_status.application_id, application_status.status
     )
+
+@router.post("/files")
+async def upload_file(
+    application_id: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")
+    
+    applicationService = ApplicationService(db)
+
+    return await applicationService.upload_file(application_id, file)
+
+@router.patch("/details/{insured_uid}")
+async def update_application_details(
+    insured_uid: str,
+    insured_info: InsuredDTO,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    This endpoint allows an admin to update the details of an insured user's application. 
+    The operation requires the user to have the appropriate roles, which are validated 
+    through the session data.
+    
+    insured_uid (str): The unique identifier of the insured user whose application 
+        details are to be updated.
+    insured_info (InsuredDTO): The data transfer object containing the updated 
+        application details.
+    db (Session): The database session dependency, used to interact with the database.
+    session_data (SimpleNamespace): The session data obtained from the OAuth middleware, 
+        used to validate user roles.
+    
+    dict: A dictionary containing the updated application details.
+    
+    HTTPException: Raised if the user does not have the required roles or if the 
+        update operation fails.
+    """
+
+    validate_roles(session_data)
+    application_service = ApplicationService(db)
+    return application_service.update_insured_details_admin(insured_uid, insured_info)
+
+
+
+def validate_roles(session_data: SimpleNamespace):
+    """
+    Validate the roles of the user in the session data.
+    """
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")
