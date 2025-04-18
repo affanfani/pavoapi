@@ -16,22 +16,23 @@ class IntermediaryServices:
 
     def get_all_intermediaries(self) -> IntermediariesResponseDTO:
         query_str: str = '''
-        SELECT 
+        SELECT
             i.intermediary_uid,
             i.name AS intermediary_name,
+            i.approved AS intermediary_approved,
             pi.reference AS provider_intermediary_reference,
             p.provider_uid,
             p.name AS provider_name,
             p.short_name AS provider_short_name
         FROM 
             intermediaries i
-        INNER JOIN 
+        INNER JOIN
             provider_intermediaries pi ON i.intermediary_uid = pi.intermediary_uid
-        INNER JOIN 
+        INNER JOIN
             providers p ON pi.provider_uid = p.provider_uid
         where
-			pi.deleted_at is null
-        ''' 
+   pi.deleted_at is null
+        '''
 
         results = self.db.execute(text(query_str)).fetchall()
         intermediaries_dict = {}
@@ -42,6 +43,7 @@ class IntermediaryServices:
                 intermediaries_dict[intermediary_uid] = IntermediaryDTO(
                     uid=intermediary_uid,
                     name=row.intermediary_name,
+                    approved=bool(row.intermediary_approved) if row.intermediary_approved is not None else False,
                     providers=[]
                 )
             
@@ -53,3 +55,25 @@ class IntermediaryServices:
             ))
 
         return IntermediariesResponseDTO(intermediaries=list(intermediaries_dict.values()))
+        
+    def update_intermediary_approval(self, intermediary_uid: str, approved: bool):
+        """Update the approval status of an intermediary
+        
+        Args:
+            intermediary_uid: The UID of the intermediary to update
+            approved: The new approval status
+        """
+        # Convert boolean to integer for database storage
+        approved_value = 1 if approved else 0
+        
+        query = """
+        UPDATE intermediaries
+        SET approved = :approved
+        WHERE intermediary_uid = :intermediary_uid
+        """
+        
+        self.db.execute(
+            text(query),
+            {"approved": approved_value, "intermediary_uid": intermediary_uid}
+        )
+        self.db.commit()

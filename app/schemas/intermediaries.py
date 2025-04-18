@@ -1,5 +1,5 @@
 from .base import BaseDTO
-from typing import List
+from typing import List, Optional
 
 
 class ProviderDTO(BaseDTO):
@@ -11,6 +11,7 @@ class ProviderDTO(BaseDTO):
 class IntermediaryDTO(BaseDTO):
     uid: str
     name: str
+    approved: Optional[bool] = False
     providers: List[ProviderDTO]
 
 class IntermediariesResponseDTO(BaseDTO):

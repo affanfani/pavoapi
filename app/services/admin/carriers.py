@@ -17,6 +17,7 @@ class CarriersServices:
                 c.carrier_uid,
                 c.name AS carrier_name,
                 c.created_at AS carrier_created_at,
+                c.approved AS carrier_approved,
                 pc.provider_uid,
                 pc.reference AS provider_reference,
                 pc.created_at AS provider_carrier_created_at,
@@ -46,6 +47,7 @@ class CarriersServices:
                     uid=carrier_uid,
                     name=row.carrier_name,
                     created_at=row.carrier_created_at,
+                    approved=bool(row.carrier_approved) if row.carrier_approved is not None else False,
                     providers=[]
                 )
             
@@ -62,3 +64,25 @@ class CarriersServices:
             count=len(carriers),
             carriers=list(carriers.values())
         )
+        
+    def update_carrier_approval(self, carrier_uid: str, approved: bool):
+        """Update the approval status of a carrier
+        
+        Args:
+            carrier_uid: The UID of the carrier to update
+            approved: The new approval status
+        """
+        # Convert boolean to integer for database storage
+        approved_value = 1 if approved else 0
+        
+        query = """
+        UPDATE carriers
+        SET approved = :approved
+        WHERE carrier_uid = :carrier_uid
+        """
+        
+        self.db.execute(
+            text(query),
+            {"approved": approved_value, "carrier_uid": carrier_uid}
+        )
+        self.db.commit()

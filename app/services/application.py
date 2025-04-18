@@ -19,6 +19,7 @@ from app.services.auth import AuthService
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
+from app.utils.email import EmailQueue
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
 
 class ApplicationService:
@@ -638,41 +639,81 @@ class ApplicationService:
                 }
             }
 
-            policy_data["intermediaries"].append(
-                {
-                    "uid": policy.intermediary_uid,
-                    "name": policy.intermediary.name if policy.intermediary else None,
-                    "address": (
-                        {
-                            "address1": policy.intermediary.address.address1,
-                            "city": policy.intermediary.address.city,
-                            "state": policy.intermediary.address.state,
-                            "zip": policy.intermediary.address.zip,
-                        }
-                        if policy.intermediary
-                        else None
-                    ),
-                    "placement": 1,
-                }
-            )
+            # Add intermediary to policy data
+            intermediary_data = {
+                "uid": policy.intermediary_uid,
+                "name": policy.intermediary.name if policy.intermediary else None,
+                "address": (
+                    {
+                        "address1": policy.intermediary.address.address1,
+                        "city": policy.intermediary.address.city,
+                        "state": policy.intermediary.address.state,
+                        "zip": policy.intermediary.address.zip,
+                    }
+                    if policy.intermediary
+                    else None
+                ),
+                "placement": 1,
+            }
+            policy_data["intermediaries"].append(intermediary_data)
+            
+            # Check if this is a new intermediary (NOT FOUND option)
+            if policy.intermediary and policy.intermediary_uid == "NOT_FOUND":
+                # Send Slack notification for new intermediary
+                slack_util = Slack()
+                slack_message = f"A new wholesaler/GA has been added. Pending of Approval - {policy.intermediary.name}"
+                slack_util.send_message(slack_message, "#portal-new-carriers-wholesalers")
+                
+                # Send email notification for new intermediary
+                email_queue = EmailQueue()
+                email_subject = "New carrier or wholesaler has been added"
+                email_body = f"""Hi Pavo Team,
 
-            policy_data["carrier"].append(
-                {
-                    "uid": policy.carrier_uid,
-                    "name": policy.carrier.name if policy.carrier else None,
-                    "address": (
-                        {
-                            "address1": policy.carrier.address.address1,
-                            "city": policy.carrier.address.city,
-                            "state": policy.carrier.address.state,
-                            "zip": policy.carrier.address.zip,
-                        }
-                        if policy.carrier
-                        else None
-                    ),
-                    "placement": 1,
-                }
-            )
+A new wholesaler/GA has been added and is waiting for your approval - {policy.intermediary.name}.
+
+Please review this new wholesaler/GA through Pavo's Admin Portal.
+
+Sincerely,
+[Pavo's Logo]"""
+                email_queue.send_message("hello@pavoinsure.com", email_subject, email_body)
+
+            # Add carrier to policy data
+            carrier_data = {
+                "uid": policy.carrier_uid,
+                "name": policy.carrier.name if policy.carrier else None,
+                "address": (
+                    {
+                        "address1": policy.carrier.address.address1,
+                        "city": policy.carrier.address.city,
+                        "state": policy.carrier.address.state,
+                        "zip": policy.carrier.address.zip,
+                    }
+                    if policy.carrier
+                    else None
+                ),
+                "placement": 1,
+            }
+            policy_data["carrier"].append(carrier_data)
+            
+            # Check if this is a new carrier (NOT FOUND option)
+            if policy.carrier and policy.carrier_uid == "NOT_FOUND":
+                # Send Slack notification for new carrier
+                slack_util = Slack()
+                slack_message = f"A new carrier has been added. Pending of Approval. - {policy.carrier.name}"
+                slack_util.send_message(slack_message, "#portal-new-carriers-wholesalers")
+                
+                # Send email notification for new carrier
+                email_queue = EmailQueue()
+                email_subject = "New carrier or wholesaler has been added"
+                email_body = f"""Hi Pavo Team,
+
+A new carrier has been added and is waiting for your approval - {policy.carrier.name}.
+
+Please review this new carrier through Pavo's Admin Portal.
+
+Sincerely,
+[Pavo's Logo]"""
+                email_queue.send_message("hello@pavoinsure.com", email_subject, email_body)
             body_data["policies"].append(policy_data)
 
         return body_data
