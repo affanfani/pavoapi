@@ -264,6 +264,7 @@ class AdminPaymentIdDTO(BaseDTO):
 
 
 class AdminFileIdDTO(BaseDTO):
+    id: Optional[int] = None
     name: str
     file_type: str
     created_at: datetime

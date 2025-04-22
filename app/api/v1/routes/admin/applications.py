@@ -10,7 +10,8 @@ from app.schemas.application import (
     AdminUpdateApplication,
     AdminUpdateQuoteStatusDTO,
     AdminUpdateApplicationStatus,
-    AdminApplicationDTO
+    AdminApplicationDTO,
+    ApplicationFileUpdateRequestDTO
 )
 from app.schemas.insured import InsuredDTO
 
@@ -198,6 +199,50 @@ async def update_application_details(
     application_service = ApplicationService(db)
     return application_service.update_insured_details_admin(insured_uid, insured_info)
 
+
+
+@router.get("/{application_uid}/files")
+async def get_application_files(
+    application_uid: str,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Get all files for an application.
+    
+    Parameters:
+    - application_uid: The UID of the application
+    
+    Returns:
+    - A list of files associated with the application
+    """
+    validate_roles(session_data)
+    
+    application_service = ApplicationService(db)
+    return await application_service.get_application_files(application_uid)
+
+
+@router.patch("/files/{file_id}")
+async def update_file_type(
+    file_id: int,
+    file_data: ApplicationFileUpdateRequestDTO,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Update the file type of an application file.
+    
+    Parameters:
+    - file_id: The ID of the file to update
+    - file_data: The data to update, containing the new file_type
+    
+    Returns:
+    - The updated file information
+    """
+    validate_roles(session_data)
+    
+    application_service = ApplicationService(db)
+    return await application_service.update_file_type(file_id, file_data.file_type)
 
 
 def validate_roles(session_data: SimpleNamespace):
