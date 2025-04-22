@@ -223,8 +223,6 @@ async def update_file_status(
     application_service = ApplicationService(db)
     return application_service.update_application_file_type(file_id, request.file_type)
 
-
-
 @router.patch("/details/{insured_uid}")
 async def update_application_details(
     insured_uid: str,
@@ -235,17 +233,15 @@ async def update_application_details(
     """
     This endpoint allows updating the application details of a user identified by their unique insured UID. 
     It validates the roles of the session data before proceeding with the update operation.
-
+    
     insured_info (InsuredDTO): The data transfer object containing the updated application details.
-
+    
     dict: A dictionary containing the updated application details.
     """
 
     validate_roles(session_data)
     application_service = ApplicationService(db)
     return application_service.update_application_details(insured_uid, insured_info)
-
-
 
 def validate_roles(session_data: SimpleNamespace):
     """
