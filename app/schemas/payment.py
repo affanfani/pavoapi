@@ -3,6 +3,7 @@ from typing import Optional, Any
 from pydantic import field_validator, model_validator
 from pydantic_extra_types.payment import PaymentCardNumber
 from .base import BaseDTO
+from pydantic import Field
 
 class CreditCardDTO(BaseDTO):
     account_holder: str
@@ -165,4 +166,10 @@ class PaymentResponseDTO(BaseDTO):
     policy_holder: PolicyHolderResponseDTO
     description: Optional[str] = None
     account_details: AccountDetailsResponseDTO
-    
+
+# admin paymentDTO
+class AdminPaymentDTO(BaseDTO):
+    payment_amount: float = Field(..., alias="amount")
+    payment_type: str = Field(..., alias="type")
+    payment_date: datetime = Field(..., alias="date")
+    payment_method: str = Field(..., alias="method")
