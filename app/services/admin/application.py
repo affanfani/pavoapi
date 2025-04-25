@@ -25,7 +25,6 @@ from app.schemas.application import (
     AdminExternalIdentifier,
     AdminAcceptIdentifier,
     AdminUpdateQuoteStatusDTO,
-    AdminPaymentIdDTO,
     AdminFileIdDTO,
     AdminEndorsementIdDTO
 )
@@ -352,16 +351,6 @@ class ApplicationService:
         )
         quotes_data = quote_result.mappings().fetchall()
 
-        # Fetch payment details
-        uid = applications[0].application_uid
-        payment_data = {}
-        url = f"/payments/{uid}"
-        response = self.api.make_request("GET", url)
-        if response.status_code == 200:
-            payment_data = response.json()
-            PaymentDTO = AdminPaymentIdDTO(payment_data=payment_data)
-        else:
-            PaymentDTO = AdminPaymentIdDTO(payment_data=None)
 
         # fetching the files of quote accepted
         accepted_quote = (
@@ -626,7 +615,6 @@ class ApplicationService:
             policies=policies,
             quotes=quotes,
             file=file_list,
-            payments=PaymentDTO,
             endorsements=endorsements,
             application_status=applications[0].application_status,
             status_created_at=applications[0].status_created_at,
