@@ -40,9 +40,14 @@ class IntermediaryDTO(BaseDTO):
     name: Optional[str] = None
     address: AddressDTO
 
+class CarriersDTO(BaseDTO):
+    name: Optional[str] = None
+    address: AddressDTO
+
 
 class PolicyDTO(BaseDTO):
     carrier_uid: Optional[str] = Field(None, alias="carrierUid")
+    carrier: Optional[CarriersDTO] = None
     intermediary_uid: Optional[str] = Field(None, alias="intermediaryUid")
     intermediary: Optional[IntermediaryDTO] = None
     policy_number: Optional[str] = None
@@ -70,6 +75,7 @@ class ApplicationRequestDTO(BaseDTO):
     is_cancellation: Optional[bool] = False
     type: Optional[str] = "Commercial"
     insured: Optional[InsuredDTO] = None
+    confirmation_date: Optional[datetime] = None
     policies: list[PolicyDTO]
     custom_guid: Optional[str] = Field(default=None, alias="customGuid")
 
@@ -250,6 +256,7 @@ class AdminPaymentIdDTO(BaseDTO):
 
 
 class AdminFileIdDTO(BaseDTO):
+    id: Optional[int] = None
     name: str
     file_type: str
     created_at: datetime

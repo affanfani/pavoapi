@@ -122,7 +122,7 @@ class PaymentService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
-    async def get_payment_history(self, db):
+    async def get_payment_history(self, db: Session):
         url = "/payments/payment_history/" + self.application_uid
 
         # Make the GET request

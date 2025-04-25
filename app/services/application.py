@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.users import User
+from app.schemas.insured import InsuredDTO
 from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO
 
 from app.models.accepted_quotes import AcceptedQuote
@@ -173,7 +174,7 @@ class ApplicationService:
     # Accept a quote
     # ==============================================================================
     
-    def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace):
+    def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace, phoenix_db:Session):
         url = "/quotes/" + quote_uid + "/accept/"
 
         body_data = {
@@ -185,9 +186,39 @@ class ApplicationService:
 
         print(f"Response: {response.status_code}")
         if response.status_code == 204:
+            query: str = """
+            SELECT 
+                p.short_name AS provider_short_name,
+                i.name AS insured_name
+            FROM quotes q
+            JOIN applications a ON q.application_id = a.id
+            JOIN insureds i ON a.insured_uid = i.insured_uid
+            JOIN providers p ON q.provider_uid = p.provider_uid
+            WHERE q.quote_uid = :quote_uid
+            AND a.application_uid = :application_uid;
+"""
+            result = phoenix_db.execute(
+                text(query),
+                {"quote_uid": quote_uid, "application_uid": application_uid},
+            ).fetchone()
+
+            provider_short_name, insured_name = result
+
+            # slack message
             slack_util = Slack()
-            slack_message = f"Quote Accepted: {quote_uid}"
-            slack_util.send_message(slack_message, "#portal-accepted-quotes")
+            if accepted_quote.application_status == "quoteAccepted" and not accepted_quote.pfa_signed:
+                slack_message = (
+                    f"Quote Accepted PAVO process: {provider_short_name} ({quote_uid} - {insured_name})"
+                )
+                slack_util.send_message(slack_message, "#portal-accepted-quotes")
+
+            elif accepted_quote.application_status == "quoteAccepted" and accepted_quote.pfa_signed:
+                slack_message = f"Quote Accepted PFA uploaded - no down payment: {provider_short_name} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, "#portal-accepted-quotes")
+
+            elif accepted_quote.application_status == "pendingApproval" and accepted_quote.pfa_signed:
+                slack_message = f"Quote Accepted PFA uploaded - down payment collected: {provider_short_name} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, "#portal-accepted-quotes")
 
             signature = self.db.query(Signature).filter(Signature.email == session_data.email).first()
             
@@ -571,6 +602,10 @@ class ApplicationService:
         
         if application.is_endorsement is not None:
             body_data["isEndorsement"] = application.is_endorsement
+        
+        # Add confirmationDate if present
+        if application.confirmation_date:
+            body_data["confirmationDate"] = application.confirmation_date.isoformat()
 
         for policy in application.policies:
             effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
@@ -578,7 +613,7 @@ class ApplicationService:
             policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
             
             policy_data = {
-                "carrierUid": policy.carrier_uid,
+                "carrier": [],
                 "intermediaries": [],
                 "policyNumber": policy.policy_number,
                 "lobUid": policy.lob_uid,
@@ -626,6 +661,23 @@ class ApplicationService:
                 }
             )
 
+            policy_data["carrier"].append(
+                {
+                    "uid": policy.carrier_uid,
+                    "name": policy.carrier.name if policy.carrier else None,
+                    "address": (
+                        {
+                            "address1": policy.carrier.address.address1,
+                            "city": policy.carrier.address.city,
+                            "state": policy.carrier.address.state,
+                            "zip": policy.carrier.address.zip,
+                        }
+                        if policy.carrier
+                        else None
+                    ),
+                    "placement": 1,
+                }
+            )
             body_data["policies"].append(policy_data)
 
         return body_data
@@ -668,8 +720,6 @@ class ApplicationService:
         return body_data
 
     def modify_application_response(self, data):
-    
-        print(f"Data: {data}")
         
         body_data = data
 
@@ -804,6 +854,31 @@ class ApplicationService:
         else:
             day_suffix = ["st", "nd", "rd"][day % 10 - 1]
         return day_suffix
+
+    def update_application_details(self, insured_uid: str, insured_info: InsuredDTO):
+        """
+        Updates the details of an application for a specific insured user.
+        Args:
+            insured_uid (str): The unique identifier of the insured user.
+            insured_info (ApplicationRequestDTO): An object containing the updated application details.
+        Returns:
+            dict: The updated application data if the request is successful.
+        Raises:
+            PassthroughException: If the API request fails, an exception is raised with the status code
+                                  and response text from the API.
+        """
+
+        insured_info = insured_info.dict()
+        insured_info["addresses"]["risk_matches_business_address"] = True
+
+        response = self.api.make_request("PATCH", f"/applications/{insured_uid}", insured_info)
+
+        if response.status_code == 200:
+            data = response.json()
+            return data
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
 
 
 def get_policy_by_lob(policies, lob_uid):
