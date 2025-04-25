@@ -10,4 +10,5 @@ GET_AGENCY_USERS = """
         portal.agencies  ag
     LEFT JOIN portal.agency_users au ON ag.id = au.agency_id
     LEFT JOIN portal.users u ON au.user_id  = u.id
+    WHERE ag.approved = 1
 """
