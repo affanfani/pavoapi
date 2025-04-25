@@ -1,6 +1,7 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from app.utils.aws import generate_presigned_url
+from app.utils.aws import generate_presigned_url, upload_to_s3
+from app.utils.exceptions import PassthroughException
 from app.models.accepted_quotes import AcceptedQuote
 import ast
 from app.schemas.application import (
@@ -26,7 +27,9 @@ from app.schemas.application import (
     AdminUpdateQuoteStatusDTO,
     AdminFileIdDTO,
 )
+from app.schemas.insured import InsuredDTO
 from fastapi import HTTPException
+from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 
 
@@ -384,6 +387,7 @@ class ApplicationService:
             # Append all files from the response to file_list
             for file in files_data["files"]:
                 file_dto = AdminFileIdDTO(
+                    id=file["id"],
                     name=file["name"],
                     file_type=file["type"],
                     created_at=file["createdAt"],
@@ -719,7 +723,6 @@ class ApplicationService:
         try:
             # Make the API request to update the application status
             response = await self.api.make_request("PATCH", url, body_data=body_data)
-            print("---->res")
 
             if response.status_code == 204:
                 return {"message": "success"}
@@ -728,3 +731,196 @@ class ApplicationService:
 
         except Exception as e:
             return {"message": "fail", "error": str(e)}
+
+    async def upload_file(self, application_id, file):
+        url = "/applications/files"
+
+        try:
+            upload_response = await upload_to_s3(file)
+            file_url = await generate_presigned_url(upload_response["fileName"])
+        except Exception:
+            print("Failed to upload file to S3")
+            raise InternalException()
+
+
+        uid_query = '''
+        SELECT application_uid 
+        FROM applications
+        WHERE id = :application_id
+        '''     
+        result = self.db.execute(text(uid_query), {"application_id": application_id}).fetchone()
+
+        if not result:
+            print("No application found with the given ID")
+            raise InternalException()
+
+        application_uid = result.application_uid
+
+        body = {
+            "application_uid": application_uid,
+            "name": file.filename,
+            "type": "Signed PFA",
+            "url": file_url,
+        }
+
+
+        response = self.api.make_request("POST", url, body)
+        if response.status_code == 200:
+            return response.json()
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+
+    async def get_application_files(self, application_id: str):
+        """
+        Get all files for an application.
+        
+        Parameters:
+        - application_uid: The UID of the application
+        
+        Returns:
+        - A list of files associated with the application
+        
+        Raises:
+        - HTTPException: If there's an error getting the files
+        """
+        from sqlalchemy import text
+        from fastapi import HTTPException
+        from app.utils.aws import generate_presigned_url
+        
+        # First, get the application ID from the application UID
+        query = """
+        SELECT id FROM applications
+        WHERE id = :id
+        """
+        
+        result = self.db.execute(text(query), {"id": application_id})
+        application = result.fetchone()
+        
+        if not application:
+            raise HTTPException(status_code=404, detail="Application not found")
+        
+        application_id = application[0]
+        
+        # Get all files for the application
+        query = """
+        SELECT * FROM application_files
+        WHERE application_id = :application_id
+        """
+        
+        result = self.db.execute(text(query), {"application_id": application_id})
+        files = result.mappings().fetchall()
+        
+        # Generate presigned URLs for each file
+        file_list = []
+        for file in files:
+            presigned_url = await generate_presigned_url(file.name)
+            
+            file_dto = {
+                "id": file.id,
+                "name": file.name,
+                "type": file.type,
+                "createdAt": file.created_at,
+                "url": presigned_url
+            }
+            
+            file_list.append(file_dto)
+        
+        return {"files": file_list}
+    
+    def update_insured_details_admin(self, insured_uid: str, insured_info: InsuredDTO):
+        """
+        Updates the details of an insured user in the application.
+        This method sends a PATCH request to update the application details for a specific insured user
+        identified by their unique identifier. The updated details are provided in the form of an
+        InsuredDTO object, which is converted to a dictionary before being sent in the request.
+        insured_info (InsuredDTO): An object containing the updated application details.
+        PassthroughException: Raised if the API request fails, containing the status code and
+                                response text from the API.
+        """
+        insured_info = insured_info.dict()
+        insured_info["addresses"]["risk_matches_business_address"] = True
+
+        response = self.api.make_request("PATCH", f"/applications/{insured_uid}", insured_info)
+
+        if response.status_code == 200:
+            data = response.json()
+            return data
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+            
+    async def update_file_type(self, file_id: int, file_type: str):
+        """
+        Updates the file type of an application file.
+        
+        Parameters:
+        - file_id: The ID of the file to update
+        - file_type: The new file type
+        
+        Returns:
+        - The updated file information
+        
+        Raises:
+        - HTTPException: If the file is not found or if there's an error updating the file
+        """
+        from sqlalchemy import text
+        from fastapi import HTTPException
+        from app.utils.aws import generate_presigned_url
+        
+        # First, check if the file exists
+        query = """
+        SELECT * FROM application_files
+        WHERE id = :file_id
+        """
+        
+        result = self.db.execute(text(query), {"file_id": file_id})
+        file = result.mappings().fetchone()
+        
+        if not file:
+            raise HTTPException(status_code=404, detail="File not found")
+        
+        # Update the file type
+        update_query = """
+        UPDATE application_files
+        SET type = :file_type
+        WHERE id = :file_id
+        """
+        
+        try:
+            self.db.execute(
+                text(update_query),
+                {
+                    "file_id": file_id,
+                    "file_type": file_type
+                }
+            )
+            self.db.commit()
+            
+            # Get the updated file information
+            select_query = """
+            SELECT * FROM application_files
+            WHERE id = :file_id
+            """
+            
+            result = self.db.execute(text(select_query), {"file_id": file_id})
+            updated_file = result.mappings().fetchone()
+            
+            if not updated_file:
+                raise HTTPException(status_code=404, detail="File not found after update")
+            
+            # Generate a presigned URL for the file
+            presigned_url = await generate_presigned_url(updated_file.name)
+            
+            # Return the updated file information
+            return {
+                "id": updated_file.id,
+                "name": updated_file.name,
+                "file_type": updated_file.type,
+                "created_at": updated_file.created_at,
+                "url": presigned_url
+            }
+            
+        except Exception as e:
+            self.db.rollback()
+            raise HTTPException(status_code=500, detail=f"Error updating file type: {str(e)}")

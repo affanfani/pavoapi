@@ -75,6 +75,7 @@ class ApplicationRequestDTO(BaseDTO):
     is_cancellation: Optional[bool] = False
     type: Optional[str] = "Commercial"
     insured: Optional[InsuredDTO] = None
+    confirmation_date: Optional[datetime] = None
     policies: list[PolicyDTO]
     custom_guid: Optional[str] = Field(default=None, alias="customGuid")
 
@@ -255,6 +256,7 @@ class AdminPaymentIdDTO(BaseDTO):
 
 
 class AdminFileIdDTO(BaseDTO):
+    id: Optional[int] = None
     name: str
     file_type: str
     created_at: datetime

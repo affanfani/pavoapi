@@ -119,12 +119,9 @@ email_body = """
 <tr>
 <td class="pad" style="padding-bottom:5px;padding-left:20px;padding-right:10px;padding-top:10px;">
 <div style="color:#101112;direction:ltr;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:400;letter-spacing:0px;line-height:120%;text-align:left;mso-line-height-alt:19.2px;">
-<p style="margin: 0; margin-bottom: 20px;">To our customer:</p>
-<p style="margin: 0; margin-bottom: 20px;">{agency_name} has submitted a request to finance your insurance policy premiums to our system. We require your direct approval and down payment to finalize the financing transaction.</p>
-<p style="margin: 0; margin-bottom: 20px;">A link to your premium finance agreement, containing all financing terms and conditions, is added below. Please review this document carefully.</p>
-<p style="margin: 0; margin-bottom: 20px;"><a href="{presigned_url}" rel="noopener" style="text-decoration: underline; color: #006269;" target="_blank">Review Finance Agreement</a></p>
-
-<p style="margin: 0;"><span style="word-break: break-word; color: #000000;">Once you have reviewed the finance agreement, please click the button below to approve this transaction.</span></p>
+<p style="margin: 0; margin-bottom: 20px;">Hi {insured_name}:</p>
+<p style="margin: 0; margin-bottom: 20px;">Please note that {agency_name} has submitted a request to finance your insurance policy premiums.</p>
+<p style="margin: 0; margin-bottom: 20px;">To view your loan details, including the financing terms and conditions, and to complete the required signature and down payment, please click the button below to access our customer portal.</p>
 </div>
 </td>
 </tr>
@@ -137,7 +134,7 @@ email_body = """
 <w:anchorlock/>
 <v:textbox inset="0px,0px,0px,0px">
 <center dir="false" style="color:#ffffff;font-family:Arial, sans-serif;font-size:16px">
-<![endif]--><a href="{payment_link}" style="background-color:#006269;border-bottom:0px solid transparent;border-left:0px solid transparent;border-radius:4px;border-right:0px solid transparent;border-top:0px solid transparent;color:#ffffff;display:inline-block;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:400;mso-border-alt:none;padding-bottom:5px;padding-top:5px;text-align:center;text-decoration:none;width:auto;word-break:keep-all;" target="_blank"><span style="word-break: break-word; padding-left: 20px; padding-right: 20px; font-size: 16px; display: inline-block; letter-spacing: normal;"><span style="word-break: break-word; line-height: 32px;">Agree & Proceed to Signature and Down payment</span></span></a><!--[if mso]></center></v:textbox></v:roundrect><![endif]--></div>
+<![endif]--><a href="{payment_link}" style="background-color:#006269;border-bottom:0px solid transparent;border-left:0px solid transparent;border-radius:4px;border-right:0px solid transparent;border-top:0px solid transparent;color:#ffffff;display:inline-block;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:400;mso-border-alt:none;padding-bottom:5px;padding-top:5px;text-align:center;text-decoration:none;width:auto;word-break:keep-all;" target="_blank"><span style="word-break: break-word; padding-left: 20px; padding-right: 20px; font-size: 16px; display: inline-block; letter-spacing: normal;"><span style="word-break: break-word; line-height: 32px;">Customer Portal</span></span></a><!--[if mso]></center></v:textbox></v:roundrect><![endif]--></div>
 </td>
 </tr>
 </table>
@@ -145,8 +142,8 @@ email_body = """
 <tr>
 <td class="pad" style="padding-bottom:10px;padding-left:20px;padding-right:10px;padding-top:25px;">
 <div style="color:#101112;direction:ltr;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:400;letter-spacing:0px;line-height:120%;text-align:left;mso-line-height-alt:19.2px;">
-<p style="margin: 0; margin-bottom: 20px;"><span style="word-break: break-word; color: #000000;">Failure to complete the signature and submit the down payment will delay the loan approval. </span><span style="word-break: break-word; color: #000000;">If you have any questions, please contact your insurance agent or </span><strong><a href="mailto:hello@pavoinsure.com" rel="noopener" style="text-decoration: underline; color: #006269;" target="_blank">hello@pavoinsure.com</a></strong></p>
-<p style="margin: 0;"><em><span style="word-break: break-word; color: #000000;">A reminder email will be sent with the first installment date and the option to set up recurring payments.</span></em><span style="word-break: break-word; color: #000000;"></span></p>
+<p style="margin: 0; margin-bottom: 20px;">Please be aware that failure to complete the signature and submit the down payment will delay the loan approval process. If you have any questions, please contact your insurance agent at {agent_email} or <a href="mailto:hello@pavoinsure.com" rel="noopener" style="text-decoration: underline; color: #006269;" target="_blank">hello@pavoinsure.com</a>.</p>
+<p style="margin: 0;"><em>A reminder email will be sent with the first installment date and the option to set up recurring payments.</em></p>
 </div>
 </td>
 </tr>
@@ -156,15 +153,6 @@ email_body = """
 <td class="pad" style="padding-bottom:10px;padding-left:15px;padding-right:10px;padding-top:15px;">
 <div style="color:#101112;direction:ltr;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:400;letter-spacing:0px;line-height:120%;text-align:left;mso-line-height-alt:19.2px;">
 <p style="margin: 0;">Thank you for your business!</p>
-</div>
-</td>
-</tr>
-</table>
-<table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-5" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
-<tr>
-<td class="pad" style="padding-bottom:10px;padding-left:20px;padding-right:10px;padding-top:20px;">
-<div style="color:#101112;direction:ltr;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:400;letter-spacing:0px;line-height:120%;text-align:left;mso-line-height-alt:19.2px;">
-<p style="margin: 0;">Sincerely,</p>
 </div>
 </td>
 </tr>
