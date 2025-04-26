@@ -23,7 +23,9 @@ from .v1.routes.admin import(
     agencies as admin_agencies,
     applications as admin_applications,
     intermediary as admin_intermediary,
-    carriers as admin_carriers
+    carriers as admin_carriers,
+    line_of_business as admin_line_of_business
+
 )
 
 from .v1.routes.claims import( 
@@ -68,6 +70,7 @@ router_v1_secured.include_router(admin_agencies.router, prefix="/admin/agencies"
 router_v1_secured.include_router(admin_applications.router, prefix="/admin/applications", tags=["applications", "admin"])
 router_v1_secured.include_router(admin_intermediary.router, prefix="/admin/intermediaries", tags=["intermediaries", "admin"])
 router_v1_secured.include_router(admin_carriers.router, prefix="/admin/carriers", tags=["carriers", "admin"])
+router_v1_secured.include_router(admin_line_of_business.router, prefix="/admin/lob", tags=["lob", "admin"])
 
 # Claim Routes
 # =============================================================================
