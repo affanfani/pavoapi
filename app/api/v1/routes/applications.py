@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 from app.utils.email import EmailQueue
 from app.templates.send_insured_link import email_body
 from app.core.middleware.oauth import oauth_middleware
-from app.utils.roles import AGENCY_ADMIN, AGENCY_MEMBER
 
 from app.db.database import session_scope, session_scope_phoenix
 
@@ -238,14 +237,6 @@ async def update_application_details(
     dict: A dictionary containing the updated application details.
     """
 
-    validate_roles(session_data)
     application_service = ApplicationService(db)
     return application_service.update_application_details(insured_uid, insured_info)
 
-def validate_roles(session_data: SimpleNamespace):
-    """
-    Validate the roles of the user in the session data.
-    """
-    roles = getattr(session_data, "roles", [])
-    if AGENCY_ADMIN not in roles and AGENCY_MEMBER not in roles:
-        raise UnauthorizedException(detail="Access denied, user must have both agency admin and agency member roles.")
