@@ -316,3 +316,13 @@ class AdminUpdateQuoteStatusDTO(BaseDTO):
 class AdminUpdateApplicationStatus(BaseDTO):
     application_id: Optional[int]
     status: str
+
+class ApplicationNoteCreateDTO(BaseDTO):
+    application_uid: str
+    text: str
+    broker_name: Optional[str] = None
+    deleted_at:  Optional[str] = None
+    deleted_by:  Optional[str] = None
+
+class DeleteNoteRequest(BaseDTO):
+    name: str  
