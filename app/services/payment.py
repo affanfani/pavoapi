@@ -99,7 +99,18 @@ class PaymentService:
         if response.status_code == 200:
             data = response.json()
             data['pfa_signed'] = True
+            agency_uid = data["agency"]["uid"]
+            agency_logo = (
+                db.query(Agency.logo_url)
+                .filter(Agency.agency_uid == agency_uid, Agency.deleted_at.is_(None))
+                .first()
+            )
+            if agency_logo and agency_logo.logo_url:
+                logo_url = await generate_presigned_url(agency_logo.logo_url)
+            else:
+                logo_url = None
 
+            data["agency"]["logo_url"] = logo_url
             quotes = data["payment_details"]["quotes_info"]
             for quote in quotes:
                 if quote["endorsementUid"] is None:
