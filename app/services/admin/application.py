@@ -1,4 +1,5 @@
 from sqlalchemy import text
+from datetime import datetime
 from sqlalchemy.orm import Session
 from app.utils.aws import generate_presigned_url, upload_to_s3
 from app.utils.exceptions import PassthroughException
@@ -353,15 +354,15 @@ class ApplicationService:
 
 
         # fetching the files of quote accepted
-        accepted_quote = (
+        accepted_quotes = (
             self.db.query(AcceptedQuote)
             .filter(AcceptedQuote.application_uid == applications[0].application_uid)
-            .first()
+            .all()
         )
 
         # Initialize file list
         file_list = []
-        if accepted_quote:
+        for accepted_quote in accepted_quotes:
             filename = f"FinanceAgreement_{accepted_quote.quote_uid}_signed.pdf"
             presigned_url = await generate_presigned_url(filename)
 
