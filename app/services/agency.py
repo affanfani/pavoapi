@@ -271,17 +271,25 @@ class AgencyService:
         if not agency:
             raise HTTPException(status_code=404, detail="Agency not found")
         
+        print(f"Agency: {agency.id}")
+        
         agency_user = self.db.query(AgencyUser).filter(AgencyUser.agency_id == agency.id).first()
         if not agency_user:
             raise HTTPException(status_code=404, detail="Agency user not found")
+        
+        print(f"Agency User: {agency_user.user_id}")
         
         agent = self.db.query(User).filter(User.id == agency_user.user_id).first()
         if not agent:
             raise HTTPException(status_code=404, detail="Agent not found")
         
+        print(f"Agent: {agent.email}")
+        
         signature = self.db.query(Signature).filter(Signature.email == agent.email).first()
         if not signature:
             raise HTTPException(status_code=404, detail="Signature not found")
+        
+        print(f"Signature: {signature.signature_file}")
         
         signature_file = signature.signature_file
         if not signature_file:
