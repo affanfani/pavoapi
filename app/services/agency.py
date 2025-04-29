@@ -265,6 +265,8 @@ class AgencyService:
             raise PassthroughException(response.status_code, response.text)
 
     async def generate_signup_pdf(self, agency_uid: str):
+        print(f"Generating PDF for Agency UID: {agency_uid}")
+        
         agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
         if not agency:
             raise HTTPException(status_code=404, detail="Agency not found")
@@ -293,6 +295,9 @@ class AgencyService:
         input_pdf_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
         output_pdf_path = f'/tmp/{agency_uid}_new_agency.pdf'
 
+        print(f"Input PDF URL: {input_pdf_url}")
+        print(f"Output PDF Path: {output_pdf_path}")
+
         # Needs to be more dynamic TODO 
         pdf_form_inputs = {
             "Text5": agency.name,
@@ -316,6 +321,10 @@ class AgencyService:
         image_data = {
             "Text19": signature_image
         }
+
+        print(f"PDF Form Inputs: {pdf_form_inputs}")
+        print(f"Image Data: {image_data}")
+
         pdf_filler = PDFFormFiller()
         pdf_filler.process_pdf(input_pdf_url, output_pdf_path, pdf_form_inputs, image_data)
         
