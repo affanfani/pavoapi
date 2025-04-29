@@ -273,7 +273,7 @@ class AgencyService:
         
         print(f"Agency: {agency.id}")
         
-        agency_user = self.db.query(AgencyUser).filter(AgencyUser.agency_id == agency.id).first()
+        agency_user = self.db.query(AgencyUser).filter(AgencyUser.agency_id == agency.id).order_by(AgencyUser.created_at.asc()).first()
         if not agency_user:
             raise HTTPException(status_code=404, detail="Agency user not found")
         
