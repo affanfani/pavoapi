@@ -24,6 +24,16 @@ async def create_agency(
 
     return response
 
+@router.post("/{agency_uid}/generate_signup_file")
+async def generate_signup_file(
+    agency_uid: str,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    agencyService = AgencyService(db)
+    agencyService.generate_signup_pdf(agency_uid)
+
+    return Response(status_code=200)
 
 @router.post("/users")
 async def create_user(

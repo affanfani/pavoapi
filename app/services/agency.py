@@ -10,7 +10,7 @@ from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
 from app.utils.pdf_form_filler import PDFFormFiller
-from app.utils.aws import generate_presigned_url
+from app.utils.aws import generate_presigned_url, get_from_s3
 from app.services.file import FileService
 from app.utils.validate_file import validate_file_content
 from app.utils.roles import (ADMIN, AGENCY_ADMIN, AGENCY_MEMBER)
@@ -264,6 +264,63 @@ class AgencyService:
             print(f"Failed to Create Agency. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
+    async def generate_signup_pdf(self, agency_uid: str):
+        agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
+        if not agency:
+            raise HTTPException(status_code=404, detail="Agency not found")
+        
+        agency_user = self.db.query(AgencyUser).filter(AgencyUser.agency_id == agency.id).first()
+        if not agency_user:
+            raise HTTPException(status_code=404, detail="Agency user not found")
+        
+        agent = self.db.query(User).filter(User.id == agency_user.user_id).first()
+        if not agent:
+            raise HTTPException(status_code=404, detail="Agent not found")
+        
+        signature = self.db.query(Signature).filter(Signature.email == agent.email).first()
+        if not signature:
+            raise HTTPException(status_code=404, detail="Signature not found")
+        
+        signature_file = signature.signature_file
+        if not signature_file:
+            raise HTTPException(status_code=404, detail="Signature file not found")
+        
+        # get signature file from S3 to merge onto pdf
+        signature_image = await get_from_s3(signature_file)
+        if signature_image.status_code != 200:
+            raise HTTPException(status_code=404, detail="Signature image not found")
+        
+        input_pdf_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
+        output_pdf_path = f'/tmp/{agency_uid}_new_agency.pdf'
+
+        # Needs to be more dynamic TODO 
+        pdf_form_inputs = {
+            "Text5": agency.name,
+            "Text4": agency.license_number,
+            "Text6": agency.address,
+            "Text7": agency.city,
+            "Text8": agency.state,
+            "Text9": agency.zip,
+            "Text1": agent.name,
+            "Text3": agency.phone,
+            "Text2": agent.email,
+            "Text10": str(agency.years_in_business),
+            "Text11": str(agency.employees),
+            "Text12": str(agency.annual_volume),
+            "Text13": str(agency.annual_premiums),
+            "Text14": str(agency.broker_addon_points),
+            "Text15": str(agency.finance_broker_fees),
+            "Date15_af_date": str(datetime.today().date()),
+            "Check Box20": "1",
+        }
+        image_data = {
+            "Text19": signature_image
+        }
+        pdf_filler = PDFFormFiller()
+        pdf_filler.process_pdf(input_pdf_url, output_pdf_path, pdf_form_inputs, image_data)
+        
+        return output_pdf_path
+    
     def create_user(self, invites):
         agency = self.db.query(Agency).filter_by(agency_uid=invites.agencyUid).first()
         print(f"Agency ID: {agency.id}")
