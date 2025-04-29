@@ -31,7 +31,7 @@ async def generate_signup_file(
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     agencyService = AgencyService(db)
-    agencyService.generate_signup_pdf(agency_uid)
+    await agencyService.generate_signup_pdf(agency_uid)
 
     return Response(status_code=200)
 
