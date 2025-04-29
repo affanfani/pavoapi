@@ -55,9 +55,15 @@ async def check_session(
         userDTO.userId = user.id
         
         isApproved = False
+
         for agency_user in user.agency_users:
             agency = agency_user.agency
-            isApproved = True if agency_user.deleted_at is None else False
+
+            agency_approved = True if agency.approved == 1 else False
+
+            if agency_approved:
+                isApproved = True if agency_user.deleted_at is None else False
+            
             userDTO.agencyUid = agency.agency_uid
         
         isAdmin = False

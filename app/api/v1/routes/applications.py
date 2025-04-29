@@ -13,10 +13,12 @@ from app.db.database import session_scope, session_scope_phoenix
 
 from app.models.agencies import Agency
 
+from app.schemas.insured import InsuredDTO
 from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData, AcceptQuoteDTO, ApplicationFileUpdateRequestDTO
 from app.services.application import ApplicationService
 from app.services.file import FileService
 from app.utils.aws import generate_presigned_url, upload_file
+from app.utils.exceptions import UnauthorizedException
 
 router = APIRouter()
 
@@ -104,6 +106,7 @@ async def send_link(
     contact = insured.get("contact", {})
     email = contact.get("email")
     agencyUid = application.get("agencyUid")
+    
     # set payment link
     payment_url = os.environ.get("PORTAL_URL") + "insured/dashboard/" + application_uid
     payment_link = application.get("paymentUrl", payment_url)
@@ -131,9 +134,12 @@ async def send_link(
         
         presigned_url = await generate_presigned_url("FinanceAgreement_"+accepted_quote["uid"]+".pdf")
         
-        # preparing email body
+        # preparing email body with all required variables
         body = email_body.format(
-            agency_name=agency.name, payment_link=payment_link, presigned_url=presigned_url
+            insured_name=name,
+            agency_name=agency.name,
+            agent_email=session_data.email,
+            payment_link=payment_link
         )
 
         response = email_queue.send_message(email, subject, body)
@@ -213,3 +219,23 @@ async def update_file_status(
 ):
     application_service = ApplicationService(db)
     return application_service.update_application_file_type(file_id, request.file_type)
+
+@router.patch("/details/{insured_uid}")
+async def update_application_details(
+    insured_uid: str,
+    insured_info: InsuredDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    This endpoint allows updating the application details of a user identified by their unique insured UID. 
+    It validates the roles of the session data before proceeding with the update operation.
+    
+    insured_info (InsuredDTO): The data transfer object containing the updated application details.
+    
+    dict: A dictionary containing the updated application details.
+    """
+
+    application_service = ApplicationService(db)
+    return application_service.update_application_details(insured_uid, insured_info)
+

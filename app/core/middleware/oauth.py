@@ -69,6 +69,7 @@ class OAuthMiddleware:
                 else:
                     auth_token = {
                         "token": user_token.token,
+                        "user_id": user_token.user_id,
                         "expires_at": user_token.expires_at,
                         "email": user_token.user.email,
                     }

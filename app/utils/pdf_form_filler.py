@@ -100,6 +100,9 @@ class PDFFormFiller:
                 else:
                     fontsize_to_use = 12  
                     fontname_to_use = "helv"
+                    # make the text data to get fit as the text is too long
+                    if field_name == "Text14":
+                        fontsize_to_use = 10
                     
                     # Insert text into the field's bounding box
                     page.insert_textbox(

@@ -187,6 +187,8 @@ class AgencyService:
                 "Text11": str(agency.employees),
                 "Text12": str(agency.annualVolume),
                 "Text13": str(agency.annualPremium),
+                "Text14": str(agency.brokerAddOnPoints),
+                "Text15": str(agency.financeBrokerFees),
                 "Date15_af_date": str(datetime.today().date()),
                 "Check Box20": "1",
             }

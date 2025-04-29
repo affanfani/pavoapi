@@ -14,7 +14,8 @@ from .v1.routes import (
     carrier,
     ledger,
     line_of_business,
-    unsubscribe_mail
+    unsubscribe_mail,
+    endorsements
 )
 
 from .v1.routes.admin import( 
@@ -23,7 +24,8 @@ from .v1.routes.admin import(
     agencies as admin_agencies,
     applications as admin_applications,
     intermediary as admin_intermediary,
-    carriers as admin_carriers
+    carriers as admin_carriers,
+    payments as admin_payments
 )
 
 from .v1.routes.claims import( 
@@ -50,6 +52,7 @@ router_v1_secured.include_router(line_of_business.router,prefix="/lob",tags=["lo
 
 #router_v1_secured.include_router(files.router, prefix="/files", tags=["files"])
 #router_v1_secured.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
+router_v1_secured.include_router(endorsements.router, prefix="/endorsements", tags=["endorsements"])
 
 # Below routes are publicly accessible without OAuth Bearer Token authentication
 # =============================================================================
@@ -66,6 +69,7 @@ router_v1_public.include_router(admin_auth.router, prefix="/admin", tags=["admin
 router_v1_secured.include_router(admin_session.router, prefix="/admin/session", tags=["session", "admin"])
 router_v1_secured.include_router(admin_agencies.router, prefix="/admin/agencies", tags=["agencies", "admin"])
 router_v1_secured.include_router(admin_applications.router, prefix="/admin/applications", tags=["applications", "admin"])
+router_v1_secured.include_router(admin_payments.router, prefix="/admin/payments", tags=["payments", "admin"])
 router_v1_secured.include_router(admin_intermediary.router, prefix="/admin/intermediaries", tags=["intermediaries", "admin"])
 router_v1_secured.include_router(admin_carriers.router, prefix="/admin/carriers", tags=["carriers", "admin"])
 

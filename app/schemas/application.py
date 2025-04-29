@@ -77,6 +77,7 @@ class ApplicationRequestDTO(BaseDTO):
     insured: Optional[InsuredDTO] = None
     agency_data: Optional[dict] = Field(default=None, alias="agencyData")
     created_by: Optional[int] = Field(default=None, alias="createdBy")
+    confirmation_date: Optional[datetime] = None
     policies: list[PolicyDTO]
     custom_guid: Optional[str] = Field(default=None, alias="customGuid")
 
@@ -257,11 +258,33 @@ class AdminPaymentIdDTO(BaseDTO):
 
 
 class AdminFileIdDTO(BaseDTO):
+    id: Optional[int] = None
     name: str
     file_type: str
     created_at: datetime
     url: Optional[str]
 
+class AdminEndorsementIdDTO(BaseDTO):
+    endorsement_uid: str
+    policy_uid: Optional[str]  
+    effective_date: Optional[datetime]
+    premium: Optional[float]
+    created_at: Optional[datetime]
+    updated_at: Optional[datetime]
+    fees: List[AdminFeeDTO]
+
+
+    expiration_date: Optional[datetime]
+    minimum_earned_percent: Optional[float]
+    days_to_cancel: Optional[int]
+    auditable_policy: Optional[bool]
+    has_filings: Optional[bool]
+    has_short_rate_terms: Optional[bool]
+
+
+    carrier_name: Optional[str]
+    line_of_business_name: Optional[str]
+    intermediary_name: Optional[str]
 
 class AdminApplicationDTO(BaseDTO):
     id: int
@@ -284,6 +307,7 @@ class AdminApplicationDTO(BaseDTO):
     status_updated_at: Optional[datetime]
     insured: AdminInsuredIdDTO
     policies: List[AdminPolicyIdDTO]
+    endorsements: List[AdminEndorsementIdDTO]
     quotes: List[AdminQuoteIdDTO]
     file: Optional[list[AdminFileIdDTO]]
     payments: Optional[AdminPaymentIdDTO] = None
