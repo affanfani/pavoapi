@@ -30,7 +30,6 @@ async def create_application(
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
-
     response = applicationService.create(application, session_data)
 
     return response
