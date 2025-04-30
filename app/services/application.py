@@ -129,6 +129,8 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
+            dp_collected = None
+            
             quote_uid = (
                 self.db.query(AcceptedQuote.quote_uid)
                 .filter(
