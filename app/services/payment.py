@@ -129,7 +129,15 @@ class PaymentService:
                     data["pfa_url"] = quote["pfa"]
                     break
 
-            dp_collected = db.query(AcceptedQuote.dp_collected).filter(AcceptedQuote.application_uid == self.application_uid ).scalar()
+            dp_collected = (
+                db.query(AcceptedQuote.dp_collected)
+                .filter(
+                    AcceptedQuote.application_uid == self.application_uid,
+                    AcceptedQuote.deleted_at == None
+                )
+                .order_by(AcceptedQuote.created_at.desc())
+                .scalar()
+            )
             if dp_collected is None:
                 dp_collected = 0
             data["dp_collected"] = dp_collected
