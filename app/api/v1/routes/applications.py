@@ -24,44 +24,6 @@ from app.utils.exceptions import UnauthorizedException
 
 router = APIRouter()
 
-@router.post("/notes")
-async def post_application_note(
-    note_data: ApplicationNoteCreateDTO,  
-    db: Session = Depends(session_scope),
-    session_data: SimpleNamespace = Depends(oauth_middleware),
-):
-    application_service = ApplicationService(db)
-    
-    
-    response = await application_service.create_application_note(note_data,session_data.email,session_data.roles)
-    
-    
-    return response
-
-@router.get("/notes/{application_uid}")
-async def get_application_notes(
-    application_uid: str,
-    db: Session = Depends(session_scope),
-    session_data: SimpleNamespace = Depends(oauth_middleware),
-):
-    application_service = ApplicationService(db)
-
-    notes = await application_service.get_application_notes(application_uid)
-
-    return {"notes": notes}
-
-@router.delete("/notes/{note_id}")
-async def delete_application_note(
-    note_id: int, 
-    db: Session = Depends(session_scope),
-    session_data: SimpleNamespace = Depends(oauth_middleware),
-):
-    application_service = ApplicationService(db)
-    
-    await application_service.delete_application_note(note_id, session_data.email)
-
-    return {"message": "Note deleted successfully"}
-
 
 
 @router.post("")
@@ -261,6 +223,43 @@ async def update_file_status(
 ):
     application_service = ApplicationService(db)
     return application_service.update_application_file_type(file_id, request.file_type)
+
+# application_notes related 
+@router.post("/notes")
+async def post_application_note(
+    note_data: ApplicationNoteCreateDTO,  
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    application_service = ApplicationService(db)
+    new_note = await application_service.create_application_note(note_data,session_data.email,session_data.roles)
+    
+    return {"new_note": new_note}
+
+@router.get("/{application_uid}/notes")
+async def get_application_notes(
+    application_uid: str,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    application_service = ApplicationService(db)
+
+    notes = await application_service.get_application_notes(application_uid)
+
+    return {"notes": notes}
+
+@router.delete("/notes/{note_id}")
+async def delete_application_note(
+    note_id: int, 
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    application_service = ApplicationService(db)
+    
+    await application_service.delete_application_note(note_id, session_data.email,session_data.roles)
+
+    return {"message": "Note deleted successfully"}
+
 
 @router.patch("/details/{insured_uid}")
 async def update_application_details(
