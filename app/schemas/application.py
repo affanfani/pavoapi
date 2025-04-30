@@ -18,6 +18,7 @@ class SendQuotesData(BaseDTO):
 class AcceptQuoteDTO(BaseDTO):
     application_status: str
     pfa_signed: bool = False
+    dp_collected: bool = False
 
 
 class InsuredDTO(BaseDTO):
@@ -99,6 +100,9 @@ class EndorsementRequestDTO(BaseDTO):
 class ApplicationFileUpdateRequestDTO(BaseDTO):
     file_type: str
 
+class UpdateStatusDTO(BaseDTO):
+    applicationUid: str
+    applicationStatus: str
 
 # RESPONSE SCHEMAS
 # ===================================================================================================

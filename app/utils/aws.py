@@ -49,6 +49,8 @@ def upload_file(file_path):
     return f"Successfully uploaded {file_name} to {BUCKET_NAME}."
 
 def download_from_s3(file_name):
+    print(f"Downloading {file_name} from {BUCKET_NAME} to {LOCAL_FILE_PATH}")
+    
     local_file = os.path.join(LOCAL_FILE_PATH, file_name)
     try:
         s3.download_file(BUCKET_NAME, file_name, local_file)
