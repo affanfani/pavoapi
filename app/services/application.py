@@ -5,15 +5,18 @@ from PIL import Image
 from decimal import Decimal
 
 
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.users import User
 from app.schemas.insured import InsuredDTO
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO, ApplicationNoteCreateDTO,DeleteNoteRequest
 
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
+from app.models.users import User
+from app.models.agencies import Agency
 
 from app.services.auth import AuthService
 
@@ -32,7 +35,7 @@ class ApplicationService:
     # ==============================================================================
     # Create an application
     # ==============================================================================
-    
+
     def create(self, application: ApplicationRequestDTO, session_data):
 
         application_uid = application.uid if application.is_endorsement == True else None
@@ -942,6 +945,66 @@ class ApplicationService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
+    # ==============================================================================
+    # application notes service
+    # ==============================================================================    
+
+    def get_user_by_email(self, email: str):
+        return self.db.query(User).filter(User.email == email).first()      
+
+    async def create_application_note(self, note_data: ApplicationNoteCreateDTO, email: str, roles: list):
+        user = self.get_user_by_email(email)
+
+        if 1 in roles:
+            name = "Customer Service"
+        else:
+            name = user.name
+        
+        agency = (
+            self.db.query(Agency)
+            .filter(Agency.agency_uid == note_data.agency_uid)
+            .first()
+        )
+
+        agency_name = agency.name if agency else None
+
+        body_data = {
+            "application_uid": note_data.application_uid,
+            "text": note_data.text,
+            "name": name,
+            "agency_name":  agency_name,
+
+        }
+        response = self.api.make_request("POST", "/applications/notes", body_data)
+
+        if response.status_code in [200, 204]:
+            return response.json() 
+        else:
+            raise PassthroughException(response.status_code, response.text)
+
+
+    async def get_application_notes(self, application_uid: str):
+        response = self.api.make_request("GET", f"/applications/{application_uid}/notes")
+
+        if response.status_code == 200:
+            return response.json() 
+        else:
+            raise PassthroughException(response.status_code, response.text)
+        
+
+    async def delete_application_note(self, note_id: int, email:str, roles: list ):
+        user = self.get_user_by_email(email)
+        
+        if 1 in roles:
+            name = "Customer Service"
+        else:
+            name = user.name
+
+        body_data = {"name": name}
+
+        response = self.api.make_request("DELETE", f"/applications/notes/{note_id}", body_data )
+        return
+
 
 def get_policy_by_lob(policies, lob_uid):
         
@@ -958,4 +1021,4 @@ def download_file(url, save_path):
             for chunk in r.iter_content(chunk_size=8192):
                 f.write(chunk)
 
-        
+      
