@@ -2,16 +2,18 @@ from fastapi import APIRouter, Depends, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from types import SimpleNamespace
 from app.services.admin.application import ApplicationService
+from app.services.application import ApplicationService as PortalApplication
 from app.core.middleware.oauth import oauth_middleware
 from app.utils.exceptions import UnauthorizedException
 from app.utils.roles import ADMIN
-from app.db.database import session_scope_phoenix
+from app.db.database import session_scope_phoenix,session_scope
 from app.schemas.application import (
     AdminUpdateApplication,
     AdminUpdateQuoteStatusDTO,
     AdminUpdateApplicationStatus,
     AdminApplicationDTO,
-    ApplicationFileUpdateRequestDTO
+    ApplicationFileUpdateRequestDTO,
+   ApplicationNoteCreateDTO
 )
 from app.schemas.insured import InsuredDTO
 
@@ -203,6 +205,41 @@ async def update_file_type(
     application_service = ApplicationService(db)
     return await application_service.update_file_type(file_id, file_data.file_type)
 
+# application_notes related 
+@router.post("/notes")
+async def post_application_note(
+    note_data: ApplicationNoteCreateDTO,  
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    application_service = PortalApplication(db)
+    new_note = await application_service.create_application_note(note_data,session_data.email,session_data.roles)
+    
+    return {"new_note": new_note}
+
+@router.get("/{application_uid}/notes")
+async def get_application_notes(
+    application_uid: str,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    application_service = PortalApplication(db)
+
+    notes = await application_service.get_application_notes(application_uid)
+
+    return {"notes": notes}
+
+@router.delete("/notes/{note_id}")
+async def delete_application_note(
+    note_id: int, 
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    application_service = PortalApplication(db)
+    
+    await application_service.delete_application_note(note_id, session_data.email,session_data.roles)
+
+    return {"message": "Note deleted successfully"}
 
 def validate_roles(session_data: SimpleNamespace):
     """

@@ -320,6 +320,7 @@ class AdminUpdateApplicationStatus(BaseDTO):
 class ApplicationNoteCreateDTO(BaseDTO):
     application_uid: str
     text: str
+    is_admin: Optional [bool] = None
     agency_uid:  Optional[str] = None
     broker_name: Optional[str] = None
     deleted_at:  Optional[str] = None
