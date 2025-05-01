@@ -5,15 +5,18 @@ from PIL import Image
 from decimal import Decimal
 
 
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.users import User
 from app.schemas.insured import InsuredDTO
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO, ApplicationNoteCreateDTO,DeleteNoteRequest
 
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
+from app.models.users import User
+from app.models.agencies import Agency
 
 from app.services.auth import AuthService
 
@@ -21,6 +24,7 @@ from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
+from app.models.accepted_quotes import AcceptedQuote
 
 class ApplicationService:
     
@@ -31,33 +35,28 @@ class ApplicationService:
     # ==============================================================================
     # Create an application
     # ==============================================================================
-    
+
     def create(self, application: ApplicationRequestDTO, session_data):
 
         application_uid = application.uid if application.is_endorsement == True else None
 
-        recordData = {
-            "applicationUID": "", 
-            "response": ""
-        }
-
         body_data = self.create_application_body_data(application, application_uid)
+
         body_data["broker_email"] = session_data.email
-        body_data_json = json.dumps(body_data)
-        recordData["application"] = body_data_json
-        recordData["broker_email"] = session_data.email
-        recordData["custom_guid"] = ""
-
         body_data["customGuid"] = ""
+        body_data["created_by"] = application.created_by
 
-        # Make the POST request
+        if application.agency_data:
+            body_data.update({
+                "broker_email": application.agency_data["agentInfo"]["agent_email"],
+                "agencyUid": application.agency_data["agencyInfo"]["agency_uid"]
+            })
+
+
         response = self.api.make_request("POST", "/applications", body_data)
 
         if response.status_code == 200:
             data = response.json()
-
-            recordData["applicationUID"] = data["uid"]
-            recordData["response"] = response.text
             
             slack_util = Slack()
             slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
@@ -134,15 +133,21 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
-            quote_uid = self.db.query(AcceptedQuote.quote_uid).filter(AcceptedQuote.application_uid == application_uid).first()
+            quote_uid = self.db.query(AcceptedQuote.quote_uid).filter(AcceptedQuote.application_uid == application_uid).order_by(AcceptedQuote.created_at.asc()).first()
             if quote_uid:
                 pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
             else:
                 pfa_signed = None
             data = response.json()
 
+            dp_collected = self.db.query(AcceptedQuote.dp_collected).filter(AcceptedQuote.application_uid == application_uid, AcceptedQuote.quote_uid == quote_uid).scalar()
+
+            if dp_collected is None:
+                dp_collected = 0
+
             response_data = self.modify_application_response(data)
             response_data["pfa_signed"] = pfa_signed
+            response_data["dp_collected"] = dp_collected
 
             return response_data
         else:
@@ -179,6 +184,7 @@ class ApplicationService:
 
         body_data = {
             "application_status": accepted_quote.application_status,
+            "dp_collected": accepted_quote.dp_collected
         }
 
         # Make the GET request
@@ -226,8 +232,13 @@ class ApplicationService:
                 "application_uid": application_uid,
                 "quote_uid": quote_uid,
                 "broker_signature_id": signature.id,
-                "pfa_signed": accepted_quote.pfa_signed
+                "pfa_signed": accepted_quote.pfa_signed,
+                "dp_collected": accepted_quote.dp_collected,
             }
+
+            if accepted_quote_data["pfa_signed"] == 1:
+                accepted_quote_data["date_pfa_signed"] = datetime.now()
+
 
             accepted_quote = AcceptedQuote(**accepted_quote_data)
             self.db.add(accepted_quote)
@@ -256,6 +267,29 @@ class ApplicationService:
             raise PassthroughException(response.status_code, response.text)
     
     # ==============================================================================
+    # Update Applcation Status
+    # ==============================================================================
+
+
+    def update_application_status(self, application_uid: str, status: str):
+        url = "/applications/update_status/"
+
+        body_data = {
+            "uid": application_uid,
+            "status":status
+        }
+        
+        # Make the GET request
+        response = self.api.make_request("PATCH", url, body_data)
+
+        print(f"Response: {response.status_code}")
+        if response.status_code == 204:
+          
+            return response
+        else:
+            print(f"Failed to update the  data Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+    # ==============================================================================
     # Get all applications for an Agency
     # ==============================================================================
     
@@ -272,7 +306,7 @@ class ApplicationService:
         if provider != "":
             filters["provider"] = provider
 
-        auth_service = AuthService()
+        auth_service = AuthService(db=self.db)
         if session_data.email == "hello@pavoinsure.com" or auth_service.is_admin(session_data.email) == False:
             filters["broker_email"] = session_data.email
 
@@ -295,6 +329,7 @@ class ApplicationService:
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+        
 
     # ==============================================================================
     # Get all files for an Application
@@ -854,6 +889,36 @@ class ApplicationService:
         else:
             day_suffix = ["st", "nd", "rd"][day % 10 - 1]
         return day_suffix
+    
+
+
+    def update_application_details(self, insured_uid: str, insured_info: InsuredDTO):
+        """
+        Updates the details of an application for a specific insured user.
+
+        Args:
+            insured_uid (str): The unique identifier of the insured user.
+            insured_info (ApplicationRequestDTO): An object containing the updated application details.
+
+        Returns:
+            dict: The updated application data if the request is successful.
+
+        Raises:
+            PassthroughException: If the API request fails, an exception is raised with the status code
+                                  and response text from the API.
+        """
+
+        insured_info = insured_info.dict()
+        insured_info["addresses"]["risk_matches_business_address"] = True
+
+        response = self.api.make_request("PATCH", f"/applications/{insured_uid}", insured_info)
+
+        if response.status_code == 200:
+            data = response.json()
+            return data
+        else:
+            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
 
     def update_application_details(self, insured_uid: str, insured_info: InsuredDTO):
         """
@@ -880,6 +945,66 @@ class ApplicationService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
+    # ==============================================================================
+    # application notes service
+    # ==============================================================================    
+
+    def get_user_by_email(self, email: str):
+        return self.db.query(User).filter(User.email == email).first()      
+
+    async def create_application_note(self, note_data: ApplicationNoteCreateDTO, email: str, roles: list):
+        user = self.get_user_by_email(email)
+
+        if 1 in roles:
+            name = "Customer Service"
+        else:
+            name = user.name
+        
+        agency = (
+            self.db.query(Agency)
+            .filter(Agency.agency_uid == note_data.agency_uid)
+            .first()
+        )
+
+        agency_name = agency.name if agency else None
+
+        body_data = {
+            "application_uid": note_data.application_uid,
+            "text": note_data.text,
+            "name": name,
+            "agency_name":  agency_name,
+
+        }
+        response = self.api.make_request("POST", "/applications/notes", body_data)
+
+        if response.status_code in [200, 204]:
+            return response.json() 
+        else:
+            raise PassthroughException(response.status_code, response.text)
+
+
+    async def get_application_notes(self, application_uid: str):
+        response = self.api.make_request("GET", f"/applications/{application_uid}/notes")
+
+        if response.status_code == 200:
+            return response.json() 
+        else:
+            raise PassthroughException(response.status_code, response.text)
+        
+
+    async def delete_application_note(self, note_id: int, email:str, roles: list ):
+        user = self.get_user_by_email(email)
+        
+        if 1 in roles:
+            name = "Customer Service"
+        else:
+            name = user.name
+
+        body_data = {"name": name}
+
+        response = self.api.make_request("DELETE", f"/applications/notes/{note_id}", body_data )
+        return
+
 
 def get_policy_by_lob(policies, lob_uid):
         
@@ -896,4 +1021,4 @@ def download_file(url, save_path):
             for chunk in r.iter_content(chunk_size=8192):
                 f.write(chunk)
 
-        
+      

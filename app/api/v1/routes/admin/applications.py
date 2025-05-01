@@ -10,7 +10,8 @@ from app.schemas.application import (
     AdminUpdateApplication,
     AdminUpdateQuoteStatusDTO,
     AdminUpdateApplicationStatus,
-    AdminApplicationDTO
+    AdminApplicationDTO,
+    ApplicationFileUpdateRequestDTO
 )
 from app.schemas.insured import InsuredDTO
 
@@ -112,6 +113,47 @@ async def update_application_status(
         application_status.application_id, application_status.status
     )
 
+@router.patch("/details/{insured_uid}")
+async def update_application_details(
+    insured_uid: str,
+    insured_info: InsuredDTO,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    This endpoint allows an admin to update the details of an insured user's application. 
+    The operation requires the user to have the appropriate roles, which are validated 
+    through the session data.
+
+    insured_uid (str): The unique identifier of the insured user whose application 
+        details are to be updated.
+    insured_info (InsuredDTO): The data transfer object containing the updated 
+        application details.
+    db (Session): The database session dependency, used to interact with the database.
+    session_data (SimpleNamespace): The session data obtained from the OAuth middleware, 
+        used to validate user roles.
+
+    dict: A dictionary containing the updated application details.
+
+    HTTPException: Raised if the user does not have the required roles or if the 
+        update operation fails.
+    """
+
+    validate_roles(session_data)
+    application_service = ApplicationService(db)
+    return application_service.update_insured_details_admin(insured_uid, insured_info)
+
+
+
+def validate_roles(session_data: SimpleNamespace):
+    """
+    Validate the roles of the user in the session data.
+    """
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")
+
+
 @router.post("/files")
 async def upload_file(
     application_id: str = Form(...),
@@ -157,6 +199,50 @@ async def update_application_details(
     application_service = ApplicationService(db)
     return application_service.update_insured_details_admin(insured_uid, insured_info)
 
+
+
+@router.get("/{application_uid}/files")
+async def get_application_files(
+    application_uid: str,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Get all files for an application.
+    
+    Parameters:
+    - application_uid: The UID of the application
+    
+    Returns:
+    - A list of files associated with the application
+    """
+    validate_roles(session_data)
+    
+    application_service = ApplicationService(db)
+    return await application_service.get_application_files(application_uid)
+
+
+@router.patch("/files/{file_id}")
+async def update_file_type(
+    file_id: int,
+    file_data: ApplicationFileUpdateRequestDTO,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Update the file type of an application file.
+    
+    Parameters:
+    - file_id: The ID of the file to update
+    - file_data: The data to update, containing the new file_type
+    
+    Returns:
+    - The updated file information
+    """
+    validate_roles(session_data)
+    
+    application_service = ApplicationService(db)
+    return await application_service.update_file_type(file_id, file_data.file_type)
 
 
 def validate_roles(session_data: SimpleNamespace):

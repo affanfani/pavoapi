@@ -25,6 +25,7 @@ from app.models.agency_users import AgencyUser
 from app.templates.invite_user import email_body as invite_user_email_body
 from app.templates.new_agency import email_body as new_agency_email_body
 from app.templates.send_attachments import generate_email_body
+from app.db.queries.agency import GET_AGENCY_USERS
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -186,6 +187,8 @@ class AgencyService:
                 "Text11": str(agency.employees),
                 "Text12": str(agency.annualVolume),
                 "Text13": str(agency.annualPremium),
+                "Text14": str(agency.brokerAddOnPoints),
+                "Text15": str(agency.financeBrokerFees),
                 "Date15_af_date": str(datetime.today().date()),
                 "Check Box20": "1",
             }
@@ -425,6 +428,49 @@ class AgencyService:
             raise HTTPException(status_code=500, detail="Failed to generate presigned URL")
 
         return file_url
+    
+    async def all_agencies_with_agents(self):
+        """
+        Retrieves all agencies along with their associated agents.
+
+        This asynchronous method queries the database to fetch information about
+        agencies and their agents. It organizes the data into a structured format
+        where each agency contains a list of its agents.
+
+        Returns:
+            list: A list of dictionaries, where each dictionary represents an agency
+            with the following structure:
+                - id (int): The ID of the agency.
+                - agency_uid (str): The unique identifier of the agency.
+                - name (str): The name of the agency.
+                - agents (list): A list of dictionaries, each representing an agent
+                  with the following keys:
+                    - name (str): The name of the agent.
+                    - email (str): The email address of the agent.
+        """
+
+
+        result = self.db.execute(
+            text(GET_AGENCY_USERS)
+        )
+        agencies_info = result.mappings().fetchall()
+
+        agencies = {}
+        for item in agencies_info:
+            uid = item['agency_uid']
+            if uid not in agencies:
+                agencies[uid] = {
+                    "id": item['agency_id'],
+                    "agency_uid": uid,
+                    "name": item['agency_name'],
+                    "agents": []
+                }
+            agencies[uid]["agents"].append({
+                "name": item['agent_name'],
+                "email": item['agent_email']
+            })
+
+        return list(agencies.values())
 
     
     def seed_agencies(self):

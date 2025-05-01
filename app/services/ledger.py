@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 # from app.models import AcceptedQuote  
 from app.models.agencies import Agency
 from app.models.payments import Payment
+from app.models.accepted_quotes import AcceptedQuote
 from app.utils.exceptions import PassthroughException
 
 from app.utils.pavo_api import PavoAPI
@@ -37,9 +38,24 @@ class LedgerService:
 
             # Merge broker names back into the data
             print(broker_names)
+            
+            # get all accepted quotes
+            accepted_quotes = self.db.query(AcceptedQuote).all()
+        
+            # Creating a dictionary for O(1) lookup
+            quotes_dict = {quote.application_uid: quote.date_pfa_signed for quote in accepted_quotes}
+
             for item in data: 
+
+                item['date_pfa_signed'] = quotes_dict.get(item['application_id']) 
+                item['date_pfa_signed'] = item.get('date_pfa_signed').strftime("%Y-%m-%d %H:%M:%S") if item.get('date_pfa_signed') else None
                 item['status'] = 'Approved'
-                item['transaction_type'] = 'New Business'
+                
+                if item.get('endorsement_uid') is None:
+                     item['endorsement_uid'] = 'New Business'
+                else:
+                    item['endorsement_uid'] = 'Endorsement'     
+
                 if 'user_email' in item:
                     item['user_name'] = broker_names.get(item['user_email'], 'Unknown')
 
