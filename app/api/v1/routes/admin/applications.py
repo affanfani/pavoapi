@@ -10,8 +10,8 @@ from app.schemas.application import (
     AdminUpdateApplication,
     AdminUpdateQuoteStatusDTO,
     AdminUpdateApplicationStatus,
-    AdminApplicationDTO,
-    ApplicationFileUpdateRequestDTO
+    ApplicationFileUpdateRequestDTO,
+    PolicyEndorsementDTO,
 )
 from app.schemas.insured import InsuredDTO
 
@@ -203,6 +203,21 @@ async def update_file_type(
     application_service = ApplicationService(db)
     return await application_service.update_file_type(file_id, file_data.file_type)
 
+
+@router.post("/{application_id}/endorsement")
+async def create_endorsement(
+    application_id: int,
+    endorsement_data: PolicyEndorsementDTO,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    create endorsements for the application 
+    """
+    validate_roles(session_data)
+    application_service = ApplicationService(db)
+    return await application_service.create_endorsement(application_id, endorsement_data)
+    
 
 def validate_roles(session_data: SimpleNamespace):
     """
