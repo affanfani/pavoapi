@@ -34,6 +34,7 @@ class PolicyService:
             The result of the policy modification operation, as returned by the repository.
         """
 
-        return self.repository.modify_policy(policy_uid, policy_info)
-
+        convert_policy_info = policy_info.dict()
+        
+        return self.repository.modify_policy(policy_uid, convert_policy_info)
 

@@ -43,8 +43,8 @@ class PolicyRepository:
         Raises:
             Exception: If the API request fails or returns an error response.
         """
-        
-        response = self.api.make_request("PATCH", "/policy", body)
+
+        response = self.api.make_request("PATCH", f"/policy/{policy_uid}", body)
     
         return self.__handle_request_response(response)
 

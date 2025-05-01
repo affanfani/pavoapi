@@ -22,7 +22,6 @@ service = PolicyService(repository=repository)
 async def update_policy(
     policy_uid: str,
     policy_info: PolicyDTO,
-    db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     """
@@ -60,6 +59,6 @@ def validate_roles(session_data: SimpleNamespace):
     if ADMIN not in roles:
         logger.warning(
             "Unauthorized access attempt",
-            extra={"user_id": session_data.user_id, "roles": roles}
+            extra={"email": session_data.email, "roles": roles}
         )
         raise UnauthorizedException(detail="Access denied. Admins only.")
