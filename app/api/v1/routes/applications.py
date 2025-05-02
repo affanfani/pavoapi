@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from app.utils.email import EmailQueue
 from app.templates.send_insured_link import email_body
 from app.core.middleware.oauth import oauth_middleware
-from app.utils.roles import AGENCY_ADMIN, AGENCY_MEMBER
 
 from app.db.database import session_scope, session_scope_phoenix
 
@@ -33,7 +32,6 @@ async def create_application(
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
-
     response = applicationService.create(application, session_data)
 
     return response
@@ -277,7 +275,6 @@ async def update_application_details(
     dict: A dictionary containing the updated application details.
     """
 
-    validate_roles(session_data)
     application_service = ApplicationService(db)
     return application_service.update_application_details(insured_uid, insured_info)
 

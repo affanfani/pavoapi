@@ -24,6 +24,16 @@ async def create_agency(
 
     return response
 
+@router.post("/{agency_uid}/generate_signup_file")
+async def generate_signup_file(
+    agency_uid: str,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    agencyService = AgencyService(db)
+    await agencyService.generate_signup_pdf(agency_uid)
+
+    return Response(status_code=200)
 
 @router.post("/users")
 async def create_user(
@@ -92,3 +102,28 @@ async def get_logo(
     applicationService = AgencyService(db)
     logo_url = await applicationService.get_logo_url(agency_uid)
     return {"logo_url": logo_url}
+
+
+@router.get("")
+async def all_agencies_with_agents(
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Fetch all agencies along with their associated agents.
+
+    This endpoint retrieves a list of all agencies and their corresponding agents
+    from the database.
+
+    Args:
+        db (Session): Database session dependency, used to interact with the database.
+        session_data (SimpleNamespace): Session data dependency, provided by the OAuth middleware.
+
+    Returns:
+        List[Dict]: A list of dictionaries containing agency and agent information.
+    """
+
+    agencyService = AgencyService(db)
+    response = await agencyService.all_agencies_with_agents()
+
+    return response

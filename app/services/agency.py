@@ -10,7 +10,7 @@ from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
 from app.utils.pdf_form_filler import PDFFormFiller
-from app.utils.aws import generate_presigned_url
+from app.utils.aws import generate_presigned_url, get_from_s3
 from app.services.file import FileService
 from app.utils.validate_file import validate_file_content
 from app.utils.roles import (ADMIN, AGENCY_ADMIN, AGENCY_MEMBER)
@@ -25,6 +25,7 @@ from app.models.agency_users import AgencyUser
 from app.templates.invite_user import email_body as invite_user_email_body
 from app.templates.new_agency import email_body as new_agency_email_body
 from app.templates.send_attachments import generate_email_body
+from app.db.queries.agency import GET_AGENCY_USERS
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -264,6 +265,80 @@ class AgencyService:
             print(f"Failed to Create Agency. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
+    async def generate_signup_pdf(self, agency_uid: str):
+        print(f"Generating PDF for Agency UID: {agency_uid}")
+        
+        agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
+        if not agency:
+            raise HTTPException(status_code=404, detail="Agency not found")
+        
+        print(f"Agency: {agency.id}")
+        
+        agency_user = self.db.query(AgencyUser).filter(AgencyUser.agency_id == agency.id).order_by(AgencyUser.created_at.asc()).first()
+        if not agency_user:
+            raise HTTPException(status_code=404, detail="Agency user not found")
+        
+        print(f"Agency User: {agency_user.user_id}")
+        
+        agent = self.db.query(User).filter(User.id == agency_user.user_id).first()
+        if not agent:
+            raise HTTPException(status_code=404, detail="Agent not found")
+        
+        print(f"Agent: {agent.email}")
+        
+        signature = self.db.query(Signature).filter(Signature.email == agent.email).first()
+        if not signature:
+            raise HTTPException(status_code=404, detail="Signature not found")
+        
+        print(f"Signature: {signature.signature_file}")
+        
+        signature_file = signature.signature_file
+        if not signature_file:
+            raise HTTPException(status_code=404, detail="Signature file not found")
+        
+        # get signature file from S3 to merge onto pdf
+        signature_image = await get_from_s3(signature_file)
+        if signature_image.status_code != 200:
+            raise HTTPException(status_code=404, detail="Signature image not found")
+        
+        input_pdf_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
+        output_pdf_path = f'/tmp/{agency_uid}_new_agency.pdf'
+
+        print(f"Input PDF URL: {input_pdf_url}")
+        print(f"Output PDF Path: {output_pdf_path}")
+
+        # Needs to be more dynamic TODO 
+        pdf_form_inputs = {
+            "Text5": agency.name,
+            "Text4": agency.license_number,
+            "Text6": agency.address,
+            "Text7": agency.city,
+            "Text8": agency.state,
+            "Text9": agency.zip,
+            "Text1": agent.name,
+            "Text3": agency.phone,
+            "Text2": agent.email,
+            "Text10": str(agency.years_in_business),
+            "Text11": str(agency.employees),
+            "Text12": str(agency.annual_volume),
+            "Text13": str(agency.annual_premiums),
+            "Text14": str(agency.broker_addon_points),
+            "Text15": str(agency.finance_broker_fees),
+            "Date15_af_date": str(datetime.today().date()),
+            "Check Box20": "1",
+        }
+        image_data = {
+            "Text19": signature_image
+        }
+
+        print(f"PDF Form Inputs: {pdf_form_inputs}")
+        print(f"Image Data: {image_data}")
+
+        pdf_filler = PDFFormFiller()
+        pdf_filler.process_pdf(input_pdf_url, output_pdf_path, pdf_form_inputs, image_data)
+        
+        return output_pdf_path
+    
     def create_user(self, invites):
         agency = self.db.query(Agency).filter_by(agency_uid=invites.agencyUid).first()
         print(f"Agency ID: {agency.id}")
@@ -427,6 +502,49 @@ class AgencyService:
             raise HTTPException(status_code=500, detail="Failed to generate presigned URL")
 
         return file_url
+    
+    async def all_agencies_with_agents(self):
+        """
+        Retrieves all agencies along with their associated agents.
+
+        This asynchronous method queries the database to fetch information about
+        agencies and their agents. It organizes the data into a structured format
+        where each agency contains a list of its agents.
+
+        Returns:
+            list: A list of dictionaries, where each dictionary represents an agency
+            with the following structure:
+                - id (int): The ID of the agency.
+                - agency_uid (str): The unique identifier of the agency.
+                - name (str): The name of the agency.
+                - agents (list): A list of dictionaries, each representing an agent
+                  with the following keys:
+                    - name (str): The name of the agent.
+                    - email (str): The email address of the agent.
+        """
+
+
+        result = self.db.execute(
+            text(GET_AGENCY_USERS)
+        )
+        agencies_info = result.mappings().fetchall()
+
+        agencies = {}
+        for item in agencies_info:
+            uid = item['agency_uid']
+            if uid not in agencies:
+                agencies[uid] = {
+                    "id": item['agency_id'],
+                    "agency_uid": uid,
+                    "name": item['agency_name'],
+                    "agents": []
+                }
+            agencies[uid]["agents"].append({
+                "name": item['agent_name'],
+                "email": item['agent_email']
+            })
+
+        return list(agencies.values())
 
     
     def seed_agencies(self):

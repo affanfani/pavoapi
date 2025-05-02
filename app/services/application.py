@@ -39,28 +39,23 @@ class ApplicationService:
 
         application_uid = application.uid if application.is_endorsement == True else None
 
-        recordData = {
-            "applicationUID": "", 
-            "response": ""
-        }
-
         body_data = self.create_application_body_data(application, application_uid)
+
         body_data["broker_email"] = session_data.email
-        body_data_json = json.dumps(body_data)
-        recordData["application"] = body_data_json
-        recordData["broker_email"] = session_data.email
-        recordData["custom_guid"] = ""
-
         body_data["customGuid"] = ""
+        body_data["created_by"] = application.created_by
 
-        # Make the POST request
+        if application.agency_data:
+            body_data.update({
+                "broker_email": application.agency_data["agentInfo"]["agent_email"],
+                "agencyUid": application.agency_data["agencyInfo"]["agency_uid"]
+            })
+
+
         response = self.api.make_request("POST", "/applications", body_data)
 
         if response.status_code == 200:
             data = response.json()
-
-            recordData["applicationUID"] = data["uid"]
-            recordData["response"] = response.text
             
             slack_util = Slack()
             slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
@@ -137,15 +132,38 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
-            quote_uid = self.db.query(AcceptedQuote.quote_uid).filter(AcceptedQuote.application_uid == application_uid).first()
+            dp_collected = None
+            
+            quote_uid = (
+                self.db.query(AcceptedQuote.quote_uid)
+                .filter(
+                    AcceptedQuote.application_uid == application_uid,
+                    AcceptedQuote.deleted_at == None
+                )
+                .order_by(AcceptedQuote.created_at.asc()).first()
+            )
             if quote_uid:
                 pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
+
+                dp_collected = (
+                    self.db.query(AcceptedQuote.dp_collected)
+                    .filter(
+                        AcceptedQuote.application_uid == application_uid, 
+                        AcceptedQuote.quote_uid == quote_uid[0],
+                        AcceptedQuote.deleted_at == None
+                    )
+                    .scalar()
+                )
             else:
                 pfa_signed = None
             data = response.json()
 
+            if dp_collected is None:
+                dp_collected = 0
+
             response_data = self.modify_application_response(data)
             response_data["pfa_signed"] = pfa_signed
+            response_data["dp_collected"] = dp_collected
 
             return response_data
         else:
@@ -182,6 +200,7 @@ class ApplicationService:
 
         body_data = {
             "application_status": accepted_quote.application_status,
+            "dp_collected": accepted_quote.dp_collected
         }
 
         # Make the GET request
@@ -229,7 +248,8 @@ class ApplicationService:
                 "application_uid": application_uid,
                 "quote_uid": quote_uid,
                 "broker_signature_id": signature.id,
-                "pfa_signed": accepted_quote.pfa_signed
+                "pfa_signed": accepted_quote.pfa_signed,
+                "dp_collected": accepted_quote.dp_collected,
             }
 
             accepted_quote = AcceptedQuote(**accepted_quote_data)
@@ -240,7 +260,7 @@ class ApplicationService:
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
-        
+    
     # ==============================================================================
     # Process a quote
     # ==============================================================================
@@ -256,6 +276,29 @@ class ApplicationService:
             return response
         else:
             print(f"Failed to process quote. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+    
+    # ==============================================================================
+    # Update Applcation Status
+    # ==============================================================================
+
+    def update_application_status(self, application_uid: str, status: str):
+        url = "/applications/update_status/"
+
+        body_data = {
+            "uid": application_uid,
+            "status":status
+        }
+
+        # Make the GET request
+        response = self.api.make_request("PATCH", url, body_data)
+
+        print(f"Response: {response.status_code}")
+        if response.status_code == 204:
+
+            return response
+        else:
+            print(f"Failed to update the  data Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
     
     # ==============================================================================

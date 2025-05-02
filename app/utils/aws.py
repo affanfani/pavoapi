@@ -49,6 +49,8 @@ def upload_file(file_path):
     return f"Successfully uploaded {file_name} to {BUCKET_NAME}."
 
 def download_from_s3(file_name):
+    print(f"Downloading {file_name} from {BUCKET_NAME} to {LOCAL_FILE_PATH}")
+    
     local_file = os.path.join(LOCAL_FILE_PATH, file_name)
     try:
         s3.download_file(BUCKET_NAME, file_name, local_file)
@@ -83,7 +85,7 @@ async def get_from_s3(file_name):
     return FileResponse(local_file, media_type=extension_type)
 
 async def generate_presigned_url(object_name, expiration=604800):
-        """Generate a presigned URL to share an S3 object"""
+        """Generate a presigned URL to share an S3 object"""    
         if not check_file_exists(BUCKET_NAME, object_name):
             return None
         try:

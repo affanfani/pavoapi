@@ -11,3 +11,4 @@ class SessionResponseDTO(BaseDTO):
     is_admin: bool
     account_exists: bool
     user: Optional[UserResponseDTO] = None
+    user_role: Optional[str] = None

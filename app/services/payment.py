@@ -18,7 +18,7 @@ from sqlalchemy.orm.session import Session
 from sqlalchemy import text, and_
 class PaymentService:
     
-    def __init__(self, application_uid = None):
+    def __init__(self, application_uid = None, db: Session = None):
         self = self
         self.application_uid = application_uid
         self.api = PavoAPI()
@@ -99,7 +99,18 @@ class PaymentService:
         if response.status_code == 200:
             data = response.json()
             data['pfa_signed'] = True
+            agency_uid = data["agency"]["uid"]
+            agency_logo = (
+                db.query(Agency.logo_url)
+                .filter(Agency.agency_uid == agency_uid, Agency.deleted_at.is_(None))
+                .first()
+            )
+            if agency_logo and agency_logo.logo_url:
+                logo_url = await generate_presigned_url(agency_logo.logo_url)
+            else:
+                logo_url = None
 
+            data["agency"]["logo_url"] = logo_url
             quotes = data["payment_details"]["quotes_info"]
             for quote in quotes:
                 if quote["endorsementUid"] is None:
@@ -117,6 +128,20 @@ class PaymentService:
                     data["quote_uid_to_sign"] = quote["quoteUid"]
                     data["pfa_url"] = quote["pfa"]
                     break
+
+            dp_collected = (
+                db.query(AcceptedQuote.dp_collected)
+                .filter(
+                    AcceptedQuote.application_uid == self.application_uid,
+                    AcceptedQuote.deleted_at == None
+                )
+                .order_by(AcceptedQuote.created_at.desc())
+                .scalar()
+            )
+            if dp_collected is None:
+                dp_collected = 0
+            data["dp_collected"] = dp_collected
+
             return data
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
