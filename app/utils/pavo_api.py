@@ -29,7 +29,7 @@ class PavoAPI:
         elif method == "PATCH":
             response = requests.patch(url, headers=headers, json=body_data)
         elif method == "DELETE":
-            response = requests.delete(url, headers=headers)
+            response = requests.delete(url, headers=headers, json=body_data)
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
         
