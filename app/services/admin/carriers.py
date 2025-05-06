@@ -89,7 +89,6 @@ class CarriersServices:
         ).first()
 
         if record_result:
-            print("found", record_result)
             raise ExistsException(detail="Carrie already exist at given address")
         try:
             # Insert address into addresses table
@@ -133,4 +132,4 @@ class CarriersServices:
             self.db.commit()
         except Exception:
             self.db.rollback()
-            raise BadRequestException(detail="Some unexpected error occur")
+            raise BadRequestException(detail="An unexpected error occurred.")
