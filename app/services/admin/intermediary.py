@@ -120,18 +120,7 @@ class IntermediaryServices:
                     "approved": 1,
                 },
             )
-
-            print(
-                "-->",
-                {
-                    "uid": intermediary_uid,
-                    "name": intermediary_data.name,
-                    "address_uid": address_uid,
-                    "created_at": now,
-                    "approved": 1,
-                },
-            )
-            # self.db.commit()
+            self.db.commit()
         except Exception:
             self.db.rollback()
             raise BadRequestException(detail="An unexpected error occurred.")
