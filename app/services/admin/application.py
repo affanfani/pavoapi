@@ -2,7 +2,6 @@ from sqlalchemy import text
 from datetime import datetime
 from sqlalchemy.orm import Session
 from app.utils.aws import generate_presigned_url, upload_to_s3
-from app.utils.exceptions import PassthroughException
 from app.models.accepted_quotes import AcceptedQuote
 import ast
 from app.schemas.application import (
@@ -28,6 +27,8 @@ from app.schemas.application import (
     AdminUpdateQuoteStatusDTO,
     AdminFileIdDTO,
     AdminEndorsementIdDTO,
+    EndorsementRequestDTO,
+    PolicyEndorsementDTO
 )
 from app.schemas.insured import InsuredDTO
 from fastapi import HTTPException
@@ -1012,3 +1013,40 @@ class ApplicationService:
         except Exception as e:
             self.db.rollback()
             raise HTTPException(status_code=500, detail=f"Error updating file type: {str(e)}")
+        
+    async def create_endorsement(
+        self, application_id: int, endorsement: PolicyEndorsementDTO
+    ):
+        query: str = """
+        SELECT application_uid, agency_uid
+        FROM applications
+        WHERE id = :application_id;
+        """
+
+        result = self.db.execute(
+            text(query), {"application_id": application_id}
+        ).first()
+        application_uid, agency_uid = result
+
+        final_payload = EndorsementRequestDTO(
+            agencyUid=agency_uid,
+            policies=[endorsement],
+        )
+        from app.services.application import ApplicationService
+        portal_application = ApplicationService()
+        body_data = portal_application.create_endorsement_body_data(
+            final_payload, application_uid
+        )
+        # Make the POST request
+        response = self.api.make_request(
+            "POST", "/applications/" + application_uid + "/endorsement", body_data
+        )
+
+        if response.status_code == 200:
+            return response.json()
+        else:
+            print(
+                f"Failed to get data. Status code: {response.status_code}, Response: {response.text}"
+            )
+            raise PassthroughException(response.status_code, response.text)
+        

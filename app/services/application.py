@@ -71,7 +71,7 @@ class ApplicationService:
     # Create an endorsement
     # ==============================================================================
     
-    def create_endorsement(self, application_uid: str, endorsement: EndorsementRequestDTO, session_data):
+    def create_endorsement(self, application_uid: str, endorsement: EndorsementRequestDTO, session_data = None):
 
         recordData = {
             "applicationUID": "", 
