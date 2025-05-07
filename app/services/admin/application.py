@@ -478,89 +478,7 @@ class ApplicationService:
                 )
                 quotes.append(quote)
 
-        # New: Endorsement Fetch
-        query_endorsements = """
-            SELECT
-                e.endorsement_uid,
-                ep.id AS endorsement_policy_id,
-                 ep.policy_uid,
-                ep.effective_date,
-                ep.premium,
-                ep.created_at AS endorsement_created_at,
-                ep.updated_at AS endorsement_updated_at,
-                f.amount AS fee_amount,
-                ft.name AS fee_type_name,
-                -- From policies
-                p.expiration_date,
-                p.minimum_earned_percent,
-                p.days_to_cancel,
-                p.auditable_policy,
-                p.has_filings,
-                p.has_short_rate_terms,
-                p.carrier_uid,
-                p.line_of_business_uid,
-                -- From carriers
-                c.name AS carrier_name,
-                -- From lines_of_business
-                lob.name AS line_of_business_name,
-                -- From intermediaries via policy_intermediaries
-                i.name AS intermediary_name
-            FROM endorsements e
-            LEFT JOIN endorsement_policies ep ON e.endorsement_uid = ep.endorsement_uid AND ep.deleted_at IS NULL
-            LEFT JOIN endorsement_policy_fees epf ON ep.id = epf.endorsement_policy_id AND epf.deleted_at IS NULL
-            LEFT JOIN fees f ON epf.fee_id = f.id AND f.deleted_at IS NULL
-            LEFT JOIN fee_types ft ON f.fee_type_id = ft.id AND ft.deleted_at IS NULL
-            -- Join with policies
-            LEFT JOIN policies p ON ep.policy_uid = p.policy_uid AND p.deleted_at IS NULL
-            -- Join with carriers
-            LEFT JOIN carriers c ON p.carrier_uid = c.carrier_uid AND c.deleted_at IS NULL
-            -- Join with line_of_business
-            LEFT JOIN lines_of_business lob ON p.line_of_business_uid = lob.line_of_business_uid AND lob.deleted_at IS NULL
-            -- Join with policy_intermediaries and intermediaries
-            LEFT JOIN policy_intermediaries pi ON p.policy_uid = pi.policy_uid AND pi.deleted_at IS NULL
-            LEFT JOIN intermediaries i ON pi.intermediary_uid = i.intermediary_uid AND i.deleted_at IS NULL
-            WHERE
-                e.application_id = :application_id
-                AND e.deleted_at IS NULL
-        """
-
-        endorsement_result = self.db.execute(text(query_endorsements), {"application_id": application_id})
-        endorsement_rows = endorsement_result.mappings().fetchall()
-        endorsements = []
-        endorsement_map = {}
-
-        for row in endorsement_rows:
-            uid = row.endorsement_uid
-
-            if uid not in endorsement_map:
-                endorsement = AdminEndorsementIdDTO(
-                    endorsement_uid=uid,
-                    policy_uid=row.policy_uid,
-                    effective_date=row.effective_date,
-                    premium=row.premium,
-                    created_at=row.endorsement_created_at,
-                    updated_at=row.endorsement_updated_at,  
-                    expiration_date=row.expiration_date,
-                    minimum_earned_percent=row.minimum_earned_percent,
-                    days_to_cancel=row.days_to_cancel,
-                    auditable_policy=row.auditable_policy,
-                    has_filings=row.has_filings,
-                    has_short_rate_terms=row.has_short_rate_terms,
-                    carrier_name=row.carrier_name,
-                    line_of_business_name=row.line_of_business_name,
-                    intermediary_name=row.intermediary_name,
-                    fees=[],
-                )
-                endorsement_map[uid] = endorsement
-                endorsements.append(endorsement)
-
-            if row.fee_amount is not None and row.fee_type_name is not None:
-                fee_dto = AdminFeeDTO(
-                    fee_type_name=row.fee_type_name,
-                    fee_amount=row.fee_amount,
-                )
-                endorsement_map[uid].fees.append(fee_dto)
-
+        endorsements = self.get_endorsements_by_application_id(application_id)
 
 
         # Handling insured details
@@ -1012,3 +930,91 @@ class ApplicationService:
         except Exception as e:
             self.db.rollback()
             raise HTTPException(status_code=500, detail=f"Error updating file type: {str(e)}")
+        
+    def get_endorsements_by_application_id(self, application_id: int) -> list[AdminEndorsementIdDTO]:
+        query = """ 
+            SELECT
+                e.endorsement_uid,
+                ep.id AS endorsement_policy_id,
+                 ep.policy_uid,
+                ep.effective_date,
+                ep.premium,
+                ep.created_at AS endorsement_created_at,
+                ep.updated_at AS endorsement_updated_at,
+                f.amount AS fee_amount,
+                ft.name AS fee_type_name,
+                -- From policies
+                p.expiration_date,
+                p.minimum_earned_percent,
+                p.days_to_cancel,
+                p.auditable_policy,
+                p.has_filings,
+                p.has_short_rate_terms,
+                p.carrier_uid,
+                p.line_of_business_uid,
+                -- From carriers
+                c.name AS carrier_name,
+                -- From lines_of_business
+                lob.name AS line_of_business_name,
+                -- From intermediaries via policy_intermediaries
+                i.name AS intermediary_name,
+                ap.payment_amount AS down_payment
+            FROM endorsements e
+            LEFT JOIN endorsement_policies ep ON e.endorsement_uid = ep.endorsement_uid AND ep.deleted_at IS NULL
+            LEFT JOIN endorsement_policy_fees epf ON ep.id = epf.endorsement_policy_id AND epf.deleted_at IS NULL
+            LEFT JOIN fees f ON epf.fee_id = f.id AND f.deleted_at IS NULL
+            LEFT JOIN fee_types ft ON f.fee_type_id = ft.id AND ft.deleted_at IS NULL
+            -- Join with policies
+            LEFT JOIN policies p ON ep.policy_uid = p.policy_uid AND p.deleted_at IS NULL
+            -- Join with carriers
+            LEFT JOIN carriers c ON p.carrier_uid = c.carrier_uid AND c.deleted_at IS NULL
+            -- Join with line_of_business
+            LEFT JOIN lines_of_business lob ON p.line_of_business_uid = lob.line_of_business_uid AND lob.deleted_at IS NULL
+            -- Join with policy_intermediaries and intermediaries
+            LEFT JOIN policy_intermediaries pi ON p.policy_uid = pi.policy_uid AND pi.deleted_at IS NULL
+            LEFT JOIN application_payments ap ON e.endorsement_uid = ap.endorsement_uid AND ap.deleted_at IS NULL
+            LEFT JOIN intermediaries i ON pi.intermediary_uid = i.intermediary_uid AND i.deleted_at IS NULL
+            WHERE
+                e.application_id = :application_id
+                AND e.deleted_at IS NULL
+        """
+
+        result = self.db.execute(text(query), {"application_id": application_id})
+        rows = result.mappings().fetchall()
+
+        endorsements = []
+        endorsement_map = {}
+
+        for row in rows:
+            uid = row.endorsement_uid
+            if uid not in endorsement_map:
+                endorsement = AdminEndorsementIdDTO(
+                    endorsement_uid=uid,
+                    policy_uid=row.policy_uid,
+                    effective_date=row.effective_date,
+                    premium=row.premium,
+                    created_at=row.endorsement_created_at,
+                    updated_at=row.endorsement_updated_at,
+                    expiration_date=row.expiration_date,
+                    minimum_earned_percent=row.minimum_earned_percent,
+                    days_to_cancel=row.days_to_cancel,
+                    auditable_policy=row.auditable_policy,
+                    has_filings=row.has_filings,
+                    has_short_rate_terms=row.has_short_rate_terms,
+                    carrier_name=row.carrier_name,
+                    line_of_business_name=row.line_of_business_name,
+                    intermediary_name=row.intermediary_name,
+                    fees=[],
+                    down_payment=row.down_payment,
+                )
+                endorsement_map[uid] = endorsement
+                endorsements.append(endorsement)
+
+            if row.fee_amount is not None and row.fee_type_name is not None:
+                fee_dto = AdminFeeDTO(
+                    fee_type_name=row.fee_type_name,
+                    fee_amount=row.fee_amount,
+                )
+                endorsement_map[uid].fees.append(fee_dto)
+
+        return endorsements

@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session
 from app.utils.pavo_api import PavoAPI
 from app.schemas.application import AdminPaymentIdDTO
 from app.schemas.payment import AdminPaymentDTO
+from app.services.admin.application import ApplicationService
+import re
 
 
 
@@ -28,10 +30,18 @@ class PaymentService:
         application_uid = result[0]
         response = self.api.make_request("GET", f"/payments/{application_uid}")
 
+        application_service = ApplicationService(self.db)
+        endorsements = application_service.get_endorsements_by_application_id(application_id)
+
         if response.status_code == 200:
-            return AdminPaymentIdDTO(payment_data=response.json())
+            return AdminPaymentIdDTO(
+                payment_data=response.json(),
+                endorsements=endorsements
+            )
+
         return None
 
+# here
     async def add_payment(self, application_id: int, payment_data: AdminPaymentDTO, user_id: int) -> bool:
         try:
             self._validate_payment_fields(payment_data)
@@ -51,6 +61,16 @@ class PaymentService:
 
             quote_uid = quote_result[0]
 
+        # Clean endorsement_uid (remove parentheses if any)
+            endorsement_uid = payment_data.endorsement_uid
+            if endorsement_uid:
+                endorsement_uid = re.sub(r'\(.*?\)', '', endorsement_uid).strip()
+                if not endorsement_uid:  # if empty after cleanup
+                    endorsement_uid = None
+            else:
+                endorsement_uid = None
+
+
             insert_query = text("""
                 INSERT INTO application_payments (
                     application_id,
@@ -60,7 +80,8 @@ class PaymentService:
                     created_at,
                     created_by,
                     payment_method,
-                    fees
+                    fees,
+                    endorsement_uid
                 ) VALUES (
                     :application_id,
                     :quote_uid,
@@ -69,7 +90,8 @@ class PaymentService:
                     :created_at,
                     :created_by,
                     :payment_method,
-                    :fees
+                    :fees,
+                    :endorsement_uid
                 );
             """)
             payment_time = datetime.utcnow().strftime("%H:%M:%S")
@@ -82,6 +104,7 @@ class PaymentService:
             self.db.execute(
                 insert_query,
                 {
+                    "endorsement_uid": endorsement_uid,
                     "application_id": application_id,
                     "quote_uid": quote_uid,
                     "payment_amount": payment_data.payment_amount,
@@ -112,6 +135,15 @@ class PaymentService:
             if not result:
                 return False
 
+            # Clean endorsement_uid
+            endorsement_uid = payment_data.endorsement_uid
+            if endorsement_uid:
+                endorsement_uid = re.sub(r'\(.*?\)', '', endorsement_uid).strip()
+                if not endorsement_uid:
+                    endorsement_uid = None
+            else:
+                endorsement_uid = None
+
             update_query = text("""
                 UPDATE application_payments
                 SET 
@@ -119,7 +151,8 @@ class PaymentService:
                     payment_type = :payment_type,
                     payment_method = :payment_method,
                     updated_at = :payment_date,
-                    updated_by = :updated_by
+                    updated_by = :updated_by,
+                    endorsement_uid = :endorsement_uid
                 WHERE id = :payment_id;
             """)
 
@@ -137,8 +170,9 @@ class PaymentService:
                     "payment_amount": payment_data.payment_amount,
                     "payment_type": payment_data.payment_type,
                     "payment_method": payment_data.payment_method,
-                    "payment_date": payment_datetime, # payment_data.payment_date,
+                    "payment_date": payment_datetime,
                     "updated_by": user_id,
+                    "endorsement_uid": endorsement_uid
                 },
             )
             self.db.commit()
