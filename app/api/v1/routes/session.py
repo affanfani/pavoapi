@@ -54,11 +54,13 @@ async def check_session(
     # find the application_uid for the insured
     try:
         app_match = phoenix_db.execute(text("""
-            SELECT a.application_uid
+            SELECT a.application_uid, a.id
             FROM contacts c
             JOIN insureds i ON c.contact_uid = i.contact_uid
             JOIN applications a ON i.insured_uid = a.insured_uid
+            JOIN application_statuses s ON s.application_id = a.id
             WHERE c.email = :email
+            AND s.status IN ('quoteAccepted', 'activated', 'pendingApproval', 'latePayment', 'canceled' ,'intentToCancel')
         """), {"email": session_data.email}).fetchone()
 
 
