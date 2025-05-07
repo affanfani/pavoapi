@@ -17,6 +17,17 @@ class CarriersServices:
         self.db = db
 
     def get_carriers(self) -> CarriersListResponseDTO:
+        """
+        Fetch all carriers and their associated providers.
+
+        - Joins `carriers`, `provider_carriers`, and `providers` tables.
+        - Groups provider data under each carrier.
+        - Skips deleted carriers.
+
+        Returns:
+            CarriersListResponseDTO: Count and list of carriers with providers.
+        """
+
         query: str = '''
             SELECT
                 c.carrier_uid,
@@ -37,8 +48,6 @@ class CarriersServices:
             LEFT JOIN providers p ON pc.provider_uid = p.provider_uid
             WHERE
                 c.deleted_at IS NULL;
-
-
         '''
 
         result = self.db.execute(text(query)).fetchall()
@@ -69,6 +78,24 @@ class CarriersServices:
         )
     
     async def create_carrier(self, carrier_data: AdminCarrierDTO):
+        """
+        Create a new carrier with its address.
+
+        - Checks for existing carriers at the same address.
+        - Inserts the address first, followed by the carrier record.
+        - Rolls back on failure and raises appropriate exceptions.
+
+        Args:
+            carrier_data (AdminCarrierDTO): Carrier and address information.
+
+        Raises:
+            ExistsException: If a carrier exists at the given address.
+            BadRequestException: On unexpected database errors.
+
+        Returns:
+            None
+        """
+        
         record_query: str = """
             SELECT c.*
             FROM carriers c

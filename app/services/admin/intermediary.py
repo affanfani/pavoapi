@@ -18,7 +18,18 @@ class IntermediaryServices:
         self.db = db
 
     def get_intermediaries(self) -> IntermediariesResponseDTO:
-        query_str: str = '''
+        """
+        Fetch all intermediaries and their associated providers.
+
+        Performs a LEFT JOIN between `intermediaries`, `provider_intermediaries`,
+        and `providers` to return a nested structure of intermediaries and their
+        corresponding provider data (if any).
+
+        Returns:
+            IntermediariesResponseDTO: A structured list of intermediaries with nested providers.
+        """
+        
+        query_str: str = """
         SELECT 
             i.intermediary_uid,
             i.name AS intermediary_name,
@@ -28,36 +39,53 @@ class IntermediaryServices:
             p.short_name AS provider_short_name
         FROM 
             intermediaries i
-        INNER JOIN 
-            provider_intermediaries pi ON i.intermediary_uid = pi.intermediary_uid
-        INNER JOIN 
-            providers p ON pi.provider_uid = p.provider_uid
-        where
-			pi.deleted_at is null
-        ''' 
+        LEFT JOIN provider_intermediaries pi ON i.intermediary_uid = pi.intermediary_uid
+        LEFT JOIN providers p ON pi.provider_uid = p.provider_uid
+        WHERE
+            i.deleted_at IS NULL
+        """
 
         results = self.db.execute(text(query_str)).fetchall()
-        intermediaries_dict = {}
+        intermediaries = {}
 
         for row in results:
             intermediary_uid = row.intermediary_uid
-            if intermediary_uid not in intermediaries_dict:
-                intermediaries_dict[intermediary_uid] = IntermediaryDTO(
+            if intermediary_uid not in intermediaries:
+                intermediaries[intermediary_uid] = IntermediaryDTO(
                     uid=intermediary_uid,
                     name=row.intermediary_name,
                     providers=[]
                 )
-            
-            intermediaries_dict[intermediary_uid].providers.append(ProviderDTO(
-                uid=row.provider_uid,
-                name=row.provider_name,
-                short_name=row.provider_short_name,
-                reference=row.provider_intermediary_reference
-            ))
 
-        return IntermediariesResponseDTO(intermediaries=list(intermediaries_dict.values()))
+            # Only append provider info if it exists (LEFT JOIN may yield NULLs)
+            if row.provider_uid:
+                provider = ProviderDTO(
+                    uid=row.provider_uid,
+                    name=row.provider_name,
+                    short_name=row.provider_short_name,
+                    reference=row.provider_intermediary_reference,
+                )
+                intermediaries[intermediary_uid].providers.append(provider)
+
+        return IntermediariesResponseDTO(intermediaries=list(intermediaries.values()))
     
     async def create_intermediary(self, intermediary_data: AdminIntermediaryDTO):
+        """
+        Create a new intermediary with associated address.
+
+        This method:
+        - Validates that the intermediary does not already exist at the given address.
+        - Inserts a new address into the `addresses` table.
+        - Inserts a new intermediary into the `intermediaries` table.
+
+        Args:
+            intermediary_data (AdminIntermediaryDTO): Data required to create the intermediary.
+
+        Raises:
+            ExistsException: If an intermediary already exists at the provided address.
+            BadRequestException: If any unexpected database error occurs.
+        """
+        
         record_query: str = """
             SELECT i.*
             FROM intermediaries i

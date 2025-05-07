@@ -26,6 +26,16 @@ async def get_intermediaries(
     db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
+    """
+    Retrieve a list of intermediaries along with their associated providers.
+
+    This endpoint validates user roles and returns a structured list of all
+    intermediaries, including their related provider data, by performing joins
+    between the `intermediaries`, `provider_intermediaries`, and `providers` tables.
+
+    Returns:
+        IntermediariesResponseDTO: A list of intermediaries with nested provider details.
+    """
     
     validate_roles(session_data)
     intermediaryService = IntermediaryServices(db)
@@ -37,6 +47,20 @@ async def create_intermediary(
     db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
+    """
+    Create a new intermediary along with its address.
+
+    This endpoint:
+    - Ensures no intermediary already exists at the provided address.
+    - Inserts a new address and intermediary record into the database.
+
+    Args:
+        intermediary_data (AdminIntermediaryDTO): The input data for the intermediary and its address.
+
+    Raises:
+        ExistsException: If an intermediary already exists at the given address.
+        BadRequestException: If an error occurs during the creation process.
+    """
     
     validate_roles(session_data)
     intermediaryService = IntermediaryServices(db)
