@@ -258,6 +258,17 @@ async def delete_application_note(
 
     return {"message": "Note deleted successfully"}
 
+# here 
+@router.get("/{application_uid}/disbursement")
+async def get_application_notes(
+    application_uid: str,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    application_service = ApplicationService(db)
+
+    disbursement = await application_service.get_application_disbursement(application_uid)
+    return {"disbursement": disbursement}
 
 @router.patch("/details/{insured_uid}")
 async def update_application_details(

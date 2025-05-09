@@ -14,6 +14,8 @@ from app.schemas.application import (
     ApplicationFileUpdateRequestDTO,
     ApplicationNoteCreateDTO,
     PolicyEndorsementDTO,
+   ApplicationNoteCreateDTO,
+   ApplicationDisbursementCreateDTO
 )
 from app.schemas.insured import InsuredDTO
 
@@ -255,6 +257,42 @@ async def delete_application_note(
     await application_service.delete_application_note(note_id, session_data.email,session_data.roles)
 
     return {"message": "Note deleted successfully"}
+
+# appication_disbursements related
+@router.post("/disbursement")
+async def post_application_note(
+    note_data: ApplicationDisbursementCreateDTO,  
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    application_service = PortalApplication(db)
+    new_note = await application_service.create_application_disbursement(note_data,session_data.email,session_data.roles)
+    
+    return {"new_note": new_note}
+
+
+@router.get("/{application_uid}/disbursement")
+async def get_application_notes(
+    application_uid: str,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    application_service = PortalApplication(db)
+
+    disbursement = await application_service.get_application_disbursement(application_uid)
+    return {"disbursement": disbursement}
+
+@router.delete("/disbursement/{disbursement_id}")
+async def delete_application_note(
+    disbursement_id: int, 
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    application_service = PortalApplication(db)
+    
+    await application_service.delete_application_disbursement(disbursement_id, session_data.email,session_data.roles)
+
+    return {"message": "disbursement deleted successfully"}
 
 def validate_roles(session_data: SimpleNamespace):
     """

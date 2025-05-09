@@ -356,3 +356,14 @@ class ApplicationNoteCreateDTO(BaseDTO):
 
 class DeleteNoteRequest(BaseDTO):
     name: str  
+
+
+class ApplicationDisbursementCreateDTO(BaseDTO):
+    application_uid: str
+    amount: float
+    pay_to: Optional[str] = None
+    payment_sent_on: datetime
+    memo: Optional[str] = None
+    notes: Optional[str] = None
+    deleted_at: Optional[str] = None
+    deleted_by: Optional[str] = None

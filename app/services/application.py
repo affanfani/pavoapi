@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models.users import User
 from app.schemas.insured import InsuredDTO
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO, ApplicationNoteCreateDTO,DeleteNoteRequest
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO, ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementCreateDTO
 
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
@@ -996,7 +996,52 @@ class ApplicationService:
 
         response = self.api.make_request("DELETE", f"/applications/notes/{note_id}", body_data )
         return
+    
 
+    async def create_application_disbursement(self, note_data: ApplicationDisbursementCreateDTO, email: str, roles: list):
+        user = self.get_user_by_email(email)
+
+        user_id = user.id
+
+
+        body_data = {
+            "application_uid": note_data.application_uid,
+            "memo": note_data.memo,
+            "amount": note_data.amount,
+            "pay_to": note_data.pay_to,
+            "payment_sent_on": note_data.payment_sent_on.isoformat() if isinstance(note_data.payment_sent_on, datetime) else note_data.payment_sent_on,
+            "notes": note_data.notes,
+            "user_id": user_id,
+
+        }
+        response = self.api.make_request("POST", "/applications/disbursement", body_data)
+
+        if response.status_code in [200, 204]:
+            return response.json() 
+        else:
+            raise PassthroughException(response.status_code, response.text)
+        
+    async def get_application_disbursement(self, application_uid: str):
+        response = self.api.make_request("GET", f"/applications/{application_uid}/disbursement")
+
+        if response.status_code == 200:
+            data = response.json()
+            print (data, "the data")
+            for disbursement in data:
+                user = self.db.query(User).filter(User.id == disbursement["created_by"]).first()
+                disbursement["created_by"] = user.name if user else "Unknown User"
+            return (data)
+        else:
+            raise PassthroughException(response.status_code, response.text)
+        
+    async def delete_application_disbursement(self, disbursement_id: int, email:str, roles: list ):
+        user = self.get_user_by_email(email)
+        
+        user_id = user.id
+        body_data = {"user_id": user_id}
+
+        response = self.api.make_request("DELETE", f"/applications/disbursement/{disbursement_id}", body_data )
+        return
 
 def get_policy_by_lob(policies, lob_uid):
         
