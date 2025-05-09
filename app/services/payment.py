@@ -118,6 +118,22 @@ class PaymentService:
                     break
             
             for quote in quotes:
+                dp_collected = (
+                    db.query(AcceptedQuote.dp_collected)
+                    .filter(
+                        AcceptedQuote.application_uid == self.application_uid,
+                        AcceptedQuote.quote_uid == quote["quoteUid"],
+                        AcceptedQuote.deleted_at == None
+                    )
+                    .order_by(AcceptedQuote.created_at.desc())
+                    .first()
+                )
+                if dp_collected is None:
+                    dp_collected = 0
+                data["dp_collected"] = dp_collected
+                break
+            
+            for quote in quotes:
                 accepted_quote = db.query(AcceptedQuote).filter(
                     AcceptedQuote.application_uid == self.application_uid,
                     AcceptedQuote.quote_uid == quote["quoteUid"],
@@ -128,19 +144,6 @@ class PaymentService:
                     data["quote_uid_to_sign"] = quote["quoteUid"]
                     data["pfa_url"] = quote["pfa"]
                     break
-
-            dp_collected = (
-                db.query(AcceptedQuote.dp_collected)
-                .filter(
-                    AcceptedQuote.application_uid == self.application_uid,
-                    AcceptedQuote.deleted_at == None
-                )
-                .order_by(AcceptedQuote.created_at.desc())
-                .scalar()
-            )
-            if dp_collected is None:
-                dp_collected = 0
-            data["dp_collected"] = dp_collected
 
             return data
         else:
