@@ -111,16 +111,16 @@ class PaymentService:
                 logo_url = None
 
             data["agency"]["logo_url"] = logo_url
-            quotes = data["payment_details"]["quotes_info"]
+            quotes = data["payment_details"]["quotes"]
             for quote in quotes:
-                if quote["endorsementUid"] is None:
-                    data["pfa_original_url"] = quote["pfa"]
+                if not quote["is_endorsement"]:
+                    data["pfa_original_url"] = quote["pfa_url"]
                     break
             
             for quote in quotes:
                 accepted_quote = db.query(AcceptedQuote).filter(
                     AcceptedQuote.application_uid == self.application_uid,
-                    AcceptedQuote.quote_uid == quote["quoteUid"],
+                    AcceptedQuote.quote_uid == quote["quote_uid"],
                     AcceptedQuote.deleted_at == None).order_by(AcceptedQuote.created_at.desc()).first()
                 
                 if accepted_quote and accepted_quote.pfa_signed == 0 and accepted_quote.insured_signature_id is None:
