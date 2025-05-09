@@ -258,7 +258,7 @@ async def delete_application_note(
 
     return {"message": "Note deleted successfully"}
 
-# here 
+
 @router.get("/{application_uid}/disbursement")
 async def get_application_notes(
     application_uid: str,
