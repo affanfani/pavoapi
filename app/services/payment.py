@@ -117,8 +117,6 @@ class PaymentService:
                     data["pfa_original_url"] = quote["pfa"]
                     break
             
-            
-            
             for quote in quotes:
                 accepted_quote = db.query(AcceptedQuote).filter(
                     AcceptedQuote.application_uid == self.application_uid,
@@ -130,8 +128,6 @@ class PaymentService:
                     data["quote_uid_to_sign"] = quote["quoteUid"]
                     data["pfa_url"] = quote["pfa"]
                     break
-
-            data["dp_collected"] = 0
 
             return data
         else:
