@@ -117,41 +117,41 @@ class CarriersServices:
 
         if record_result:
             raise ExistsException(detail="Carrier already exist at given address")
-        #try:
+        try:
         # Insert address into addresses table
-        address_uid = generate_uid("addr")
-        insert_address = """
-            INSERT INTO addresses (address_uid, address1, city, state, country, zip)
-            VALUES (:uid, :address1, :city, :state, :country, :zip)
-        """
-        self.db.execute(
-            text(insert_address),
-            {
-                "uid": address_uid,
-                "address1": carrier_data.address.address1,
-                "city": carrier_data.address.city,
-                "state": carrier_data.address.state,
-                "zip": carrier_data.address.zip,
-                "country": "US"
-            },
-        )
-        self.db.commit()
-        self.db.flush()
-        # Insert carrier using the newly inserted address
-        carrier_uid = generate_uid("car")
-        insert_carrier = """
-            INSERT INTO carriers (carrier_uid, name, address_uid)
-            VALUES (:uid, :name, :address_uid)
-        """
-        self.db.execute(
-            text(insert_carrier),
-            {
-                "uid": carrier_uid,
-                "name": carrier_data.insurance_company,
-                "address_uid": address_uid
-            },
-        )
-        self.db.commit()
-        #except Exception:
-        #    self.db.rollback()
-        #    raise BadRequestException(detail="An unexpected error occurred.")
+            address_uid = generate_uid("addr")
+            insert_address = """
+                INSERT INTO addresses (address_uid, address1, city, state, country, zip)
+                VALUES (:uid, :address1, :city, :state, :country, :zip)
+            """
+            self.db.execute(
+                text(insert_address),
+                {
+                    "uid": address_uid,
+                    "address1": carrier_data.address.address1,
+                    "city": carrier_data.address.city,
+                    "state": carrier_data.address.state,
+                    "zip": carrier_data.address.zip,
+                    "country": "US"
+                },
+            )
+            self.db.commit()
+            self.db.flush()
+            # Insert carrier using the newly inserted address
+            carrier_uid = generate_uid("car")
+            insert_carrier = """
+                INSERT INTO carriers (carrier_uid, name, address_uid)
+                VALUES (:uid, :name, :address_uid)
+            """
+            self.db.execute(
+                text(insert_carrier),
+                {
+                    "uid": carrier_uid,
+                    "name": carrier_data.insurance_company,
+                    "address_uid": address_uid
+                },
+            )
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise BadRequestException(detail="An unexpected error occurred.")
