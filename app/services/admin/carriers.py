@@ -117,51 +117,51 @@ class CarriersServices:
 
         if record_result:
             raise ExistsException(detail="Carrier already exist at given address")
-        try:
-            # Insert address into addresses table
-            address_uid = generate_uid("addr")
-            print(f"address_uid: {address_uid}")
-            insert_address = """
-                INSERT INTO addresses (address_uid, address1, city, state, country, zip)
-                VALUES (:uid, :address1, :city, :state, :country, :zip)
-            """
-            print(f"insert_address: {insert_address}")
-            self.db.execute(
-                text(insert_address),
-                {
-                    "uid": address_uid,
-                    "address1": carrier_data.address.address1,
-                    "city": carrier_data.address.city,
-                    "state": carrier_data.address.state,
-                    "zip": carrier_data.address.zip,
-                    "country": "US"
-                },
-            )
-            print("after execute")
-            self.db.commit()
-            print("after commit")
-            self.db.refresh(address_uid)
-            print("Address inserted successfully")
-            # Insert carrier using the newly inserted address
-            carrier_uid = generate_uid("car")
-            print(f"carrier_uid: {carrier_uid}")
-            insert_carrier = """
-                INSERT INTO carriers (carrier_uid, name, address_uid, created_at, approved)
-                VALUES (:uid, :name, :address_uid, :created_at, :approved)
-            """
-            print(f"insert_carrier: {insert_carrier}")
-            self.db.execute(
-                text(insert_carrier),
-                {
-                    "uid": carrier_uid,
-                    "name": carrier_data.insurance_company,
-                    "address_uid": address_uid,
-                    "approved": 1,
-                },
-            )
-            print("after execute")
-            self.db.commit()
-            print("Carrier inserted successfully")
-        except Exception:
-            self.db.rollback()
-            raise BadRequestException(detail="An unexpected error occurred.")
+        #try:
+        # Insert address into addresses table
+        address_uid = generate_uid("addr")
+        print(f"address_uid: {address_uid}")
+        insert_address = """
+            INSERT INTO addresses (address_uid, address1, city, state, country, zip)
+            VALUES (:uid, :address1, :city, :state, :country, :zip)
+        """
+        print(f"insert_address: {insert_address}")
+        self.db.execute(
+            text(insert_address),
+            {
+                "uid": address_uid,
+                "address1": carrier_data.address.address1,
+                "city": carrier_data.address.city,
+                "state": carrier_data.address.state,
+                "zip": carrier_data.address.zip,
+                "country": "US"
+            },
+        )
+        print("after execute")
+        self.db.commit()
+        print("after commit")
+        self.db.refresh(address_uid)
+        print("Address inserted successfully")
+        # Insert carrier using the newly inserted address
+        carrier_uid = generate_uid("car")
+        print(f"carrier_uid: {carrier_uid}")
+        insert_carrier = """
+            INSERT INTO carriers (carrier_uid, name, address_uid, created_at, approved)
+            VALUES (:uid, :name, :address_uid, :created_at, :approved)
+        """
+        print(f"insert_carrier: {insert_carrier}")
+        self.db.execute(
+            text(insert_carrier),
+            {
+                "uid": carrier_uid,
+                "name": carrier_data.insurance_company,
+                "address_uid": address_uid,
+                "approved": 1,
+            },
+        )
+        print("after execute")
+        self.db.commit()
+        print("Carrier inserted successfully")
+        #except Exception:
+        #    self.db.rollback()
+        #    raise BadRequestException(detail="An unexpected error occurred.")
