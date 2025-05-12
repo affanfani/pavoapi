@@ -120,12 +120,10 @@ class CarriersServices:
         #try:
         # Insert address into addresses table
         address_uid = generate_uid("addr")
-        print(f"address_uid: {address_uid}")
         insert_address = """
             INSERT INTO addresses (address_uid, address1, city, state, country, zip)
             VALUES (:uid, :address1, :city, :state, :country, :zip)
         """
-        print(f"insert_address: {insert_address}")
         self.db.execute(
             text(insert_address),
             {
@@ -137,19 +135,14 @@ class CarriersServices:
                 "country": "US"
             },
         )
-        print("after execute")
         self.db.commit()
-        print("after commit")
         self.db.flush()
-        print("Address inserted successfully")
         # Insert carrier using the newly inserted address
         carrier_uid = generate_uid("car")
-        print(f"carrier_uid: {carrier_uid}")
         insert_carrier = """
             INSERT INTO carriers (carrier_uid, name, address_uid)
             VALUES (:uid, :name, :address_uid)
         """
-        print(f"insert_carrier: {insert_carrier}")
         self.db.execute(
             text(insert_carrier),
             {
@@ -158,9 +151,7 @@ class CarriersServices:
                 "address_uid": address_uid
             },
         )
-        print("after execute")
         self.db.commit()
-        print("Carrier inserted successfully")
         #except Exception:
         #    self.db.rollback()
         #    raise BadRequestException(detail="An unexpected error occurred.")
