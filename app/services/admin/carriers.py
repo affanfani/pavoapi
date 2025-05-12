@@ -140,7 +140,7 @@ class CarriersServices:
         print("after execute")
         self.db.commit()
         print("after commit")
-        self.db.refresh(address_uid)
+        self.db.flush()
         print("Address inserted successfully")
         # Insert carrier using the newly inserted address
         carrier_uid = generate_uid("car")
