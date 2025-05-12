@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.schemas.carriers import (
@@ -120,11 +120,12 @@ class CarriersServices:
         try:
             # Insert address into addresses table
             address_uid = generate_uid("addr")
+            print(f"address_uid: {address_uid}")
             insert_address = """
                 INSERT INTO addresses (address_uid, address1, address2, city, state, country, zip, created_at)
                 VALUES (:uid, :address1, :address2, :city, :state, :country, :zip, :created_at)
             """
-            now = datetime.utcnow()
+            now = datetime.now(timezone.utc)
             self.db.execute(
                 text(insert_address),
                 {
@@ -140,8 +141,11 @@ class CarriersServices:
                     "created_at": now
                 },
             )
+            self.db.commit()
+            print("Address inserted successfully")
             # Insert carrier using the newly inserted address
             carrier_uid = generate_uid("car")
+            print(f"carrier_uid: {carrier_uid}")
             insert_carrier = """
                 INSERT INTO carriers (carrier_uid, name, address_uid, created_at, approved)
                 VALUES (:uid, :name, :address_uid, :created_at, :approved)
@@ -157,6 +161,7 @@ class CarriersServices:
                 },
             )
             self.db.commit()
+            print("Carrier inserted successfully")
         except Exception:
             self.db.rollback()
             raise BadRequestException(detail="An unexpected error occurred.")
