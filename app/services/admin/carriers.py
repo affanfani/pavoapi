@@ -146,8 +146,8 @@ class CarriersServices:
         carrier_uid = generate_uid("car")
         print(f"carrier_uid: {carrier_uid}")
         insert_carrier = """
-            INSERT INTO carriers (carrier_uid, name, address_uid, created_at, approved)
-            VALUES (:uid, :name, :address_uid, :created_at, :approved)
+            INSERT INTO carriers (carrier_uid, name, address_uid, approved)
+            VALUES (:uid, :name, :address_uid, :approved)
         """
         print(f"insert_carrier: {insert_carrier}")
         self.db.execute(
