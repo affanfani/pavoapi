@@ -41,7 +41,6 @@ class PaymentService:
 
         return None
 
-# here
     async def add_payment(self, application_id: int, payment_data: AdminPaymentDTO, user_id: int) -> bool:
         try:
             self._validate_payment_fields(payment_data)
@@ -65,11 +64,23 @@ class PaymentService:
             endorsement_uid = payment_data.endorsement_uid
             if endorsement_uid:
                 endorsement_uid = re.sub(r'\(.*?\)', '', endorsement_uid).strip()
-                if not endorsement_uid:  # if empty after cleanup
-                    endorsement_uid = None
+
+                # fetching the quote_uid against the enodrsement uid if provided
+                endorsement_quote_query = text("""
+                    SELECT quote_uid
+                    FROM quotes
+                    WHERE endorsement_uid = :endorsement_uid AND status = 'accepted'
+                    LIMIT 1;
+                """)
+                endorsement_result = self.db.execute(
+                    endorsement_quote_query, {"endorsement_uid": endorsement_uid}
+                ).first()
+
+                if endorsement_result:
+                    quote_uid = endorsement_result[0]
+
             else:
                 endorsement_uid = None
-
 
             insert_query = text("""
                 INSERT INTO application_payments (
@@ -96,9 +107,9 @@ class PaymentService:
             """)
             payment_time = datetime.utcnow().strftime("%H:%M:%S")
             payment_datetime = payment_data.payment_date.replace(
-            hour=int(payment_time[:2]),
-            minute=int(payment_time[3:5]),
-            second=int(payment_time[6:8])
+                hour=int(payment_time[:2]),
+                minute=int(payment_time[3:5]),
+                second=int(payment_time[6:8])
             )
 
             self.db.execute(
@@ -109,7 +120,7 @@ class PaymentService:
                     "quote_uid": quote_uid,
                     "payment_amount": payment_data.payment_amount,
                     "payment_type": payment_data.payment_type,
-                    "created_at": payment_datetime,  # application_data.payment_date,
+                    "created_at": payment_datetime,
                     "created_by": user_id,
                     "payment_method": payment_data.payment_method,
                     "fees": 0.00,
@@ -128,21 +139,40 @@ class PaymentService:
             self._validate_payment_fields(payment_data)
 
             query = text(
-                "SELECT id FROM application_payments WHERE id = :payment_id AND deleted_at IS NULL;"
+                "SELECT id, endorsement_uid FROM application_payments WHERE id = :payment_id AND deleted_at IS NULL;"
             )
             result = self.db.execute(query, {"payment_id": payment_id}).first()
 
             if not result:
                 return False
 
-            # Clean endorsement_uid
+            current_endorsement_uid = result[1]  
+
             endorsement_uid = payment_data.endorsement_uid
             if endorsement_uid:
                 endorsement_uid = re.sub(r'\(.*?\)', '', endorsement_uid).strip()
                 if not endorsement_uid:
                     endorsement_uid = None
+
+
+            # apply yhe functionaloty to change the endorsement related to a payment if wrong endorsement is being selected during time of creation
+            if endorsement_uid:
+                endorsement_quote_query = text("""
+                    SELECT quote_uid
+                    FROM quotes
+                    WHERE endorsement_uid = :endorsement_uid AND status = 'accepted'
+                    LIMIT 1;
+                """)
+                endorsement_result = self.db.execute(
+                    endorsement_quote_query, {"endorsement_uid": endorsement_uid}
+                ).first()
+
+                if endorsement_result:
+                    quote_uid = endorsement_result[0]
+                else:
+                    quote_uid = current_endorsement_uid
             else:
-                endorsement_uid = None
+                quote_uid = current_endorsement_uid
 
             update_query = text("""
                 UPDATE application_payments
@@ -152,7 +182,8 @@ class PaymentService:
                     payment_method = :payment_method,
                     updated_at = :payment_date,
                     updated_by = :updated_by,
-                    endorsement_uid = :endorsement_uid
+                    endorsement_uid = :endorsement_uid,
+                    quote_uid = :quote_uid
                 WHERE id = :payment_id;
             """)
 
@@ -172,7 +203,8 @@ class PaymentService:
                     "payment_method": payment_data.payment_method,
                     "payment_date": payment_datetime,
                     "updated_by": user_id,
-                    "endorsement_uid": endorsement_uid
+                    "endorsement_uid": endorsement_uid,
+                    "quote_uid": quote_uid
                 },
             )
             self.db.commit()
