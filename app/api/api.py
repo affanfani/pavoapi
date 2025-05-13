@@ -30,6 +30,12 @@ from .v1.routes.admin import(
     payments as admin_payments
 )
 
+
+from .v2.routes.admin import( 
+    applications as admin_applications_v2,
+
+)
+
 from .v1.routes.claims import( 
     auth as claims_auth,
     claims,
@@ -82,3 +88,13 @@ router_v1_secured.include_router(admin_policy.router, prefix="/admin/policy", ta
 router_v1_public.include_router(claims_auth.router, prefix="/claims", tags=["auth"])
 router_v1_secured.include_router(claims.router, prefix="/claims/claims", tags=["claims"])
 router_v1_secured.include_router(claims_session.router, prefix="/claims/session", tags=["session"])
+
+
+
+
+
+router_v2_secured = APIRouter( dependencies=[Depends(is_authenticated)])
+
+# Admin Routes V2
+# =============================================================================
+router_v2_secured.include_router(admin_applications_v2.router, prefix="/admin/applications", tags=["applications", "admin", "v2"])
