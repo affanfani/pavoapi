@@ -998,19 +998,35 @@ class ApplicationService:
         return
     
 
-    async def create_application_disbursement(self, note_data: ApplicationDisbursementCreateDTO, email: str, roles: list):
+    async def create_application_disbursement(self, disbursement_data: ApplicationDisbursementCreateDTO, email: str):
+        """
+        Creates a new disbursement record for an application.
+
+        This method sends a request to the appropriate API endpoint to create the disbursement.
+        It includes user-specific information such as the user's email and roles.
+
+        Args:
+            note_data (ApplicationDisbursementCreateDTO): The data for creating the disbursement.
+            email (str): The email of the user creating the disbursement to get the user id to be stored as created_by.
+
+        Returns:
+            dict: The response data from the API containing the newly created disbursement.
+
+        Raises:
+            PassthroughException: If the API response status is not successful (200 or 204).
+        """
         user = self.get_user_by_email(email)
 
         user_id = user.id
 
 
         body_data = {
-            "application_uid": note_data.application_uid,
-            "memo": note_data.memo,
-            "amount": note_data.amount,
-            "pay_to": note_data.pay_to,
-            "payment_sent_on": note_data.payment_sent_on.isoformat() if isinstance(note_data.payment_sent_on, datetime) else note_data.payment_sent_on,
-            "notes": note_data.notes,
+            "application_uid": disbursement_data.application_uid,
+            "memo": disbursement_data.memo,
+            "amount": disbursement_data.amount,
+            "pay_to": disbursement_data.pay_to,
+            "payment_sent_on": disbursement_data.payment_sent_on.isoformat() if isinstance(disbursement_data.payment_sent_on, datetime) else disbursement_data.payment_sent_on,
+            "notes": disbursement_data.notes,
             "user_id": user_id,
 
         }
@@ -1022,11 +1038,25 @@ class ApplicationService:
             raise PassthroughException(response.status_code, response.text)
         
     async def get_application_disbursement(self, application_uid: str):
+        """
+        Retrieves the disbursement details for a specific application.
+
+        This method fetches the disbursement details for the given application UID by making
+        a GET request to the phoenix API. It enriches the response data with the user names.
+
+        Args:
+            application_uid (str): The unique identifier of the application whose disbursements are to be retrieved.
+
+        Returns:
+            list: A list of disbursement records associated with the application.
+
+        Raises:
+            PassthroughException: If the API response is unsuccessful or if the disbursement retrieval fails.
+        """
         response = self.api.make_request("GET", f"/applications/{application_uid}/disbursement")
 
         if response.status_code == 200:
             data = response.json()
-            print (data, "the data")
             for disbursement in data:
                 user = self.db.query(User).filter(User.id == disbursement["created_by"]).first()
                 disbursement["created_by"] = user.name if user else "Unknown User"
@@ -1034,7 +1064,23 @@ class ApplicationService:
         else:
             raise PassthroughException(response.status_code, response.text)
         
-    async def delete_application_disbursement(self, disbursement_id: int, email:str, roles: list ):
+    async def delete_application_disbursement(self, disbursement_id: int, email:str):
+        """
+        Deletes a disbursement record by its ID.
+
+        This method sends a DELETE request to the phoenix API endpoint to delete the disbursement.
+        It also includes the user-specific information (email) who is performing the deletion to get user_id.
+
+        Args:
+            disbursement_id (int): The ID of the disbursement to be deleted.
+            email (str): The email of the user performing the deletion.
+
+        Returns:
+            The message is being returned from the api about the success
+
+        Raises:
+            PassthroughException: If the API response status is not successful.
+        """
         user = self.get_user_by_email(email)
         
         user_id = user.id

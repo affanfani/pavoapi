@@ -265,6 +265,22 @@ async def get_application_notes(
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
+    """
+    Endpoint for retrieving the disbursement details for a specific application.
+
+    This endpoint fetches the disbursement details for the provided application UID. 
+    It retrieves the relevant disbursements from the database and enriches the response data 
+    with additional information about the user who created each disbursement.
+
+    Args:
+        application_uid (str): The unique identifier of the application whose disbursement is to be retrieved.
+
+    Returns:
+        dict: The disbursement details associated with the application, including any relevant user information.
+
+    Raises:
+        HTTPException: If the application or disbursements cannot be retrieved or the application does not exist.
+    """
     application_service = ApplicationService(db)
 
     disbursement = await application_service.get_application_disbursement(application_uid)
