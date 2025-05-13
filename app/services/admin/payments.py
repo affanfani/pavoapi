@@ -138,21 +138,38 @@ class PaymentService:
             self._validate_payment_fields(payment_data)
 
             query = text(
-                "SELECT id FROM application_payments WHERE id = :payment_id AND deleted_at IS NULL;"
+                "SELECT id, quote_uid, endorsement_uid FROM application_payments WHERE id = :payment_id AND deleted_at IS NULL;"
             )
             result = self.db.execute(query, {"payment_id": payment_id}).first()
 
             if not result:
                 return False
 
-            # Clean endorsement_uid
+            current_quote_uid = result[1]
+            current_endorsement_uid = result[2]
+
             endorsement_uid = payment_data.endorsement_uid
             if endorsement_uid:
                 endorsement_uid = re.sub(r'\(.*?\)', '', endorsement_uid).strip()
-                if not endorsement_uid:
-                    endorsement_uid = None
+
+                endorsement_quote_query = text("""
+                    SELECT quote_uid
+                    FROM quotes
+                    WHERE endorsement_uid = :endorsement_uid AND status = 'accepted'
+                    LIMIT 1;
+                """)
+                endorsement_result = self.db.execute(
+                    endorsement_quote_query, {"endorsement_uid": endorsement_uid}
+                ).first()
+
+                if endorsement_result:
+                    current_quote_uid = endorsement_result[0]
+
             else:
                 endorsement_uid = None
+
+            if not endorsement_uid:
+                endorsement_uid = current_endorsement_uid
 
             update_query = text("""
                 UPDATE application_payments
@@ -162,7 +179,8 @@ class PaymentService:
                     payment_method = :payment_method,
                     updated_at = :payment_date,
                     updated_by = :updated_by,
-                    endorsement_uid = :endorsement_uid
+                    endorsement_uid = :endorsement_uid,
+                    quote_uid = :quote_uid
                 WHERE id = :payment_id;
             """)
 
@@ -182,7 +200,8 @@ class PaymentService:
                     "payment_method": payment_data.payment_method,
                     "payment_date": payment_datetime,
                     "updated_by": user_id,
-                    "endorsement_uid": endorsement_uid
+                    "endorsement_uid": endorsement_uid,
+                    "quote_uid": current_quote_uid
                 },
             )
             self.db.commit()
@@ -193,6 +212,7 @@ class PaymentService:
             raise RuntimeError(
                 f"Update failed for payment_id={payment_id}. Error: {e}"
             ) from e
+
 
     async def delete_payment(self, payment_id: int) -> bool:
         try:
