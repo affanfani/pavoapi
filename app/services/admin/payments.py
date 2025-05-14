@@ -137,14 +137,17 @@ class PaymentService:
         try:
             self._validate_payment_fields(payment_data)
 
-            query = text(
-                "SELECT id, quote_uid, endorsement_uid FROM application_payments WHERE id = :payment_id AND deleted_at IS NULL;"
-            )
+            query = text("""
+                SELECT application_id, quote_uid, endorsement_uid 
+                FROM application_payments 
+                WHERE id = :payment_id AND deleted_at IS NULL;
+            """)
             result = self.db.execute(query, {"payment_id": payment_id}).first()
 
             if not result:
                 return False
 
+            application_id = result[0]
             current_quote_uid = result[1]
             current_endorsement_uid = result[2]
 
@@ -164,12 +167,30 @@ class PaymentService:
 
                 if endorsement_result:
                     current_quote_uid = endorsement_result[0]
-
             else:
-                endorsement_uid = None
+                # Only override if there was a previous endorsement_uid
+                if current_endorsement_uid:
+                    endorsement_uid = None
 
-            if not endorsement_uid:
-                endorsement_uid = current_endorsement_uid
+                    quote_query = text("""
+                        SELECT quote_uid
+                        FROM quotes
+                        WHERE application_id = :application_id AND status = 'accepted'
+                        LIMIT 1;
+                    """)
+                    quote_result = self.db.execute(
+                        quote_query, {"application_id": application_id}
+                    ).first()
+
+                    if quote_result:
+                        current_quote_uid = quote_result[0]
+
+            payment_time = datetime.utcnow().strftime("%H:%M:%S")
+            payment_datetime = payment_data.payment_date.replace(
+                hour=int(payment_time[:2]),
+                minute=int(payment_time[3:5]),
+                second=int(payment_time[6:8]),
+            )
 
             update_query = text("""
                 UPDATE application_payments
@@ -183,13 +204,6 @@ class PaymentService:
                     quote_uid = :quote_uid
                 WHERE id = :payment_id;
             """)
-
-            payment_time = datetime.utcnow().strftime("%H:%M:%S")
-            payment_datetime = payment_data.payment_date.replace(
-                hour=int(payment_time[:2]),
-                minute=int(payment_time[3:5]),
-                second=int(payment_time[6:8]),
-            )
 
             self.db.execute(
                 update_query,
