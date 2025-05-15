@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from app.db.database import session_scope
 from types import SimpleNamespace
 
+from app.schemas.application import ApplicationDTORefreshQuote
 from app.core.middleware.oauth import oauth_middleware
 from app.core.log import logger
 
@@ -23,6 +24,7 @@ service = ApplicationAdminService(repository=repository)
 @router.post("/{quote_uid}/refresh-quote")
 async def refrest_application_quote(
     quote_uid: str,
+    quote_info: ApplicationDTORefreshQuote,
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
@@ -35,13 +37,14 @@ async def refrest_application_quote(
 
     logger.info(
         "Refreshing quote",
-        extra={"email": session_data.email}
+        extra={"email": session_data.email, "quote_uid": quote_uid, "quote_info": quote_info}
     )
 
     validate_roles(session_data)
 
     response =  service.refrest_application_quote(
         quote_uid=quote_uid,
+        quote_info=quote_info
     )
 
     return response 

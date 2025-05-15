@@ -1,4 +1,6 @@
 from app.repository.application_repository import ApplicationRepository
+from app.schemas.application import ApplicationDTORefreshQuote
+
 
 class ApplicationAdminService:
     """
@@ -13,7 +15,7 @@ class ApplicationAdminService:
         """
         self.repository = repository
     
-    def refrest_application_quote(self, quote_uid: str):
+    def refrest_application_quote(self, quote_uid: str, quote_info: ApplicationDTORefreshQuote):
         """
         Refresh the application quote.
         This endpoint allows an admin to refresh the quote for a specific application.
@@ -24,6 +26,8 @@ class ApplicationAdminService:
         :raises HTTPException: If the API call fails or returns an error.
         """
 
+        quote_info = quote_info.dict()
 
-        return self.repository.refrest_application_quote(quote_uid)
+
+        return self.repository.refrest_application_quote(quote_uid, quote_info)
 
