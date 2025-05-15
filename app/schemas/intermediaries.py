@@ -1,5 +1,6 @@
 from .base import BaseDTO
 from typing import List
+from app.schemas.address import AddressDTO
 
 
 class ProviderDTO(BaseDTO):
@@ -15,3 +16,7 @@ class IntermediaryDTO(BaseDTO):
 
 class IntermediariesResponseDTO(BaseDTO):
     intermediaries: List[IntermediaryDTO]
+
+class AdminIntermediaryDTO(BaseDTO):
+    name: str
+    address: AddressDTO

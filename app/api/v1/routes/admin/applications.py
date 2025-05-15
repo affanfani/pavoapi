@@ -11,9 +11,11 @@ from app.schemas.application import (
     AdminUpdateApplication,
     AdminUpdateQuoteStatusDTO,
     AdminUpdateApplicationStatus,
-    AdminApplicationDTO,
     ApplicationFileUpdateRequestDTO,
-   ApplicationNoteCreateDTO
+    ApplicationNoteCreateDTO,
+    PolicyEndorsementDTO,
+    ApplicationNoteCreateDTO,
+    ApplicationDisbursementCreateDTO
 )
 from app.schemas.insured import InsuredDTO
 
@@ -205,6 +207,21 @@ async def update_file_type(
     application_service = ApplicationService(db)
     return await application_service.update_file_type(file_id, file_data.file_type)
 
+
+@router.post("/{application_id}/endorsement")
+async def create_endorsement(
+    application_id: int,
+    endorsement_data: PolicyEndorsementDTO,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    create endorsements for the application 
+    """
+    validate_roles(session_data)
+    application_service = ApplicationService(db)
+    return await application_service.create_endorsement(application_id, endorsement_data)
+    
 # application_notes related 
 @router.post("/notes")
 async def post_application_note(
@@ -240,6 +257,88 @@ async def delete_application_note(
     await application_service.delete_application_note(note_id, session_data.email,session_data.roles)
 
     return {"message": "Note deleted successfully"}
+
+# appication_disbursements related
+@router.post("/disbursement")
+async def post_application_note(
+    disbursement_data: ApplicationDisbursementCreateDTO,  
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Endpoint for creating a new application disbursement.
+
+    This endpoint accepts the disbursement data and creates a new disbursement record 
+    for the given application. It associates the disbursement with the user making 
+    the request.
+
+    Args:
+        disbursement_data (ApplicationDisbursementCreateDTO): The data for creating the disbursement.
+
+    Returns:
+        dict: The newly created disbursement record.
+
+    Raises:
+        HTTPException: If the disbursement creation fails or there is some bad request.
+    """
+    application_service = PortalApplication(db)
+    new_note = await application_service.create_application_disbursement(disbursement_data,session_data.email)
+    
+    return {"new_note": new_note}
+
+
+@router.get("/{application_uid}/disbursement")
+async def get_application_notes(
+    application_uid: str,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Endpoint for retrieving the disbursement details for a specific application.
+
+    This endpoint fetches the disbursement details for the given application UID. 
+    It will return a list of disbursements associated with the application.
+
+    Args:
+        application_uid (str): The unique identifier of the application whose disbursement is to be retrieved.
+
+    Returns:
+        dict: The disbursement details associated with the application.
+
+    Raises:
+        HTTPException: If the application can not be retrieved.
+    """
+    application_service = PortalApplication(db)
+
+    disbursement = await application_service.get_application_disbursement(application_uid)
+    return {"disbursement": disbursement}
+
+@router.delete("/disbursement/{disbursement_id}")
+async def delete_application_note(
+    disbursement_id: int, 
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Endpoint for deleting a specific application disbursement.
+
+    This endpoint soft deletes the disbursement record identified by the provided disbursement ID. 
+    It marks the disbursement as deleted and associates it with the user performing the deletion.
+
+    Args:
+        disbursement_id (int): The unique identifier of the disbursement to be deleted.
+
+    Returns:
+        dict: A message confirming that the disbursement was deleted successfully.
+
+    Raises:
+        HTTPException: If the disbursement deletion fails or the user does not have the required permissions.
+    """
+    application_service = PortalApplication(db)
+    
+    await application_service.delete_application_disbursement(disbursement_id, session_data.email)
+
+    return {"message": "disbursement deleted successfully"}
 
 def validate_roles(session_data: SimpleNamespace):
     """
