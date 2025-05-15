@@ -4,7 +4,9 @@ from app.schemas.carriers import (
     ProviderDTO,
     CarrierDTO,
     CarriersListResponseDTO,
+    CarrierApprovalRequestDTO,  
 )
+from app.repository.carriers_repository import CarriersRepository
 
 
 class CarriersServices:
@@ -62,3 +64,10 @@ class CarriersServices:
             count=len(carriers),
             carriers=list(carriers.values())
         )
+        
+    async def update_carrier_approval(self, carrier_uid: int, approval_request: CarrierApprovalRequestDTO):
+        """
+        Call the repository to update the carrier approval.
+        """
+        payload = approval_request.dict()
+        return await self.repository.update_carrier_approval(carrier_uid, payload)

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from types import SimpleNamespace
 from app.core.middleware.oauth import oauth_middleware
@@ -6,6 +6,9 @@ from app.utils.exceptions import UnauthorizedException
 from app.db.database import session_scope_phoenix
 from app.services.admin.carriers import CarriersServices
 from app.utils.roles import ADMIN
+from app.schemas.carriers import CarrierApprovalRequestDTO
+from app.db.database import session_scope
+
 
 
 router = APIRouter()
@@ -22,3 +25,15 @@ async def get_carriers(
     carriersServices = CarriersServices(db)
 
     return carriersServices.get_all_carriers()
+
+@router.put("/update_approval", tags=["admin"])
+async def update_carrier_approval(
+    payload: CarrierApprovalRequestDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware)
+):
+    if ADMIN not in getattr(session_data, "roles", []):
+        raise UnauthorizedException(detail="Access denied. Admins only.")
+
+    service = CarriersServices(db)
+    return await service.update_carrier_approval(payload.dict())

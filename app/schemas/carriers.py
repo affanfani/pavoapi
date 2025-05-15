@@ -21,3 +21,9 @@ class CarrierDTO(BaseDTO):
 class CarriersListResponseDTO(BaseDTO):
     count: int
     carriers: List[CarrierDTO]
+
+
+class CarrierApprovalRequestDTO(BaseDTO):
+    carrier_uid: str
+    approved: bool
+
