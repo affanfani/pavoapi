@@ -26,7 +26,7 @@ async def get_carriers(
 
     return carriersServices.get_all_carriers()
 
-@router.put("/{carrier_uid}/update_approval", tags=["admin"])
+@router.put("/{carrier_uid}/update_approval")
 async def update_carrier_approval(
     carrier_uid: str,
     payload: CarrierApprovalRequestDTO,
