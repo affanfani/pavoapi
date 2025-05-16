@@ -12,6 +12,7 @@ from app.repository.carriers_repository import CarriersRepository
 class CarriersServices:
     def __init__(self, db: Session = None) -> None:
         self.db = db
+        self.repository = CarriersRepository()
 
     def get_all_carriers(self) -> CarriersListResponseDTO:
         query: str = '''
@@ -65,9 +66,10 @@ class CarriersServices:
             carriers=list(carriers.values())
         )
         
-    async def update_carrier_approval(self, carrier_uid: int, approval_request: CarrierApprovalRequestDTO):
+    async def update_carrier_approval(self, carrier_uid: str, approval_request: CarrierApprovalRequestDTO):
         """
         Call the repository to update the carrier approval.
         """
-        payload = approval_request.dict()
+        payload = approval_request
+        
         return await self.repository.update_carrier_approval(carrier_uid, payload)

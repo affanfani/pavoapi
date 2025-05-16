@@ -26,8 +26,9 @@ async def get_carriers(
 
     return carriersServices.get_all_carriers()
 
-@router.put("/update_approval", tags=["admin"])
+@router.put("/{carrier_uid}/update_approval", tags=["admin"])
 async def update_carrier_approval(
+    carrier_uid: str,
     payload: CarrierApprovalRequestDTO,
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware)
@@ -36,4 +37,5 @@ async def update_carrier_approval(
         raise UnauthorizedException(detail="Access denied. Admins only.")
 
     service = CarriersServices(db)
-    return await service.update_carrier_approval(payload.dict())
+    
+    return await service.update_carrier_approval(carrier_uid, payload)

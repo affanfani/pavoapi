@@ -2,6 +2,7 @@ from .base import BaseDTO
 from typing import Optional, List
 from datetime import datetime
 from .intermediaries import ProviderDTO
+from pydantic import BaseModel
 
 
 class ProviderDTO(BaseDTO):
@@ -23,7 +24,6 @@ class CarriersListResponseDTO(BaseDTO):
     carriers: List[CarrierDTO]
 
 
-class CarrierApprovalRequestDTO(BaseDTO):
-    carrier_uid: str
+class CarrierApprovalRequestDTO(BaseModel):
     approved: bool
 
