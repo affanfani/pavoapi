@@ -40,10 +40,9 @@ class CarriersRepository:
             body = {"approved": int(payload.approved)}
             
             async with httpx.AsyncClient() as client:
-                response = await client.put(url, json=body, headers=headers)
-                #response = await client.put(url, json={"approved": payload.approved}, headers=headers)
+                response = await client.put(url, json=body, headers=headers)                
 
-            return await self.__handle_response(response)
+            return self.__handle_response(response)
         
         except Exception as e:
             logging.error("Error during database operation: %s", e)
