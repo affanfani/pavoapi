@@ -15,6 +15,7 @@ class ProviderDTO(BaseDTO):
 class CarrierDTO(BaseDTO):
     uid: str
     name: str
+    approved: Optional[bool]
     created_at: datetime
     providers: List[ProviderDTO]
 

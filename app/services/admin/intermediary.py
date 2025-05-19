@@ -20,7 +20,7 @@ class IntermediaryServices:
         query_str: str = '''
         SELECT 
             i.intermediary_uid,
-            i.name AS intermediary_name,
+            i.name AS intermediary_name, i.approved, 
             pi.reference AS provider_intermediary_reference,
             p.provider_uid,
             p.name AS provider_name,
@@ -44,6 +44,7 @@ class IntermediaryServices:
                 intermediaries_dict[intermediary_uid] = IntermediaryDTO(
                     uid=intermediary_uid,
                     name=row.intermediary_name,
+                    approved=row.approved,
                     providers=[]
                 )
             

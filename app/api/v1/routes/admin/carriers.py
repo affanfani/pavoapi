@@ -11,6 +11,7 @@ from app.db.database import session_scope
 
 
 
+
 router = APIRouter()
 
 @router.get("")
@@ -23,7 +24,7 @@ async def get_carriers(
         raise UnauthorizedException(detail="Access denied. Admins only.")
     
     carriersServices = CarriersServices(db)
-
+        
     return carriersServices.get_all_carriers()
 
 @router.put("/{carrier_uid}/update_approval")

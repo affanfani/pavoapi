@@ -19,7 +19,7 @@ class CarriersServices:
             SELECT
                 c.carrier_uid,
                 c.name AS carrier_name,
-                c.created_at AS carrier_created_at,
+                c.created_at AS carrier_created_at, c.approved, 
                 pc.provider_uid,
                 pc.reference AS provider_reference,
                 pc.created_at AS provider_carrier_created_at,
@@ -48,6 +48,7 @@ class CarriersServices:
                 carriers[carrier_uid] = CarrierDTO(
                     uid=carrier_uid,
                     name=row.carrier_name,
+                    approved=row.approved,
                     created_at=row.carrier_created_at,
                     providers=[]
                 )

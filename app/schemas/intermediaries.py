@@ -1,5 +1,5 @@
 from .base import BaseDTO
-from typing import List
+from typing import List, Optional
 from pydantic import BaseModel
 
 
@@ -12,6 +12,7 @@ class ProviderDTO(BaseDTO):
 class IntermediaryDTO(BaseDTO):
     uid: str
     name: str
+    approved: Optional[bool]
     providers: List[ProviderDTO]
 
 class IntermediariesResponseDTO(BaseDTO):
