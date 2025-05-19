@@ -14,6 +14,7 @@ from app.repository.intermediary_repository import IntermediaryRepository
 class IntermediaryServices:
     def __init__(self, db: Session = None) -> None:
         self.db = db
+        self.repository = IntermediaryRepository()
 
     def get_all_intermediaries(self) -> IntermediariesResponseDTO:
         query_str: str = '''
