@@ -330,14 +330,17 @@ class ApplicationService:
     # Get all files for an Application
     # ==============================================================================
     
-    def get_application_files(self, application_uid: str):
-        
+    async def get_application_files(self, application_uid: str):
         url = "/applications/" + application_uid + "/files"
 
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
-            return response.json()
+            data = response.json()
+            for file in data.get("files", []):
+                # Await the async presigned URL generation as the old url in db will be get expired
+                file["url"] = await generate_presigned_url(file["name"])
+            return data
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)

@@ -192,7 +192,7 @@ async def get_application_files(
     db: Session = Depends(session_scope)
 ):
     application_service = ApplicationService(db)
-    return application_service.get_application_files(application_uid)
+    return await application_service.get_application_files(application_uid)
 
 @router.post("/files")
 async def submit_file(
