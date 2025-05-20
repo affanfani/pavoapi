@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from .base import BaseDTO
 from .intermediaries import ProviderDTO
+from app.schemas.address import AddressDTO
 
 
 class ProviderDTO(BaseDTO):
@@ -25,6 +26,10 @@ class CarrierDTO(BaseDTO):
 class CarriersListResponseDTO(BaseDTO):
     count: int
     carriers: List[CarrierDTO]
+
+class AdminCarrierDTO(BaseDTO):
+    insurance_company: str
+    address: AddressDTO
 
 
 class CarrierApprovalRequestDTO(BaseModel):

@@ -34,7 +34,7 @@ class LineOfBusinessAdminService:
         response = self.repository.get_list_lob()
 
         data = [
-            {'uid': item['lobUid'], 'name': item['lobName'], 'minimumEarnedPercent': item['minimumEarnedPercent']}
+            {'lobUid': item['lobUid'], 'lobName': item['lobName'], 'minimumEarnedPercent': item['minimumEarnedPercent']}
             for item in response
         ]
 

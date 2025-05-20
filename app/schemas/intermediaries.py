@@ -3,6 +3,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 
 from .base import BaseDTO
+from app.schemas.address import AddressDTO
 
 
 class ProviderDTO(BaseDTO):
@@ -19,6 +20,10 @@ class IntermediaryDTO(BaseDTO):
 
 class IntermediariesResponseDTO(BaseDTO):
     intermediaries: List[IntermediaryDTO]
+
+class AdminIntermediaryDTO(BaseDTO):
+    name: str
+    address: AddressDTO
 
 
 class IntermediaryApprovalRequestDTO(BaseModel):

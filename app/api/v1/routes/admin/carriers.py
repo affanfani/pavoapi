@@ -13,15 +13,30 @@ from app.utils.roles import ADMIN
 
 router = APIRouter()
 
+def validate_roles(session_data: SimpleNamespace):
+    """
+    Validate the roles of the user in the session data.
+    """
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")
+
 @router.get("")
 async def get_carriers(
     db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    roles = getattr(session_data, "roles", [])
-    if ADMIN not in roles:
-        raise UnauthorizedException(detail="Access denied. Admins only.")
-    
+    """
+    Retrieve a list of carriers with their associated providers.
+
+    - Requires authenticated session with appropriate roles.
+    - Returns a list of carriers and their linked providers.
+
+    Returns:
+        CarriersListResponseDTO: A list of carriers with provider details.
+    """
+
+    validate_roles(session_data)
     carriersServices = CarriersServices(db)
         
     return carriersServices.get_all_carriers()
