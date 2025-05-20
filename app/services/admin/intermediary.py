@@ -1,6 +1,5 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-# from typing import List
 
 from app.schemas.intermediaries import (
     IntermediariesResponseDTO,
@@ -59,7 +58,14 @@ class IntermediaryServices:
 
     async def update_intermediary_approval(self, intermediary_uid: str, approval_request: IntermediaryApprovalRequestDTO):
         """
-        Call the repository to update the intermediary approval.
+        Updates the approval status of a intermediary by delegating the operation to the repository layer.
+
+        Args:
+            intermediary_uid (str): Unique identifier of the intermediary to update.
+            approval_request (IntermediaryApprovalRequestDTO): Data containing the new approval status.
+
+        Returns:
+            Any: Result returned by the repository after updating the intermediary.
         """
         payload = approval_request
         

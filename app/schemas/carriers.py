@@ -1,8 +1,10 @@
-from .base import BaseDTO
-from typing import Optional, List
 from datetime import datetime
-from .intermediaries import ProviderDTO
+from typing import Optional, List
+
 from pydantic import BaseModel
+
+from .base import BaseDTO
+from .intermediaries import ProviderDTO
 
 
 class ProviderDTO(BaseDTO):

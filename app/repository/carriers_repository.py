@@ -1,11 +1,13 @@
+import json
+import logging
 import os
+import traceback
+
 import httpx
 from fastapi import HTTPException
+
 from app.core.log import logger
 from app.schemas.carriers import (CarrierApprovalRequestDTO)
-import logging
-import traceback
-import json
 
 
 class CarriersRepository:
@@ -13,6 +15,21 @@ class CarriersRepository:
         self.api_token = os.getenv("PAVO_API_TOKEN")  
 
     def __handle_response(self, response: httpx.Response):
+        """
+        Handles the HTTP response from the Phoenix service.
+
+        If the response status code is 200, the response body is returned as JSON.
+        Otherwise, logs the error and raises an HTTPException with relevant details.
+
+        Args:
+            response (httpx.Response): The HTTP response object received from the external API.
+
+        Returns:
+            dict: The parsed JSON content of the response if the request was successful.
+
+        Raises:
+            HTTPException: If the response has a status code other than 200.
+        """
         if response.status_code == 200:
             return response.json()
         else:
@@ -29,6 +46,22 @@ class CarriersRepository:
             )
 
     async def update_carrier_approval(self, carrier_uid: str, payload: CarrierApprovalRequestDTO):
+        """
+        Sends an approval update request for a carrier to the external Phoenix service.
+
+        Converts the approval status from the request payload to an integer and sends a PUT request
+        to the external API with authorization headers. Handles and logs errors appropriately.
+
+        Args:
+            carrier_uid (str): Unique identifier of the carrier whose approval status is to be updated.
+            payload (CarrierApprovalRequestDTO): Object containing the approval status (`approved` field).
+
+        Returns:
+            Any: Parsed response from the Phoenix API, as processed by the `__handle_response` method.
+
+        Raises:
+            HTTPException: If an error occurs while making the request to the Phoenix service.
+        """
         url = f"http://127.0.0.1:8001/api/v1/carrier/{carrier_uid}/approval"
 
         headers = {

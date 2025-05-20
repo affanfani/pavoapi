@@ -1,5 +1,6 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
 from app.schemas.carriers import (
     ProviderDTO,
     CarrierDTO,
@@ -69,7 +70,14 @@ class CarriersServices:
         
     async def update_carrier_approval(self, carrier_uid: str, approval_request: CarrierApprovalRequestDTO):
         """
-        Call the repository to update the carrier approval.
+        Updates the approval status of a carrier by delegating the operation to the repository layer.
+
+        Args:
+            carrier_uid (str): Unique identifier of the carrier to update.
+            approval_request (CarrierApprovalRequestDTO): Data containing the new approval status.
+
+        Returns:
+            Any: Result returned by the repository after updating the carrier.
         """
         payload = approval_request
         
