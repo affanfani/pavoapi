@@ -11,8 +11,9 @@ from app.schemas.intermediaries import (IntermediaryApprovalRequestDTO)
 
 
 class IntermediaryRepository:
-    def __init__(self):
-        self.api_token = os.getenv("PAVO_API_TOKEN")  
+    def __init__(self):        
+        self.api_token = os.getenv("PAVO_API_TOKEN")
+        self.api_url = os.getenv("PAVO_API_URL")
 
     def __handle_response(self, response: httpx.Response):
         """
@@ -61,8 +62,8 @@ class IntermediaryRepository:
 
         Raises:
             HTTPException: If an error occurs while making the request to the Phoenix service.
-        """
-        url = f"http://127.0.0.1:8001/api/v1/intermediary/{intermediary_uid}/approval"
+        """        
+        url = f"{self.api_url}/api/v1/intermediary/{intermediary_uid}/approval"
 
         headers = {
             "Authorization": f"Bearer {self.api_token}",
