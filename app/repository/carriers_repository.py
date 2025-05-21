@@ -11,8 +11,8 @@ from app.utils.pavo_api import PavoAPI
 
 
 class CarriersRepository:
-    def __init__(self, PavoAPI):
-        self.api = PavoAPI()
+    def __init__(self, pavo_api: PavoAPI):
+        self.api = pavo_api
 
     def __handle_response(self, response):
         """

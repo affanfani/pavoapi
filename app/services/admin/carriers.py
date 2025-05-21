@@ -12,12 +12,14 @@ from app.schemas.carriers import (
 from app.utils.strings import generate_uid
 from app.utils.exceptions import ExistsException, BadRequestException
 from app.repository.carriers_repository import CarriersRepository
+from app.utils.pavo_api import PavoAPI
 
 
 class CarriersServices:
     def __init__(self, db: Session = None) -> None:
         self.db = db
-        self.repository = CarriersRepository(db)
+        self.pavo_api = PavoAPI()
+        self.repository = CarriersRepository(self.pavo_api)
 
     def get_carriers(self) -> CarriersListResponseDTO:
         """

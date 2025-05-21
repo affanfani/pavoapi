@@ -3,7 +3,6 @@ import logging
 import os
 import traceback
 
-import httpx
 from fastapi import HTTPException
 
 from app.core.log import logger
@@ -12,8 +11,8 @@ from app.utils.pavo_api import PavoAPI
 
 
 class IntermediaryRepository:
-    def __init__(self, PavoAPI):        
-        self.api = PavoAPI()
+    def __init__(self, pavo_api: PavoAPI):        
+        self.api = pavo_api
 
     def __handle_response(self, response):
         """

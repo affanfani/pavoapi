@@ -12,12 +12,14 @@ from app.schemas.intermediaries import (
     IntermediaryApprovalRequestDTO
 )
 from app.repository.intermediary_repository import IntermediaryRepository
+from app.utils.pavo_api import PavoAPI
 
 
 class IntermediaryServices:
     def __init__(self, db: Session = None) -> None:
         self.db = db
-        self.repository = IntermediaryRepository()
+        self.pavo_api = PavoAPI()
+        self.repository = IntermediaryRepository(self.pavo_api)
 
     def get_intermediaries(self) -> IntermediariesResponseDTO:
         """
