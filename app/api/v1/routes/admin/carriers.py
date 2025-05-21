@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.middleware.oauth import oauth_middleware
 from app.db.database import session_scope, session_scope_phoenix
-from app.schemas.carriers import CarrierApprovalRequestDTO
+from app.schemas.carriers import AdminCarrierDTO, CarrierApprovalRequestDTO
 from app.services.admin.carriers import CarriersServices
 from app.utils.exceptions import UnauthorizedException
 from app.utils.roles import ADMIN
@@ -40,6 +40,29 @@ async def get_carriers(
     carriersServices = CarriersServices(db)
         
     return carriersServices.get_carriers()
+
+@router.post("")
+async def create_carrier(
+    carrier_data: AdminCarrierDTO,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Create a new carrier and its associated address.
+
+    - Checks for duplicate carrier at the given address.
+    - Inserts both address and carrier records if valid.
+
+    Args:
+        carrier_data (AdminCarrierDTO): Carrier and address details.
+
+    Returns:
+        dict: Success response or raises exception on error.
+    """
+
+    validate_roles(session_data)
+    carriersServices = CarriersServices(db)
+    return await carriersServices.create_carrier(carrier_data)
 
 @router.put("/{carrier_uid}/update_approval")
 async def update_carrier_approval(

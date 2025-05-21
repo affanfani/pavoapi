@@ -67,8 +67,6 @@ async def create_intermediary(
     intermediaryService = IntermediaryServices(db)
     return await intermediaryService.create_intermediary(intermediary_data)
 
-    return intermediaryService.get_all_intermediaries()
-
 @router.put("/{intermediary_uid}/update_approval")
 async def update_intermediary_approval(
     intermediary_uid: str,

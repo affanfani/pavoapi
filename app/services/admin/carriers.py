@@ -17,7 +17,7 @@ from app.repository.carriers_repository import CarriersRepository
 class CarriersServices:
     def __init__(self, db: Session = None) -> None:
         self.db = db
-        self.repository = CarriersRepository()
+        self.repository = CarriersRepository(db)
 
     def get_carriers(self) -> CarriersListResponseDTO:
         """

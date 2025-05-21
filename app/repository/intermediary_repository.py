@@ -8,14 +8,14 @@ from fastapi import HTTPException
 
 from app.core.log import logger
 from app.schemas.intermediaries import (IntermediaryApprovalRequestDTO)
+from app.utils.pavo_api import PavoAPI
 
 
 class IntermediaryRepository:
-    def __init__(self):        
-        self.api_token = os.getenv("PAVO_API_TOKEN")
-        self.api_url = os.getenv("PAVO_API_URL")
+    def __init__(self, PavoAPI):        
+        self.api = PavoAPI()
 
-    def __handle_response(self, response: httpx.Response):
+    def __handle_response(self, response):
         """
         Handles the HTTP response from the Phoenix service.
 
@@ -63,19 +63,11 @@ class IntermediaryRepository:
         Raises:
             HTTPException: If an error occurs while making the request to the Phoenix service.
         """        
-        url = f"{self.api_url}/api/v1/intermediary/{intermediary_uid}/approval"
-
-        headers = {
-            "Authorization": f"Bearer {self.api_token}",
-            "Content-Type": "application/json"
-        }
-
         try:
             body = {"approved": int(payload.approved)}
+                                        
+            response = self.api.make_request("PUT", f"/intermediary/{intermediary_uid}/approval", body_data=body)       
             
-            async with httpx.AsyncClient() as client:
-                response = await client.put(url, json=body, headers=headers)                
-
             return self.__handle_response(response)
         
         except Exception as e:
