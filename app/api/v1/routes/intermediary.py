@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import oauth_middleware
 from app.db.database import session_scope
-from app.services.admin.intermediary import IntermediaryServices
+from app.services.intermediary import IntermediaryService
 
 
 
@@ -20,6 +20,6 @@ async def list_intermediaries(
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    intermediaryService = IntermediaryServices(db)
+    intermediaryService = IntermediaryService(db)
 
     return intermediaryService.list(intermediary_uid, name, offset, limit, count)
