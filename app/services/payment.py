@@ -125,8 +125,8 @@ class PaymentService:
                 
                 if accepted_quote and accepted_quote.pfa_signed == 0 and accepted_quote.insured_signature_id is None:
                     data["pfa_signed"] = False
-                    data["quote_uid_to_sign"] = quote["quoteUid"]
-                    data["pfa_url"] = quote["pfa"]
+                    data["quote_uid_to_sign"] = data["payment_details"]["quote_uid"]
+                    data["pfa_url"] = quote["pfa_url"]
                     break
 
             return data
