@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.schemas.carriers import (
@@ -116,44 +116,39 @@ class CarriersServices:
         ).first()
 
         if record_result:
-            raise ExistsException(detail="Carrie already exist at given address")
+            raise ExistsException(detail="Carrier already exist at given address")
         try:
-            # Insert address into addresses table
+        # Insert address into addresses table
             address_uid = generate_uid("addr")
             insert_address = """
-                INSERT INTO addresses (address_uid, address1, address2, city, state, country, zip, created_at)
-                VALUES (:uid, :address1, :address2, :city, :state, :country, :zip, :created_at)
+                INSERT INTO addresses (address_uid, address1, city, state, country, zip)
+                VALUES (:uid, :address1, :city, :state, :country, :zip)
             """
-            now = datetime.utcnow()
             self.db.execute(
                 text(insert_address),
                 {
                     "uid": address_uid,
                     "address1": carrier_data.address.address1,
-                    "address2": carrier_data.address.address2
-                    if carrier_data.address.address2
-                    else None,
                     "city": carrier_data.address.city,
                     "state": carrier_data.address.state,
                     "zip": carrier_data.address.zip,
-                    "country": "US",
-                    "created_at": now
+                    "country": "US"
                 },
             )
+            self.db.commit()
+            self.db.flush()
             # Insert carrier using the newly inserted address
             carrier_uid = generate_uid("car")
             insert_carrier = """
-                INSERT INTO carriers (carrier_uid, name, address_uid, created_at, approved)
-                VALUES (:uid, :name, :address_uid, :created_at, :approved)
+                INSERT INTO carriers (carrier_uid, name, address_uid)
+                VALUES (:uid, :name, :address_uid)
             """
             self.db.execute(
                 text(insert_carrier),
                 {
                     "uid": carrier_uid,
                     "name": carrier_data.insurance_company,
-                    "address_uid": address_uid,
-                    "created_at": now,
-                    "approved": 1,
+                    "address_uid": address_uid
                 },
             )
             self.db.commit()
