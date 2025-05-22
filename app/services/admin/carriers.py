@@ -1,20 +1,25 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
 from app.schemas.carriers import (
     ProviderDTO,
     CarrierDTO,
     CarriersListResponseDTO,
     AdminCarrierDTO,
+    CarrierApprovalRequestDTO,  
 )
 from app.utils.strings import generate_uid
-
 from app.utils.exceptions import ExistsException, BadRequestException
+from app.repository.carriers_repository import CarriersRepository
+from app.utils.pavo_api import PavoAPI
 
 
 class CarriersServices:
     def __init__(self, db: Session = None) -> None:
         self.db = db
+        self.pavo_api = PavoAPI()
+        self.repository = CarriersRepository(self.pavo_api)
 
     def get_carriers(self) -> CarriersListResponseDTO:
         """
@@ -32,7 +37,7 @@ class CarriersServices:
             SELECT
                 c.carrier_uid,
                 c.name AS carrier_name,
-                c.created_at AS carrier_created_at,
+                c.created_at AS carrier_created_at, c.approved, 
                 pc.provider_uid,
                 pc.reference AS provider_reference,
                 pc.created_at AS provider_carrier_created_at,
@@ -59,6 +64,7 @@ class CarriersServices:
                 carriers[carrier_uid] = CarrierDTO(
                     uid=carrier_uid,
                     name=row.carrier_name,
+                    approved=row.approved,
                     created_at=row.carrier_created_at,
                     providers=[]
                 )
@@ -116,47 +122,58 @@ class CarriersServices:
         ).first()
 
         if record_result:
-            raise ExistsException(detail="Carrie already exist at given address")
+            raise ExistsException(detail="Carrier already exist at given address")
         try:
-            # Insert address into addresses table
+        # Insert address into addresses table
             address_uid = generate_uid("addr")
             insert_address = """
-                INSERT INTO addresses (address_uid, address1, address2, city, state, country, zip, created_at)
-                VALUES (:uid, :address1, :address2, :city, :state, :country, :zip, :created_at)
+                INSERT INTO addresses (address_uid, address1, city, state, country, zip)
+                VALUES (:uid, :address1, :city, :state, :country, :zip)
             """
-            now = datetime.utcnow()
             self.db.execute(
                 text(insert_address),
                 {
                     "uid": address_uid,
                     "address1": carrier_data.address.address1,
-                    "address2": carrier_data.address.address2
-                    if carrier_data.address.address2
-                    else None,
                     "city": carrier_data.address.city,
                     "state": carrier_data.address.state,
                     "zip": carrier_data.address.zip,
-                    "country": "US",
-                    "created_at": now
+                    "country": "US"
                 },
             )
+            self.db.commit()
+            self.db.flush()
             # Insert carrier using the newly inserted address
             carrier_uid = generate_uid("car")
             insert_carrier = """
-                INSERT INTO carriers (carrier_uid, name, address_uid, created_at, approved)
-                VALUES (:uid, :name, :address_uid, :created_at, :approved)
+                INSERT INTO carriers (carrier_uid, name, address_uid)
+                VALUES (:uid, :name, :address_uid)
             """
             self.db.execute(
                 text(insert_carrier),
                 {
                     "uid": carrier_uid,
                     "name": carrier_data.insurance_company,
-                    "address_uid": address_uid,
-                    "created_at": now,
-                    "approved": 1,
+                    "address_uid": address_uid
                 },
             )
             self.db.commit()
         except Exception:
             self.db.rollback()
             raise BadRequestException(detail="An unexpected error occurred.")
+
+        
+    async def update_carrier_approval(self, carrier_uid: str, approval_request: CarrierApprovalRequestDTO):
+        """
+        Updates the approval status of a carrier by delegating the operation to the repository layer.
+
+        Args:
+            carrier_uid (str): Unique identifier of the carrier to update.
+            approval_request (CarrierApprovalRequestDTO): Data containing the new approval status.
+
+        Returns:
+            Any: Result returned by the repository after updating the carrier.
+        """
+        payload = approval_request
+        
+        return await self.repository.update_carrier_approval(carrier_uid, payload)
