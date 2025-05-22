@@ -363,6 +363,6 @@ class ApplicationDisbursementCreateDTO(BaseDTO):
     amount: float
     payment_sent_on: datetime
     pay_to: str
-    memo: str
-    notes: str
+    memo: Optional[str] = None
+    notes: Optional[str] = None
 
