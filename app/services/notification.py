@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 from app.services.auth import AuthService
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
-from app.utils.email import EmailQueue
 from app.constants.constants import SLACK_MESSAGES, SLACK_CHANNEL_NEW_ENTRIES
 
 class NotificationService:
@@ -20,7 +19,6 @@ class NotificationService:
         Initializes the NotificationService with Slack and Email utilities.
         """
         self.slack = Slack()
-        self.email = EmailQueue()
 
     def notify_slack(self, entry_type: str, name: str):
         """
@@ -44,10 +42,5 @@ class NotificationService:
             
         except Exception as e:
             raise InternalException("The notification could not be sent via Slack.") from e        
-
-    def notify_email(self, to_email: str, subject: str, body: str):
-        try:
-            self.email.send_email(to_email, subject, body)
-        except Exception as e:
-            raise InternalException("The notification could not be sent via email") from e    
+    
     

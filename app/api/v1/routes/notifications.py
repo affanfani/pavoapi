@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.schemas.notification import SlackNotificationDTO, EmailNotificationDTO
+from app.schemas.notification import SlackNotificationDTO
 from app.core.middleware.oauth import oauth_middleware
 from app.db.database import session_scope
 from app.services.notification import NotificationService
@@ -36,13 +36,3 @@ def send_slack_notification(
     service = NotificationService()
     service.notify_slack(payload.entry_type, payload.name)
     return {"status": "Slack notification sent"}
-
-@router.post("/email")
-def send_email_notification(
-    payload: EmailNotificationDTO,
-    db: Session = Depends(session_scope),
-    session_data: SimpleNamespace = Depends(oauth_middleware)
-):
-    service = NotificationService()
-    service.notify_email(payload.to, payload.subject, payload.body)
-    return {"status": "Email sent"}
