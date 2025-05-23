@@ -12,7 +12,7 @@ from app.services.notification import NotificationService
 router = APIRouter()
 
 @router.post("/slack")
-def send_slack_notification(
+async def send_slack_notification(
     payload: SlackNotificationDTO,
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware)
@@ -34,5 +34,5 @@ def send_slack_notification(
         dict: A JSON response indicating the notification status.
     """
     service = NotificationService()
-    service.notify_slack(payload.entry_type, payload.name)
-    return {"status": "Slack notification sent"}
+    return await service.send_slack_notification(payload)
+

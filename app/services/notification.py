@@ -3,10 +3,11 @@ from types import SimpleNamespace
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.services.auth import AuthService
-from app.utils.exceptions import InternalException
-from app.utils.slack import Slack
-from app.constants.constants import SLACK_MESSAGES, SLACK_CHANNEL_NEW_ENTRIES
+from app.repository.notification import NotificationRepository
+from app.utils.exceptions import ExistsException, BadRequestException
+from app.schemas.notification import SlackNotificationDTO
+from app.utils.pavo_api import PavoAPI
+
 
 class NotificationService:
     """
@@ -18,9 +19,10 @@ class NotificationService:
         """
         Initializes the NotificationService with Slack and Email utilities.
         """
-        self.slack = Slack()
+        self.pavo_api = PavoAPI()
+        self.repository = NotificationRepository(self.pavo_api)
 
-    def notify_slack(self, entry_type: str, name: str):
+    async def send_slack_notification(self, request: SlackNotificationDTO):
         """
         Sends a Slack notification message based on the entry type and name.
 
@@ -32,15 +34,8 @@ class NotificationService:
             ValueError: If the entry_type is invalid or not recognized.
             InternalException: If the notification could not be sent due to an internal error.
         """
-        try:
-            message_template = SLACK_MESSAGES.get(entry_type)
-            if not message_template:
-                raise ValueError(f"Invalid entry type '{entry_type}'")
-
-            message = message_template.format(name=name)
-            self.slack.send_message(message, SLACK_CHANNEL_NEW_ENTRIES)
-            
-        except Exception as e:
-            raise InternalException("The notification could not be sent via Slack.") from e        
+        payload = request
+        
+        return await self.repository.send_slack_notification(payload)         
     
     
