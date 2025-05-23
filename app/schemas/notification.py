@@ -17,10 +17,9 @@ class EmailNotificationDTO(BaseModel):
     Data Transfer Object for Email notification payload.
 
     Attributes:
-        to (str): Recipient email address.
-        subject (str): Subject of the email.
-        body (str): Body content of the email.
+        entry_type (str): Type of the entry triggering the notification.
+                          Allowed values: "carrier", "wholesaler".
+        name (str): Name associated with the entry.
     """
-    to: str
-    subject: str
-    body: str
+    entry_type: str = Field(..., pattern="^(carrier|wholesaler)$")
+    name: str

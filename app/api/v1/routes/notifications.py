@@ -43,6 +43,24 @@ def send_email_notification(
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware)
 ):
+    """
+    Endpoint to trigger an email notification when a new carrier or wholesaler is added.
+    
+    This endpoint calls the NotificationService to send an email notification to the 
+    Pavo team when a new entity is added to the system.
+
+    Args:    
+        payload : EmailNotificationDTO
+            The request body containing the entry type ("carrier" or "wholesaler") and the name.
+        db : Session
+            SQLAlchemy database session, automatically injected.
+        session_data : SimpleNamespace
+            OAuth session data, injected by the authentication middleware.
+
+    Returns:
+        dict
+            A simple status message confirming the email was sent.    
+    """
     service = NotificationService()
-    service.notify_email(payload.to, payload.subject, payload.body)
+    service.notify_email(payload.entry_type, payload.name)
     return {"status": "Email sent"}

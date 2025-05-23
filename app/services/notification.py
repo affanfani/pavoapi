@@ -7,7 +7,13 @@ from app.services.auth import AuthService
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
 from app.utils.email import EmailQueue
-from app.constants.constants import SLACK_MESSAGES, SLACK_CHANNEL_NEW_ENTRIES
+from app.constants.constants import (
+    SLACK_MESSAGES, 
+    SLACK_CHANNEL_NEW_ENTRIES, 
+    EMAIL_PAVO, 
+    EMAIL_PAVO_SUBJECT, 
+    EMAIL_MESSAGES
+)
 
 class NotificationService:
     """
@@ -45,9 +51,39 @@ class NotificationService:
         except Exception as e:
             raise InternalException("The notification could not be sent via Slack.") from e        
 
-    def notify_email(self, to_email: str, subject: str, body: str):
+    def notify_email(self, entry_type: str, name: str):
+        """
+        Sends an email notification to the Pavo team when a new carrier or wholesaler is added.
+
+        Args:
+            entry_type : str
+                The type of entry being added. Must be either "carrier" or "wholesaler".
+            name : str
+                The name of the newly added carrier or wholesaler.
+
+        Raises:
+            ValueError:
+                If the provided entry_type is not valid.
+            InternalException:
+                If any error occurs while preparing or sending the email.
+
+        Behavior:
+            This method retrieves the appropriate email body template from EMAIL_MESSAGES based on the 
+            entry type, formats it with the provided name, and sends the email to the Pavo team 
+            (hello@pavoinsure.com) via the EmailQueue service. If an invalid entry_type is passed or 
+            the email fails to send, an InternalException is raised.
+        """
         try:
-            self.email.send_email(to_email, subject, body)
+            recipient = EMAIL_PAVO
+            subject = EMAIL_PAVO_SUBJECT
+            html_template  = EMAIL_MESSAGES.get(entry_type)
+            
+            if not html_template :
+                raise ValueError(f"Invalid entry type '{entry_type}'")
+
+            html_body = html_template .format(name=name)
+            self.email.send_message(recipient=recipient, subject=subject, body=html_body)            
+
         except Exception as e:
-            raise InternalException("The notification could not be sent via email") from e    
+            raise InternalException("The notification could not be sent via Email.") from e
     
