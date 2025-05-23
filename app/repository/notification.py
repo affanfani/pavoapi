@@ -11,7 +11,19 @@ from app.utils.pavo_api import PavoAPI
 
 
 class NotificationRepository:
+    """
+    Service class responsible for sending notifications via Slack and Email.
+    """ 
+    
     def __init__(self, pavo_api: PavoAPI):
+        """
+        Inicializa la instancia de NotificationRepository con una dependencia externa.
+
+        Args:
+            pavo_api (PavoAPI): Instancia de la clase PavoAPI utilizada para interactuar
+                                con el sistema externo o API relacionado con las notificaciones.
+        """
+        
         self.api = pavo_api
 
     def __handle_response(self, response):

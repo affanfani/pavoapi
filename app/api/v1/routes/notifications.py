@@ -11,7 +11,7 @@ from app.services.notification import NotificationService
 
 router = APIRouter()
 
-@router.post("/slack")
+@router.post("/slack", summary="Send Slack notification", tags=["Notifications"])
 async def send_slack_notification(
     payload: SlackNotificationDTO,
     db: Session = Depends(session_scope),

@@ -12,8 +12,7 @@ from app.utils.pavo_api import PavoAPI
 class NotificationService:
     """
     Service class responsible for sending notifications via Slack and Email.
-    """
-    
+    """    
     
     def __init__(self):
         """
