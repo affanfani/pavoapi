@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import os
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -74,7 +75,7 @@ class NotificationService:
             the email fails to send, an InternalException is raised.
         """
         try:
-            recipient = EMAIL_PAVO
+            recipient = recipient = "lsabogalarias@gmail.com" if os.environ.get("ENV") == "LOCAL" else EMAIL_PAVO
             subject = EMAIL_PAVO_SUBJECT
             html_template  = EMAIL_MESSAGES.get(entry_type)
             
