@@ -10,12 +10,30 @@ from app.utils.email import EmailQueue
 from app.constants.constants import SLACK_MESSAGES, SLACK_CHANNEL_NEW_ENTRIES
 
 class NotificationService:
+    """
+    Service class responsible for sending notifications via Slack and Email.
+    """
+    
     
     def __init__(self):
+        """
+        Initializes the NotificationService with Slack and Email utilities.
+        """
         self.slack = Slack()
         self.email = EmailQueue()
 
     def notify_slack(self, entry_type: str, name: str):
+        """
+        Sends a Slack notification message based on the entry type and name.
+
+        Args:
+            entry_type (str): The type of entry triggering the notification (e.g., 'carrier', 'wholesaler').
+            name (str): The name associated with the entry.
+
+        Raises:
+            ValueError: If the entry_type is invalid or not recognized.
+            InternalException: If the notification could not be sent due to an internal error.
+        """
         try:
             message_template = SLACK_MESSAGES.get(entry_type)
             if not message_template:

@@ -1,12 +1,26 @@
 from pydantic import BaseModel, Field
 
-from .address import AddressDTO, ContactDTO
-
 class SlackNotificationDTO(BaseModel):
-    entry_type: str = Field(..., regex="^(carrier|wholesaler)$")
+    """
+    Data Transfer Object for Slack notification payload.
+
+    Attributes:
+        entry_type (str): Type of the entry triggering the notification.
+                          Allowed values: "carrier", "wholesaler".
+        name (str): Name associated with the entry.
+    """
+    entry_type: str = Field(..., pattern="^(carrier|wholesaler)$")
     name: str
 
 class EmailNotificationDTO(BaseModel):
+    """
+    Data Transfer Object for Email notification payload.
+
+    Attributes:
+        to (str): Recipient email address.
+        subject (str): Subject of the email.
+        body (str): Body content of the email.
+    """
     to: str
     subject: str
     body: str
