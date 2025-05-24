@@ -12,8 +12,8 @@ from app.schemas.application import (
     AdminUpdateQuoteStatusDTO,
     AdminUpdateApplicationStatus,
     ApplicationFileUpdateRequestDTO,
-    ApplicationNoteCreateDTO,
     PolicyEndorsementDTO,
+    ApplicationNoteCreateDTO,
     ApplicationDisbursementCreateDTO
 )
 from app.schemas.insured import InsuredDTO
@@ -257,7 +257,6 @@ async def delete_application_note(
 
     return {"message": "Note deleted successfully"}
 
-# application_disbursements related
 @router.post("/disbursements")
 async def create_application_disbursement(
     disbursement_data: ApplicationDisbursementCreateDTO,  

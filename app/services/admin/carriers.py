@@ -1,20 +1,25 @@
 from datetime import datetime, timezone
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
 from app.schemas.carriers import (
     ProviderDTO,
     CarrierDTO,
     CarriersListResponseDTO,
     AdminCarrierDTO,
+    CarrierApprovalRequestDTO,  
 )
 from app.utils.strings import generate_uid
-
 from app.utils.exceptions import ExistsException, BadRequestException
+from app.repository.carriers_repository import CarriersRepository
+from app.utils.pavo_api import PavoAPI
 
 
 class CarriersServices:
     def __init__(self, db: Session = None) -> None:
         self.db = db
+        self.pavo_api = PavoAPI()
+        self.repository = CarriersRepository(self.pavo_api)
 
     def get_carriers(self) -> CarriersListResponseDTO:
         """
@@ -32,7 +37,7 @@ class CarriersServices:
             SELECT
                 c.carrier_uid,
                 c.name AS carrier_name,
-                c.created_at AS carrier_created_at,
+                c.created_at AS carrier_created_at, c.approved, 
                 pc.provider_uid,
                 pc.reference AS provider_reference,
                 pc.created_at AS provider_carrier_created_at,
@@ -59,6 +64,7 @@ class CarriersServices:
                 carriers[carrier_uid] = CarrierDTO(
                     uid=carrier_uid,
                     name=row.carrier_name,
+                    approved=row.approved,
                     created_at=row.carrier_created_at,
                     providers=[]
                 )
@@ -155,3 +161,19 @@ class CarriersServices:
         except Exception:
             self.db.rollback()
             raise BadRequestException(detail="An unexpected error occurred.")
+
+        
+    async def update_carrier_approval(self, carrier_uid: str, approval_request: CarrierApprovalRequestDTO):
+        """
+        Updates the approval status of a carrier by delegating the operation to the repository layer.
+
+        Args:
+            carrier_uid (str): Unique identifier of the carrier to update.
+            approval_request (CarrierApprovalRequestDTO): Data containing the new approval status.
+
+        Returns:
+            Any: Result returned by the repository after updating the carrier.
+        """
+        payload = approval_request
+        
+        return await self.repository.update_carrier_approval(carrier_uid, payload)
