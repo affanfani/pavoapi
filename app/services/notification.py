@@ -35,6 +35,6 @@ class NotificationService:
         """
         payload = request
         
-        return await self.repository.send_slack_notification(payload)         
+        return self.repository.send_slack_notification(payload)         
     
     

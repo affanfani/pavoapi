@@ -57,7 +57,7 @@ class NotificationRepository:
                 }
             )
 
-    async def send_slack_notification(self, payload: SlackNotificationDTO):
+    def send_slack_notification(self, payload: SlackNotificationDTO):
         """
         Sends a Slack notification message based on the entry type and name.
 
@@ -75,12 +75,12 @@ class NotificationRepository:
                 "name": payload.name
             }
                         
-            response = await self.api.make_request("POST", f"/notification/slack", body_data=body)
+            response = self.api.make_request("POST", f"/notification/slack", body_data=body)
 
             return self.__handle_response(response)
         
         except Exception as e:
-            logging.error("Error during database operation: %s", e)
+            logger.error("Error al enviar notificación Slack: %s", str(e))
             traceback.print_exc()
             raise HTTPException(
                 status_code=500,
