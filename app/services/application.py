@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models.users import User
 from app.schemas.insured import InsuredDTO
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO, ApplicationNoteCreateDTO,DeleteNoteRequest
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO, ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementCreateDTO
 
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
@@ -71,7 +71,7 @@ class ApplicationService:
     # Create an endorsement
     # ==============================================================================
     
-    def create_endorsement(self, application_uid: str, endorsement: EndorsementRequestDTO, session_data):
+    def create_endorsement(self, application_uid: str, endorsement: EndorsementRequestDTO, session_data = None):
 
         recordData = {
             "applicationUID": "", 
@@ -132,8 +132,6 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
-            dp_collected = None
-            
             quote_uid = (
                 self.db.query(AcceptedQuote.quote_uid)
                 .filter(
@@ -144,27 +142,13 @@ class ApplicationService:
             )
             if quote_uid:
                 pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
-
-                dp_collected = (
-                    self.db.query(AcceptedQuote.dp_collected)
-                    .filter(
-                        AcceptedQuote.application_uid == application_uid, 
-                        AcceptedQuote.quote_uid == quote_uid[0],
-                        AcceptedQuote.deleted_at == None
-                    )
-                    .scalar()
-                )
             else:
                 pfa_signed = None
             data = response.json()
 
-            if dp_collected is None:
-                dp_collected = 0
-
             response_data = self.modify_application_response(data)
             response_data["pfa_signed"] = pfa_signed
-            response_data["dp_collected"] = dp_collected
-
+            
             return response_data
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
@@ -996,7 +980,98 @@ class ApplicationService:
 
         response = self.api.make_request("DELETE", f"/applications/notes/{note_id}", body_data )
         return
+    
 
+    async def create_application_disbursement(self, disbursement_data: ApplicationDisbursementCreateDTO, email: str):
+        """
+        Creates a new disbursement record for an application.
+
+        This method sends a request to the appropriate API endpoint to create the disbursement.
+        It includes user-specific information such as the user's email and roles.
+
+        Args:
+            note_data (ApplicationDisbursementCreateDTO): The data for creating the disbursement.
+            email (str): The email of the user creating the disbursement to get the user id to be stored as created_by.
+
+        Returns:
+            dict: The response data from the API containing the newly created disbursement.
+
+        Raises:
+            PassthroughException: If the API response status is not successful (200 or 204).
+        """
+        user = self.get_user_by_email(email)
+
+        user_id = user.id
+
+
+        body_data = {
+            "application_uid": disbursement_data.application_uid,
+            "memo": disbursement_data.memo,
+            "amount": disbursement_data.amount,
+            "pay_to": disbursement_data.pay_to,
+            "payment_sent_on": disbursement_data.payment_sent_on.isoformat() if isinstance(disbursement_data.payment_sent_on, datetime) else disbursement_data.payment_sent_on,
+            "notes": disbursement_data.notes,
+            "user_id": user_id,
+
+        }
+        response = self.api.make_request("POST", "/applications/disbursement", body_data)
+
+        if response.status_code in [200, 204]:
+            return response.json() 
+        else:
+            raise PassthroughException(response.status_code, response.text)
+        
+    async def get_application_disbursement(self, application_uid: str):
+        """
+        Retrieves the disbursement details for a specific application.
+
+        This method fetches the disbursement details for the given application UID by making
+        a GET request to the phoenix API. It enriches the response data with the user names.
+
+        Args:
+            application_uid (str): The unique identifier of the application whose disbursements are to be retrieved.
+
+        Returns:
+            list: A list of disbursement records associated with the application.
+
+        Raises:
+            PassthroughException: If the API response is unsuccessful or if the disbursement retrieval fails.
+        """
+        response = self.api.make_request("GET", f"/applications/{application_uid}/disbursement")
+
+        if response.status_code == 200:
+            data = response.json()
+            for disbursement in data:
+                user = self.db.query(User).filter(User.id == disbursement["created_by"]).first()
+                disbursement["created_by"] = user.name if user else "Unknown User"
+            return (data)
+        else:
+            raise PassthroughException(response.status_code, response.text)
+        
+    async def delete_application_disbursement(self, disbursement_id: int, email:str):
+        """
+        Deletes a disbursement record by its ID.
+
+        This method sends a DELETE request to the phoenix API endpoint to delete the disbursement.
+        It also includes the user-specific information (email) who is performing the deletion to get user_id.
+
+        Args:
+            disbursement_id (int): The ID of the disbursement to be deleted.
+            email (str): The email of the user performing the deletion.
+
+        Returns:
+            The message is being returned from the api about the success
+
+        Raises:
+            PassthroughException: If the API response status is not successful.
+        """
+        user = self.get_user_by_email(email)
+        
+        user_id = user.id
+        body_data = {"user_id": user_id}
+
+        response = self.api.make_request("DELETE", f"/applications/disbursement/{disbursement_id}", body_data )
+        return
 
 def get_policy_by_lob(policies, lob_uid):
         
