@@ -7,6 +7,7 @@ from app.schemas.notification import SlackNotificationDTO
 from app.core.middleware.oauth import oauth_middleware
 from app.db.database import session_scope
 from app.services.notification import NotificationService
+from app.core.log import logger
 
 
 router = APIRouter()
@@ -33,6 +34,8 @@ async def send_slack_notification(
     Returns:
         dict: A JSON response indicating the notification status.
     """
+    logger.info("Received Slack notification payload", extra={"payload": payload.model_dump()})
+     
     service = NotificationService()
     return await service.send_slack_notification(payload)
 
