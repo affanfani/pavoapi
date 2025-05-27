@@ -932,7 +932,6 @@ class ApplicationService:
             self.db.rollback()
             raise HTTPException(status_code=500, detail=f"Error updating file type: {str(e)}")
         
-<<<<<<< HEAD
     def get_endorsements_by_application_id(self, application_id: int) -> list[AdminEndorsementIdDTO]:
         query = """ 
             SELECT
@@ -1020,7 +1019,6 @@ class ApplicationService:
                 endorsement_map[uid].fees.append(fee_dto)
 
         return endorsements
-=======
     async def create_endorsement(
         self, application_id: int, endorsement: PolicyEndorsementDTO
     ):
@@ -1057,4 +1055,3 @@ class ApplicationService:
             )
             raise PassthroughException(response.status_code, response.text)
         
->>>>>>> main
