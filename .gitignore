@@ -10,3 +10,4 @@ tmp
 tmp/
 Pipfile
 .DS_Store
+env/
