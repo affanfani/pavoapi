@@ -1,3 +1,19 @@
+"""
+This module contains integration tests for S3 operations and the ApplicationService.
+
+The test suite covers:
+1. Uploading files to S3
+2. Generating presigned URLs for S3 objects
+3. Listing S3 bucket contents
+4. ApplicationService file upload functionality
+
+These tests interact with a real S3 bucket (specified by AWS_S3_BUCKET environment variable)
+to verify the correct operation of S3-related functions. The ApplicationService test uses
+mocking to isolate the service from external dependencies.
+
+Note: These tests require valid AWS credentials and permissions to access the specified S3 bucket.
+"""
+
 import os
 import sys
 import pytest

@@ -1,3 +1,16 @@
+"""
+This module contains unit tests for the ApplicationService class.
+
+It covers the following main functionalities:
+1. Uploading files to S3
+2. Generating presigned URLs for S3 objects
+3. Submitting application files
+4. Error handling for file uploads and API requests
+
+The tests use mocking to isolate the ApplicationService from external dependencies
+such as the S3 service and the Pavo API.
+"""
+
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 import sys
