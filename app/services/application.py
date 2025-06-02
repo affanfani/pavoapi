@@ -353,8 +353,9 @@ class ApplicationService:
         try:
             upload_response = await upload_to_s3(file)
             file_key = upload_response["fileName"]
-        except:
-            print(f"Failed to upload file to S3")
+            file_url = await generate_presigned_url(file_key)
+        except Exception as e:
+            print(f"Failed to upload file to S3 or generate presigned URL: {str(e)}")
             raise InternalException()
         
 
@@ -362,7 +363,8 @@ class ApplicationService:
             "application_uid": application_uid,
             "name": file.filename,
             "type": file_type,
-            "file_key": file_key
+            "file_key": file_key,
+            "url": file_url
         }
 
         response = self.api.make_request("POST", url, body)
