@@ -1,4 +1,5 @@
 import ast
+import json
 from fastapi import HTTPException
 
 class BadRequestException(HTTPException):
@@ -7,8 +8,12 @@ class BadRequestException(HTTPException):
 
 class PassthroughException(HTTPException):
     def __init__(self, status_code: int = 400, detail: str = None):
-        detail_dict = ast.literal_eval(detail)
-        super().__init__(status_code=status_code, detail=detail_dict.get("detail"))
+        try:
+            detail_dict = json.loads(detail)
+            parsed_detail = detail_dict.get("detail", detail)
+        except json.JSONDecodeError:
+            parsed_detail = detail
+        super().__init__(status_code=status_code, detail=parsed_detail)
 
 class UnauthorizedException(HTTPException):
     def __init__(self, detail: str = None):
