@@ -352,7 +352,7 @@ class ApplicationService:
 
         try:
             upload_response = await upload_to_s3(file)
-            file_url = await generate_presigned_url(upload_response["fileName"])
+            file_key = upload_response["fileName"]
         except:
             print(f"Failed to upload file to S3")
             raise InternalException()
@@ -362,7 +362,7 @@ class ApplicationService:
             "application_uid": application_uid,
             "name": file.filename,
             "type": file_type,
-            "url": file_url
+            "file_key": file_key
         }
 
         response = self.api.make_request("POST", url, body)
@@ -371,6 +371,14 @@ class ApplicationService:
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+
+    async def get_application_file_url(self, file_key):
+        try:
+            file_url = await generate_presigned_url(file_key)
+            return file_url
+        except:
+            print(f"Failed to generate presigned URL for file: {file_key}")
+            raise InternalException()
         
     def delete_application_file(self, file_id: str):
         
