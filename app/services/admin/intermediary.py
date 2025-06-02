@@ -8,14 +8,18 @@ from app.schemas.intermediaries import (
     IntermediariesResponseDTO,
     ProviderDTO,
     IntermediaryDTO,
-    AdminIntermediaryDTO
+    AdminIntermediaryDTO,
+    IntermediaryApprovalRequestDTO
 )
-
+from app.repository.intermediary_repository import IntermediaryRepository
+from app.utils.pavo_api import PavoAPI
 
 
 class IntermediaryServices:
     def __init__(self, db: Session = None) -> None:
         self.db = db
+        self.pavo_api = PavoAPI()
+        self.repository = IntermediaryRepository(self.pavo_api)
 
     def get_intermediaries(self) -> IntermediariesResponseDTO:
         """
@@ -32,7 +36,7 @@ class IntermediaryServices:
         query_str: str = """
         SELECT 
             i.intermediary_uid,
-            i.name AS intermediary_name,
+            i.name AS intermediary_name, i.approved, 
             pi.reference AS provider_intermediary_reference,
             p.provider_uid,
             p.name AS provider_name,
@@ -54,6 +58,7 @@ class IntermediaryServices:
                 intermediaries[intermediary_uid] = IntermediaryDTO(
                     uid=intermediary_uid,
                     name=row.intermediary_name,
+                    approved=row.approved,
                     providers=[]
                 )
 
@@ -153,3 +158,18 @@ class IntermediaryServices:
             self.db.rollback()
             raise BadRequestException(detail="An unexpected error occurred.")
 
+
+    async def update_intermediary_approval(self, intermediary_uid: str, approval_request: IntermediaryApprovalRequestDTO):
+        """
+        Updates the approval status of a intermediary by delegating the operation to the repository layer.
+
+        Args:
+            intermediary_uid (str): Unique identifier of the intermediary to update.
+            approval_request (IntermediaryApprovalRequestDTO): Data containing the new approval status.
+
+        Returns:
+            Any: Result returned by the repository after updating the intermediary.
+        """
+        payload = approval_request
+        
+        return await self.repository.update_intermediary_approval(intermediary_uid, payload)
