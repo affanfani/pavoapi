@@ -12,7 +12,6 @@ from app.schemas.application import (
     AdminUpdateQuoteStatusDTO,
     AdminUpdateApplicationStatus,
     ApplicationFileUpdateRequestDTO,
-    ApplicationNoteCreateDTO,
     PolicyEndorsementDTO,
     ApplicationNoteCreateDTO,
     ApplicationDisbursementCreateDTO

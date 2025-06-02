@@ -1006,7 +1006,8 @@ class ApplicationService:
 
         body_data = {
             "application_uid": disbursement_data.application_uid,
-            "memo": disbursement_data.memo,
+            "policy_uid": disbursement_data.policyUid,
+            "endorsement_uid":disbursement_data.endorsementUid,
             "amount": disbursement_data.amount,
             "pay_to": disbursement_data.pay_to,
             "payment_sent_on": disbursement_data.payment_sent_on.isoformat() if isinstance(disbursement_data.payment_sent_on, datetime) else disbursement_data.payment_sent_on,

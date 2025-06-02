@@ -142,7 +142,8 @@ email_body = """
 <tr>
 <td class="pad" style="padding-bottom:10px;padding-left:20px;padding-right:10px;padding-top:25px;">
 <div style="color:#101112;direction:ltr;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:400;letter-spacing:0px;line-height:120%;text-align:left;mso-line-height-alt:19.2px;">
-<p style="margin: 0; margin-bottom: 20px;">Please be aware that failure to complete the signature and submit the down payment will delay the loan approval process. If you have any questions, please contact your insurance agent at {agent_email} or <a href="mailto:hello@pavoinsure.com" rel="noopener" style="text-decoration: underline; color: #006269;" target="_blank">hello@pavoinsure.com</a>.</p>
+<p style="margin: 0; margin-bottom: 20px;">Please be aware that failure to complete the signature and submit the down payment will delay the loan approval process.</p>
+<p style="margin: 0; margin-bottom: 20px;">If you have any questions, please contact your insurance agent at {agent_email} or <a href="mailto:hello@pavoinsure.com" rel="noopener" style="text-decoration: underline; color: #006269;" target="_blank">hello@pavoinsure.com</a>.</p>
 <p style="margin: 0;"><em>A reminder email will be sent with the first installment date and the option to set up recurring payments.</em></p>
 </div>
 </td>
