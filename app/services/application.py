@@ -376,8 +376,8 @@ class ApplicationService:
         try:
             file_url = await generate_presigned_url(file_key)
             return file_url
-        except:
-            print(f"Failed to generate presigned URL for file: {file_key}")
+        except Exception as e:
+            print(f"Failed to generate presigned URL for file: {file_key}, Error: {str(e)}")
             raise InternalException()
         
     def delete_application_file(self, file_id: str):
