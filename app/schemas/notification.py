@@ -11,3 +11,15 @@ class SlackNotificationDTO(BaseModel):
     """
     entry_type: str = Field(..., pattern="^(carrier|wholesaler)$")
     name: str
+
+class EmailNotificationDTO(BaseModel):
+    """
+    Data Transfer Object for Email notification payload.
+
+    Attributes:
+        entry_type (str): Type of the entry triggering the notification.
+                          Allowed values: "carrier", "wholesaler".
+        name (str): Name associated with the entry.
+    """
+    entry_type: str = Field(..., pattern="^(carrier|wholesaler)$")
+    name: str

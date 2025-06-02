@@ -6,7 +6,7 @@ import traceback
 from fastapi import HTTPException
 
 from app.core.log import logger
-from app.schemas.notification import (SlackNotificationDTO)
+from app.schemas.notification import (SlackNotificationDTO, EmailNotificationDTO)
 from app.utils.pavo_api import PavoAPI
 
 
@@ -81,6 +81,40 @@ class NotificationRepository:
         
         except Exception as e:
             logger.error("Error al enviar notificación Slack: %s", str(e))
+            traceback.print_exc()
+            raise HTTPException(
+                status_code=500,
+                detail={
+                    "message": "Error calling Phoenix",
+                    "status_code": getattr(e.response, 'status_code', 500) if hasattr(e, 'response') else 500,
+                    "response_text": str(e)
+                }
+            )
+            
+    def send_email_notification(self, payload: EmailNotificationDTO):
+        """
+        Sends a Email notification message based on the entry type and name.
+
+        Args:
+            entry_type (str): The type of entry triggering the notification (e.g., 'carrier', 'wholesaler').
+            name (str): The name associated with the entry.
+
+        Raises:
+            ValueError: If the entry_type is invalid or not recognized.
+            InternalException: If the notification could not be sent due to an internal error.
+        """
+        try:
+            body = {
+                "entry_type": payload.entry_type,
+                "name": payload.name
+            }
+                        
+            response = self.api.make_request("POST", f"/notification/email", body_data=body)
+
+            return self.__handle_response(response)
+        
+        except Exception as e:
+            logger.error("Error al enviar notificación Email: %s", str(e))
             traceback.print_exc()
             raise HTTPException(
                 status_code=500,
