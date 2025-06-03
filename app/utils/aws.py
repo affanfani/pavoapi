@@ -1,18 +1,15 @@
 import boto3
 import os
-import logging
 from dotenv import load_dotenv
 from io import BytesIO
 from ksuid import KsuidMs
-
+from app.core.log import logger
 from fastapi import File, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from botocore.exceptions import ClientError
 
 load_dotenv()
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
 s3 = boto3.client('s3', region_name=os.environ.get("AWS_REGION", "us-east-1"))
 
