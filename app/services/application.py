@@ -266,8 +266,8 @@ class ApplicationService:
     # Update Applcation Status
     # ==============================================================================
 
-    def update_application_status(self, application_uid: str, status: str):
-        url = "/applications/update_status/"
+    async def update_application_status(self, application_uid: str, status: str):
+        url = "/applications/status/"
 
         body_data = {
             "uid": application_uid,
