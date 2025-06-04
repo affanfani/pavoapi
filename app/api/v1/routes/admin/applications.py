@@ -100,7 +100,7 @@ async def void_application(
     return await applicationService.void_application(application_id)
 
 
-@router.patch("/status/update/{application_id}")
+@router.patch("/status/update/{application_uid}")
 async def update_application_status(
     application_status: AdminUpdateApplicationStatus,
     db: Session = Depends(session_scope_phoenix),
@@ -113,7 +113,7 @@ async def update_application_status(
     applicationService = ApplicationService(db)
 
     return await applicationService.update_application_status(
-        application_status.application_id, application_status.status
+        application_status.application_uid, application_status.status
     )
 
 @router.post("/files")

@@ -346,7 +346,7 @@ class AdminUpdateQuoteStatusDTO(BaseDTO):
 
 
 class AdminUpdateApplicationStatus(BaseDTO):
-    application_id: Optional[int]
+    application_uid: Optional[int]
     status: str
 
 class ApplicationNoteCreateDTO(BaseDTO):

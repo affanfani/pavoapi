@@ -721,10 +721,11 @@ class ApplicationService:
         except Exception as e:
             return {"message": "fail", "error": str(e)}
 
-    async def update_application_status(self, application_id: int, status: str):
+    async def update_application_status(self, application_uid: int, status: str):
         url: str = "/applications/status/"
+        
         body_data = {
-            "uid": str(application_id),
+            "uid": str(application_uid),
             "status": status,
         }
         try:
