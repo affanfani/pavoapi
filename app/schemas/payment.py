@@ -174,3 +174,4 @@ class AdminPaymentDTO(BaseDTO):
     payment_type: str = Field(..., alias="type")
     payment_date: datetime = Field(..., alias="date")
     payment_method: str = Field(..., alias="method")
+    endorsement_uid: Optional[str] =  Field(... , alias= "endorsementUid")

@@ -1,12 +1,11 @@
 from types import SimpleNamespace
-
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import oauth_middleware
-
 from app.db.database import session_scope
-
 from app.services.intermediary import IntermediaryService
+
+
 
 router = APIRouter()
 

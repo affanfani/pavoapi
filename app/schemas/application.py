@@ -257,8 +257,7 @@ class AdminPolicyIdDTO(BaseDTO):
     updated_at: Optional[datetime]
 
 
-class AdminPaymentIdDTO(BaseDTO):
-    payment_data: Optional[dict]
+
 
 
 class AdminFileIdDTO(BaseDTO):
@@ -289,7 +288,12 @@ class AdminEndorsementIdDTO(BaseDTO):
     carrier_name: Optional[str]
     line_of_business_name: Optional[str]
     intermediary_name: Optional[str]
+    down_payment: Optional[float] = None
 
+class AdminPaymentIdDTO(BaseDTO):
+    payment_data: Optional[dict]
+    endorsements: Optional[List[AdminEndorsementIdDTO]] = None
+    
 class AdminApplicationDTO(BaseDTO):
     id: int
     application_uid: str
@@ -356,3 +360,14 @@ class ApplicationNoteCreateDTO(BaseDTO):
 
 class DeleteNoteRequest(BaseDTO):
     name: str  
+
+
+class ApplicationDisbursementCreateDTO(BaseDTO):
+    application_uid: str
+    amount: float
+    payment_sent_on: datetime
+    pay_to: str
+    policyUid: str
+    endorsementUid: Optional[str]= None
+    notes: Optional[str] = None
+
