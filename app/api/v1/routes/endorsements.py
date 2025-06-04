@@ -47,7 +47,10 @@ async def get_endorsement_pfa(
     if not quote_uid:
         raise HTTPException(status_code=404, detail="Quote UID not found for this endorsement")
 
-    s3_key = f"FinanceAgreement_{quote_uid}_signed.pdf"
+    from datetime import datetime
+
+current_date = datetime.now()
+s3_key = f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{quote_uid}_signed.pdf"
 
     # Get bucket name from environment or config
     BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")

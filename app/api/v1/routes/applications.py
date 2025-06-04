@@ -128,13 +128,17 @@ async def send_link(
     subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
     # Send email if both name and email are available
     if name and email:
-        attachment_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote["uid"]+".pdf"
+        from datetime import datetime
+
+current_date = datetime.now()
+attachment_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "/tmp/"), f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{accepted_quote['uid']}_signed.pdf")
         
         file_service = FileService()
         await file_service.get_file_from_url(accepted_quote["pfa"], attachment_path)
         upload_file(attachment_path)
         
-        presigned_url = await generate_presigned_url("FinanceAgreement_"+accepted_quote["uid"]+".pdf")
+        s3_key = f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{accepted_quote['uid']}_signed.pdf"
+presigned_url = await generate_presigned_url(s3_key)
         
         # preparing email body with all required variables
         body = email_body.format(

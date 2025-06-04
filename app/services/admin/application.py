@@ -364,8 +364,11 @@ class ApplicationService:
         # Initialize file list
         file_list = []
         for accepted_quote in accepted_quotes:
-            filename = f"FinanceAgreement_{accepted_quote.quote_uid}_signed.pdf"
-            presigned_url = await generate_presigned_url(filename)
+            from datetime import datetime
+
+current_date = datetime.now()
+s3_key = f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{accepted_quote.quote_uid}_signed.pdf"
+            presigned_url = await generate_presigned_url(s3_key)
 
             file_list.append(
                 AdminFileIdDTO(
