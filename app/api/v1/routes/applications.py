@@ -130,15 +130,15 @@ async def send_link(
     if name and email:
         from datetime import datetime
 
-current_date = datetime.now()
-attachment_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "/tmp/"), f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{accepted_quote['uid']}_signed.pdf")
+        current_date = datetime.now()
+        attachment_path = os.path.join(os.environ.get("LOCAL_FILE_PATH", "/tmp/"), f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{accepted_quote['uid']}_signed.pdf")
         
         file_service = FileService()
         await file_service.get_file_from_url(accepted_quote["pfa"], attachment_path)
         upload_file(attachment_path)
         
         s3_key = f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{accepted_quote['uid']}_signed.pdf"
-presigned_url = await generate_presigned_url(s3_key)
+        presigned_url = await generate_presigned_url(s3_key)
         
         # preparing email body with all required variables
         body = email_body.format(

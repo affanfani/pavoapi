@@ -143,9 +143,9 @@ class ApplicationService:
             if quote_uid:
                 from datetime import datetime
 
-current_date = datetime.now()
-s3_path = f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{quote_uid[0]}_signed.pdf"
-pfa_signed = await generate_presigned_url(s3_path)
+                current_date = datetime.now()
+                s3_path = f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{quote_uid[0]}_signed.pdf"
+                pfa_signed = await generate_presigned_url(s3_path)
             else:
                 pfa_signed = None
             data = response.json()
@@ -570,9 +570,9 @@ pfa_signed = await generate_presigned_url(s3_path)
         # upload merged file to S3 bucket
         from datetime import datetime
 
-current_date = datetime.now()
-s3_path = f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{quote_uid}_signed.pdf"
-upload_file(merged_pdf_path, s3_path)
+        current_date = datetime.now()
+        s3_path = f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{quote_uid}_signed.pdf"
+        upload_file(merged_pdf_path, s3_path)
 
         # remove local files
         os.remove(pfa_file_path)

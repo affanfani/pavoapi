@@ -366,13 +366,13 @@ class ApplicationService:
         for accepted_quote in accepted_quotes:
             from datetime import datetime
 
-current_date = datetime.now()
-s3_key = f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{accepted_quote.quote_uid}_signed.pdf"
+            current_date = datetime.now()
+            s3_key = f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{accepted_quote.quote_uid}_signed.pdf"
             presigned_url = await generate_presigned_url(s3_key)
 
             file_list.append(
                 AdminFileIdDTO(
-                    name=filename,
+                    name=s3_key,
                     file_type="Signed PFA",
                     created_at=accepted_quote.created_at,
                     url=presigned_url,
