@@ -34,12 +34,14 @@ from app.schemas.insured import InsuredDTO
 from fastapi import HTTPException
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
+from app.repository.application_repository import ApplicationRepository
 
 
 class ApplicationService:
     def __init__(self, db: Session = None):
         self.db = db
         self.api = PavoAPI()
+        self.repository = ApplicationRepository(self.api)
 
     async def get_all_application(
         self, offset: int = None, limit: int = None
@@ -1055,3 +1057,5 @@ class ApplicationService:
             )
             raise PassthroughException(response.status_code, response.text)
         
+    async def get_application_uid(self, application_uid):
+        return await self.repository.get_application_uid(application_uid)
