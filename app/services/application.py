@@ -141,7 +141,11 @@ class ApplicationService:
                 .order_by(AcceptedQuote.created_at.asc()).first()
             )
             if quote_uid:
-                pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
+                from datetime import datetime
+
+current_date = datetime.now()
+s3_path = f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{quote_uid[0]}_signed.pdf"
+pfa_signed = await generate_presigned_url(s3_path)
             else:
                 pfa_signed = None
             data = response.json()
@@ -564,7 +568,11 @@ class ApplicationService:
         merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
 
         # upload merged file to S3 bucket
-        upload_file(merged_pdf_path)
+        from datetime import datetime
+
+current_date = datetime.now()
+s3_path = f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{quote_uid}_signed.pdf"
+upload_file(merged_pdf_path, s3_path)
 
         # remove local files
         os.remove(pfa_file_path)
