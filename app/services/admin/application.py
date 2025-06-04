@@ -537,8 +537,15 @@ class ApplicationService:
     ) -> AdminAcceptIdentifier:
         url = "/applications/status/"
 
+        application = self.db.execute(
+            text("SELECT * FROM applications WHERE id = :application_id"),
+            {"application_id": application_id},
+        ).fetchone()
+
+        application_uid = application.application_uid if application else None
+        
         body_data = {
-            "uid": str(application_id),
+            "uid": str(application_uid),
             "status": "activated",
         }
         # Make the API request to update the application status
