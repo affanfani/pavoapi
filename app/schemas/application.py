@@ -362,7 +362,7 @@ class DeleteNoteRequest(BaseDTO):
     name: str  
 
 
-class ApplicationDisbursementCreateDTO(BaseDTO):
+class ApplicationDisbursementDTO(BaseDTO):
     application_uid: str
     amount: float
     payment_sent_on: datetime
