@@ -1,5 +1,5 @@
 import requests, os, json, fitz
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from PIL import Image
 from decimal import Decimal
@@ -32,7 +32,7 @@ class ApplicationService:
         self.api = PavoAPI()
 
     def generate_s3_key(self, quote_uid: str) -> str:
-        current_date = datetime.now()
+        current_date = datetime.now(timezone.utc)
         return f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{quote_uid}_signed.pdf"
 
     # ==============================================================================
