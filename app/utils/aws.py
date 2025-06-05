@@ -43,10 +43,13 @@ async def upload_to_s3(file: UploadFile = File(...)):
         "fileName": f"{put_key}"
     }
 
-def upload_file(file_path):
-    file_name = file_path.split('/')[-1]
-    s3.upload_file(file_path, BUCKET_NAME, file_name)
-    return f"Successfully uploaded {file_name} to {BUCKET_NAME}."
+def upload_file(file_path, s3_key):
+    try:
+        s3.upload_file(file_path, BUCKET_NAME, s3_key)
+        return f"Successfully uploaded file to {BUCKET_NAME} with key: {s3_key}"
+    except Exception as e:
+        print(f"Error uploading file to S3: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to upload file to S3")
 
 def download_from_s3(file_name):
     print(f"Downloading {file_name} from {BUCKET_NAME} to {LOCAL_FILE_PATH}")

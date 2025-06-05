@@ -567,15 +567,8 @@ class ApplicationService:
         
         merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
 
-        # Generate S3 key
-        s3_key = self.generate_s3_key(quote_uid)
-
         # upload merged file to S3 bucket
-        upload_file(merged_pdf_path, s3_key)
-
-        # Store S3 key in AcceptedQuote
-        accepted_quote.s3_key = s3_key
-        self.db.commit()
+        upload_file(merged_pdf_path)
 
         # remove local files
         os.remove(pfa_file_path)
