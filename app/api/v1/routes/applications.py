@@ -25,16 +25,39 @@ router = APIRouter()
 
 
 
+from sqlalchemy import text
+import traceback
+from fastapi import HTTPException
+
 @router.post("")
 async def create_application(
     application: ApplicationRequestDTO,
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService(db)
-    response = applicationService.create(application, session_data)
+    print(f"Create application called with session data: {session_data}")  # Debug log
+    print(f"Application data: {application}")  # Debug log
 
-    return response
+    # Test database connection
+    try:
+        result = db.execute(text("SELECT 1"))
+        print(f"Database connection test result: {result.scalar()}")
+    except Exception as e:
+        error_msg = f"Database connection test failed: {str(e)}"
+        print(error_msg)
+        print(traceback.format_exc())  # Print full traceback
+        raise HTTPException(status_code=500, detail=error_msg)
+
+    applicationService = ApplicationService(db)
+    try:
+        response = applicationService.create(application, session_data)
+        print(f"Application created successfully: {response}")  # Debug log
+        return response
+    except Exception as e:
+        error_msg = f"Error creating application: {str(e)}"
+        print(error_msg)
+        print(traceback.format_exc())  # Print full traceback
+        raise HTTPException(status_code=500, detail=error_msg)
 
 
 @router.put("/{application_uid}")
