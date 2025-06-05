@@ -85,7 +85,21 @@ class ApplicationService:
                     status IN ('selected', 'accepted')
                 GROUP BY
                     application_id
-            )
+            ), 
+            selected_providers AS (
+				SELECT 
+					qt.application_id,
+                    qt.external_identifiers, 
+                    qt.status as quote_status, 
+					pr.name as finance_company, 
+                    pr.provider_uid
+                FROM
+					providers pr
+                LEFT JOIN
+					quotes qt ON pr.provider_uid = qt.provider_uid
+                GROUP BY
+                    qt.application_id
+            )            
             SELECT
                 a.id,
                 a.application_uid,
@@ -111,6 +125,9 @@ class ApplicationService:
                 s.created_at AS status_created_at,
                 s.updated_at AS status_updated_at,
                 COALESCE(q.selected_quotes_count, 0) AS selected_quotes,
+                pr.external_identifiers,
+                pr.quote_status, 
+                pr.finance_company, 
                 v1.created_at AS version_1_created_at
             FROM
                 applications a
@@ -129,7 +146,9 @@ class ApplicationService:
             INNER JOIN
                 latest_status s ON a.id = s.application_id AND s.rn = 1
             LEFT JOIN
-                selected_quotes q ON a.id = q.application_id
+                selected_quotes q ON a.id = q.application_id 
+            LEFT JOIN 
+                selected_providers pr ON a.id = pr.application_id     
             WHERE
                 s.status IS NOT NULL
                 AND EXISTS (
@@ -200,6 +219,7 @@ class ApplicationService:
                 updated_at=application.updated_at if application.updated_at else None,
                 is_deleted=application.deleted_at is not None,
                 selected_quotes=application.selected_quotes,
+                finance_company=application.finance_company,
             )
 
             applications_list.append(application_dto)

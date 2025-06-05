@@ -163,6 +163,7 @@ class AdminApplicationResponseDTO(BaseDTO):
     updated_at: Optional[datetime]
     is_deleted: Optional[bool]
     selected_quotes: int
+    finance_company: Optional[str] = None
 
 
 class AdminApplicationsListResponseDTO(BaseDTO):
