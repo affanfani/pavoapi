@@ -1057,5 +1057,5 @@ class ApplicationService:
             )
             raise PassthroughException(response.status_code, response.text)
         
-    async def get_application_uid(self, application_uid):
+    async def get_application_uid(self, application_uid: str):
         return await self.repository.get_application_uid(application_uid)

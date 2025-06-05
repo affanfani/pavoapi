@@ -44,10 +44,9 @@ class ApplicationRepository:
                 }
             )
 
-    async def get_application_uid(self, application_uid: str):        
-        try:
-            applicationuid = application_uid
-            response = self.api.make_request("GET", f"/applications/{applicationuid}")
+    async def get_application_uid(self, application_uid: str):  
+        try:            
+            response = self.api.make_request("GET", f"/applications/details/{application_uid}")
 #
             return self.__handle_response(response)
         

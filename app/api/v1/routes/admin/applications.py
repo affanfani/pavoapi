@@ -35,6 +35,19 @@ async def get_applications(
     # Call the get_all_application method from the service
     return await applicationService.get_all_application(None, None)
 
+@router.get("/details/{application_uid}")
+async def get_application_uid(
+    application_uid: str,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")
+
+    service = ApplicationService(db)
+    
+    return await service.get_application_uid(application_uid)
 
 @router.get("/{application_id}")
 async def get_application(
@@ -347,16 +360,3 @@ def validate_roles(session_data: SimpleNamespace):
     if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")
     
-@router.get("/{application_uid}")
-async def get_application_uid(
-    application_uid: str,
-    db: Session = Depends(session_scope_phoenix),
-    session_data: SimpleNamespace = Depends(oauth_middleware),
-):
-    roles = getattr(session_data, "roles", [])
-    if ADMIN not in roles:
-        raise UnauthorizedException(detail="Access denied. Admins only.")
-
-    service = ApplicationService(db)
-    
-    return await service.get_application_uid(application_uid)
