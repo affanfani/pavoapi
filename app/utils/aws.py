@@ -7,6 +7,7 @@ from app.core.log import logger
 from fastapi import File, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from botocore.exceptions import ClientError
+from app.core.log import logger
 
 load_dotenv()
 
