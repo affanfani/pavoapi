@@ -165,13 +165,13 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
-            quote_uid = (
-                self.db.query(AcceptedQuote.quote_uid)
+            accepted_quote = (
+                self.db.query(AcceptedQuote)
                 .filter(
                     AcceptedQuote.application_uid == application_uid,
                     AcceptedQuote.deleted_at == None
                 )
-                .order_by(AcceptedQuote.created_at.asc()).first()
+                .order_by(AcceptedQuote.created_at.desc()).first()
             )
             if quote_uid:
                 # Try new format first
@@ -655,6 +655,8 @@ class ApplicationService:
 
         # remove local files
         os.remove(pfa_file_path)
+
+        logging.info(f"Successfully completed PFA for application {application_uid} and quote {quote_uid}")
         
     def resize_image(self, image_path, output_size):
         image = Image.open(image_path)
