@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, UploadFile, File, Form
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from sqlalchemy.orm import Session
 from types import SimpleNamespace
 from app.services.admin.application import ApplicationService
@@ -14,7 +14,7 @@ from app.schemas.application import (
     ApplicationFileUpdateRequestDTO,
     PolicyEndorsementDTO,
     ApplicationNoteCreateDTO,
-    ApplicationDisbursementCreateDTO
+    ApplicationDisbursementDTO
 )
 from app.schemas.insured import InsuredDTO
 
@@ -260,7 +260,7 @@ async def delete_application_note(
 # appication_disbursements related
 @router.post("/disbursement")
 async def post_application_note(
-    disbursement_data: ApplicationDisbursementCreateDTO,  
+    disbursement_data: ApplicationDisbursementDTO,  
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
@@ -272,7 +272,7 @@ async def post_application_note(
     the request.
 
     Args:
-        disbursement_data (ApplicationDisbursementCreateDTO): The data for creating the disbursement.
+        disbursement_data (ApplicationDisbursementDTO): The data for creating the disbursement.
 
     Returns:
         dict: The newly created disbursement record.
@@ -311,6 +311,44 @@ async def get_application_notes(
 
     disbursement = await application_service.get_application_disbursement(application_uid)
     return {"disbursement": disbursement}
+
+@router.put("/disbursement/{disbursement_id}")
+async def update_application_disbursement(
+    disbursement_id: int,
+    disbursement_data: ApplicationDisbursementDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Endpoint to update an existing application disbursement.
+
+    This endpoint accepts updated disbursement data and calls the external API to update
+    the disbursement record identified by `disbursement_id`. It associates the update with
+    the user making the request.
+
+    Args:
+        disbursement_id (int): The ID of the disbursement to update.
+        disbursement_data (ApplicationDisbursementDTO): The updated disbursement data.
+        db (Session): Database session.
+        session_data (SimpleNamespace): The authenticated user session data.
+
+    Returns:
+        dict: The updated disbursement record returned from the external API.
+
+    Raises:
+        HTTPException: If the disbursement update fails or the disbursement is not found.
+    """
+    application_service = PortalApplication(db)
+
+    updated_disbursement = await application_service.update_application_disbursement(
+        disbursement_id, disbursement_data, session_data.email
+    )
+
+    if not updated_disbursement:
+        raise HTTPException(status_code=404, detail="Disbursement not found")
+
+    return {"updated_disbursement": updated_disbursement}
+
 
 @router.delete("/disbursement/{disbursement_id}")
 async def delete_application_note(
