@@ -6,12 +6,13 @@ from decimal import Decimal
 
 
 
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.users import User
 from app.schemas.insured import InsuredDTO
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO, ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementCreateDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO, ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementDTO
 
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
@@ -33,7 +34,10 @@ class ApplicationService:
 
     def generate_s3_key(self, quote_uid: str) -> str:
         current_date = datetime.now(timezone.utc)
-        return f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{quote_uid}_signed.pdf"
+        return (
+            f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/"
+            f"FinanceAgreement_{quote_uid}_signed.pdf"
+        )
 
     # ==============================================================================
     # Create an application
@@ -136,16 +140,17 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
-            accepted_quote = (
-                self.db.query(AcceptedQuote)
+            quote_uid = (
+                self.db.query(AcceptedQuote.quote_uid)
                 .filter(
                     AcceptedQuote.application_uid == application_uid,
                     AcceptedQuote.deleted_at == None
                 )
-                .order_by(AcceptedQuote.created_at.desc()).first()
+                .order_by(AcceptedQuote.created_at.asc()).first()
             )
-            if accepted_quote and accepted_quote.s3_key:
-                pfa_signed = await generate_presigned_url(accepted_quote.s3_key)
+            if quote_uid:
+                s3_key = self.generate_s3_key(quote_uid[0])
+                pfa_signed = await generate_presigned_url(s3_key)
             else:
                 pfa_signed = None
             data = response.json()
@@ -572,8 +577,6 @@ class ApplicationService:
 
         # remove local files
         os.remove(pfa_file_path)
-
-        logging.info(f"Successfully completed PFA for application {application_uid} and quote {quote_uid}")
         
     def resize_image(self, image_path, output_size):
         image = Image.open(image_path)
@@ -988,7 +991,7 @@ class ApplicationService:
         return
     
 
-    async def create_application_disbursement(self, disbursement_data: ApplicationDisbursementCreateDTO, email: str):
+    async def create_application_disbursement(self, disbursement_data: ApplicationDisbursementDTO, email: str):
         """
         Creates a new disbursement record for an application.
 
@@ -996,7 +999,7 @@ class ApplicationService:
         It includes user-specific information such as the user's email and roles.
 
         Args:
-            note_data (ApplicationDisbursementCreateDTO): The data for creating the disbursement.
+            note_data (ApplicationDisbursementDTO): The data for creating the disbursement.
             email (str): The email of the user creating the disbursement to get the user id to be stored as created_by.
 
         Returns:
@@ -1054,6 +1057,59 @@ class ApplicationService:
             return (data)
         else:
             raise PassthroughException(response.status_code, response.text)
+        
+    async def update_application_disbursement(
+        self,
+        disbursement_id: int,
+        disbursement_data: ApplicationDisbursementDTO,
+        email: str,
+    ) -> dict | None:
+        """
+        Updates an existing application disbursement record via external API.
+
+        This method calls the external API endpoint to update the disbursement identified by
+        `disbursement_id`. It includes user-specific information such as the email to retrieve
+        the user ID and passes the updated disbursement data.
+
+        Args:
+            disbursement_id (int): The ID of the disbursement to update.
+            disbursement_data (ApplicationDisbursementDTO): The updated disbursement data.
+            email (str): Email of the user performing the update, used to fetch user ID.
+
+        Returns:
+            dict | None: The updated disbursement record returned by the API, or None if not found.
+
+        Raises:
+            PassthroughException: If the API response status indicates failure.
+        """
+        user = self.get_user_by_email(email)
+        if not user:
+            raise PassthroughException(404, "User not found")
+
+        user_id = user.id
+
+        body_data = {
+            "application_uid": disbursement_data.application_uid,
+            "policy_uid": disbursement_data.policyUid,
+            "endorsement_uid": disbursement_data.endorsementUid,
+            "amount": disbursement_data.amount,
+            "pay_to": disbursement_data.pay_to,
+            "payment_sent_on": disbursement_data.payment_sent_on.isoformat()
+                if isinstance(disbursement_data.payment_sent_on, datetime) else disbursement_data.payment_sent_on,
+            "notes": disbursement_data.notes,
+            "user_id": user_id,
+        }
+
+        response = self.api.make_request("PUT", f"/applications/disbursement/{disbursement_id}", body_data)
+
+        if response.status_code in [200, 204]:
+            return response.json()
+        elif response.status_code == 404:
+            return None
+        else:
+            raise PassthroughException(response.status_code, response.text)
+
+
         
     async def delete_application_disbursement(self, disbursement_id: int, email:str):
         """
