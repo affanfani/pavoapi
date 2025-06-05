@@ -31,6 +31,10 @@ class ApplicationService:
         self.db = db
         self.api = PavoAPI()
 
+    def generate_s3_key(self, quote_uid: str) -> str:
+        current_date = datetime.now()
+        return f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/FinanceAgreement_{quote_uid}_signed.pdf"
+
     # ==============================================================================
     # Create an application
     # ==============================================================================
@@ -132,16 +136,16 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
-            quote_uid = (
-                self.db.query(AcceptedQuote.quote_uid)
+            accepted_quote = (
+                self.db.query(AcceptedQuote)
                 .filter(
                     AcceptedQuote.application_uid == application_uid,
                     AcceptedQuote.deleted_at == None
                 )
-                .order_by(AcceptedQuote.created_at.asc()).first()
+                .order_by(AcceptedQuote.created_at.desc()).first()
             )
-            if quote_uid:
-                pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
+            if accepted_quote and accepted_quote.s3_key:
+                pfa_signed = await generate_presigned_url(accepted_quote.s3_key)
             else:
                 pfa_signed = None
             data = response.json()
@@ -563,11 +567,20 @@ class ApplicationService:
         
         merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
 
+        # Generate S3 key
+        s3_key = self.generate_s3_key(quote_uid)
+
         # upload merged file to S3 bucket
-        upload_file(merged_pdf_path)
+        upload_file(merged_pdf_path, s3_key)
+
+        # Store S3 key in AcceptedQuote
+        accepted_quote.s3_key = s3_key
+        self.db.commit()
 
         # remove local files
         os.remove(pfa_file_path)
+
+        logging.info(f"Successfully completed PFA for application {application_uid} and quote {quote_uid}")
         
     def resize_image(self, image_path, output_size):
         image = Image.open(image_path)
