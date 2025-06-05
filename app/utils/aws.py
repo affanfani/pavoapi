@@ -7,6 +7,7 @@ from ksuid import KsuidMs
 from fastapi import File, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from botocore.exceptions import ClientError
+from app.core.log import logger
 
 load_dotenv()
 
@@ -48,7 +49,7 @@ def upload_file(file_path, s3_key):
         s3.upload_file(file_path, BUCKET_NAME, s3_key)
         return f"Successfully uploaded file to {BUCKET_NAME} with key: {s3_key}"
     except Exception as e:
-        print(f"Error uploading file to S3: {str(e)}")
+        logger.error(f"Error uploading file to S3: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to upload file to S3")
 
 def download_from_s3(file_name):
