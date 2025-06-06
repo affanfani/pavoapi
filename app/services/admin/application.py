@@ -97,7 +97,8 @@ class ApplicationService:
                 FROM
 					providers pr
                 LEFT JOIN
-					quotes qt ON pr.provider_uid = qt.provider_uid
+					quotes qt ON pr.provider_uid = qt.provider_uid 
+                WHERE qt.status = 'accepted' 
                 GROUP BY
                     qt.application_id
             )            
