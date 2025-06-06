@@ -1,3 +1,4 @@
+import json
 from sqlalchemy import text
 from datetime import datetime
 from sqlalchemy.orm import Session
@@ -34,12 +35,14 @@ from app.schemas.insured import InsuredDTO
 from fastapi import HTTPException
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
+from app.repository.application_repository import ApplicationRepository
 
 
 class ApplicationService:
     def __init__(self, db: Session = None):
         self.db = db
         self.api = PavoAPI()
+        self.repository = ApplicationRepository(self.api)
 
     async def get_all_application(
         self, offset: int = None, limit: int = None
@@ -83,7 +86,21 @@ class ApplicationService:
                     status IN ('selected', 'accepted')
                 GROUP BY
                     application_id
-            )
+            ), 
+            selected_providers AS (
+				SELECT 
+					qt.application_id,
+                    qt.external_identifiers, 
+                    qt.status as quote_status, 
+					pr.name as finance_company, 
+                    pr.provider_uid
+                FROM
+					providers pr
+                LEFT JOIN
+					quotes qt ON pr.provider_uid = qt.provider_uid
+                GROUP BY
+                    qt.application_id
+            )            
             SELECT
                 a.id,
                 a.application_uid,
@@ -109,6 +126,9 @@ class ApplicationService:
                 s.created_at AS status_created_at,
                 s.updated_at AS status_updated_at,
                 COALESCE(q.selected_quotes_count, 0) AS selected_quotes,
+                pr.external_identifiers,
+                pr.quote_status, 
+                pr.finance_company, 
                 v1.created_at AS version_1_created_at
             FROM
                 applications a
@@ -127,7 +147,9 @@ class ApplicationService:
             INNER JOIN
                 latest_status s ON a.id = s.application_id AND s.rn = 1
             LEFT JOIN
-                selected_quotes q ON a.id = q.application_id
+                selected_quotes q ON a.id = q.application_id 
+            LEFT JOIN 
+                selected_providers pr ON a.id = pr.application_id     
             WHERE
                 s.status IS NOT NULL
                 AND EXISTS (
@@ -177,6 +199,24 @@ class ApplicationService:
                 if application.carrier_uid
                 else None
             )
+            
+            raw_identifiers = application.external_identifiers
+            external_ids = None
+            
+            if raw_identifiers:
+                if isinstance(raw_identifiers, (dict, list)):                    
+                    external_ids = json.dumps(raw_identifiers)
+                    
+                elif isinstance(raw_identifiers, str):
+                    try:                        
+                        parsed = json.loads(raw_identifiers.replace("'", '"'))
+                        external_ids = json.dumps(parsed)
+                    except Exception:                        
+                        external_ids = raw_identifiers                    
+                else:
+                    external_ids = None
+            else:
+                external_ids = None       
 
             # Create the Application DTO
             application_dto = AdminApplicationResponseDTO(
@@ -198,6 +238,8 @@ class ApplicationService:
                 updated_at=application.updated_at if application.updated_at else None,
                 is_deleted=application.deleted_at is not None,
                 selected_quotes=application.selected_quotes,
+                finance_company=application.finance_company,
+                external_identifiers=external_ids,
             )
 
             applications_list.append(application_dto)
@@ -205,6 +247,7 @@ class ApplicationService:
         return AdminApplicationsListResponseDTO(
             count=len(applications_list), applications=applications_list
         )
+        
 
     async def get_application_by_id(self, application_id: int) -> AdminApplicationDTO:
         # Query to get application, policy, and insured details
@@ -1055,3 +1098,17 @@ class ApplicationService:
             )
             raise PassthroughException(response.status_code, response.text)
         
+    async def get_application_uid(self, application_uid: str):
+        """
+        Retrieve application details by application UID.
+
+        This method delegates the operation to the repository layer to fetch 
+        the application data associated with the provided UID.
+
+        Args:
+            application_uid (str): The unique identifier of the application.
+
+        Returns:
+            Any: The application details retrieved from the repository, typically as a dictionary or model instance.
+        """
+        return await self.repository.get_application_uid(application_uid)
