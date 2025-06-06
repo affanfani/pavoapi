@@ -1,3 +1,4 @@
+import json
 from sqlalchemy import text
 from datetime import datetime
 from sqlalchemy.orm import Session
@@ -198,6 +199,24 @@ class ApplicationService:
                 if application.carrier_uid
                 else None
             )
+            
+            raw_identifiers = application.external_identifiers
+            external_ids = None
+            print("RAW EXTERNAL IDENTIFIERS:", raw_identifiers)
+            if raw_identifiers:
+                if isinstance(raw_identifiers, (dict, list)):                    
+                    external_ids = json.dumps(raw_identifiers)
+                    
+                elif isinstance(raw_identifiers, str):
+                    try:                        
+                        parsed = json.loads(raw_identifiers.replace("'", '"'))
+                        external_ids = json.dumps(parsed)
+                    except Exception:                        
+                        external_ids = raw_identifiers                    
+                else:
+                    external_ids = None
+            else:
+                external_ids = None       
 
             # Create the Application DTO
             application_dto = AdminApplicationResponseDTO(
@@ -220,6 +239,7 @@ class ApplicationService:
                 is_deleted=application.deleted_at is not None,
                 selected_quotes=application.selected_quotes,
                 finance_company=application.finance_company,
+                external_identifiers=external_ids,
             )
 
             applications_list.append(application_dto)
@@ -227,6 +247,7 @@ class ApplicationService:
         return AdminApplicationsListResponseDTO(
             count=len(applications_list), applications=applications_list
         )
+        
 
     async def get_application_by_id(self, application_id: int) -> AdminApplicationDTO:
         # Query to get application, policy, and insured details

@@ -164,6 +164,7 @@ class AdminApplicationResponseDTO(BaseDTO):
     is_deleted: Optional[bool]
     selected_quotes: int
     finance_company: Optional[str] = None
+    external_identifiers: Optional[str] = None
 
 
 class AdminApplicationsListResponseDTO(BaseDTO):
@@ -371,4 +372,3 @@ class ApplicationDisbursementCreateDTO(BaseDTO):
     policyUid: str
     endorsementUid: Optional[str]= None
     notes: Optional[str] = None
-
