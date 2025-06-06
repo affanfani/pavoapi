@@ -41,6 +41,23 @@ async def get_application_uid(
     db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
+    """
+    Retrieve application details by UID.
+
+    This endpoint is restricted to users with the 'ADMIN' role.
+    It returns the application information associated with the given `application_uid`.
+
+    Args:
+        application_uid (str): Unique identifier of the application to retrieve.
+        db (Session): SQLAlchemy database session injected via dependency.
+        session_data (SimpleNamespace): Auth session data, injected by OAuth middleware.
+
+    Raises:
+        UnauthorizedException: If the requesting user is not an admin.
+
+    Returns:
+        JSON response with application details, as returned by ApplicationService.get_application_uid().
+    """
     roles = getattr(session_data, "roles", [])
     if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")

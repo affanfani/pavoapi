@@ -202,7 +202,7 @@ class ApplicationService:
             
             raw_identifiers = application.external_identifiers
             external_ids = None
-            print("RAW EXTERNAL IDENTIFIERS:", raw_identifiers)
+            
             if raw_identifiers:
                 if isinstance(raw_identifiers, (dict, list)):                    
                     external_ids = json.dumps(raw_identifiers)
@@ -1099,4 +1099,16 @@ class ApplicationService:
             raise PassthroughException(response.status_code, response.text)
         
     async def get_application_uid(self, application_uid: str):
+        """
+        Retrieve application details by application UID.
+
+        This method delegates the operation to the repository layer to fetch 
+        the application data associated with the provided UID.
+
+        Args:
+            application_uid (str): The unique identifier of the application.
+
+        Returns:
+            Any: The application details retrieved from the repository, typically as a dictionary or model instance.
+        """
         return await self.repository.get_application_uid(application_uid)

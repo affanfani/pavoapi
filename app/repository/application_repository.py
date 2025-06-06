@@ -44,7 +44,27 @@ class ApplicationRepository:
                 }
             )
 
-    async def get_application_uid(self, application_uid: str):  
+    async def get_application_uid(self, application_uid: str):
+        """
+        Fetches application details from the Phoenix API by application UID.
+
+        This method sends a GET request to the Phoenix service to retrieve the
+        application information associated with the specified UID. Handles 
+        potential errors by logging them and raising an HTTPException with details.
+
+        Args:
+            application_uid (str): The unique identifier of the application.
+
+        Returns:
+            Any: Parsed response from the Phoenix API containing the application details.
+
+        Raises:
+            HTTPException: If there is an error during the API call or in the response,
+                        with status code 500 and additional diagnostic information.
+
+        Logs:
+            - API call errors with traceback and full response info when available.
+        """
         try:            
             response = self.api.make_request("GET", f"/applications/details/{application_uid}")
 #
