@@ -193,6 +193,21 @@ class ApplicationService:
         else:
             logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+
+    async def find_latest_pfa(self, s3_key_prefix: str):
+        # This method should list all objects with the given prefix and return the presigned URL of the latest one
+        # Implementation depends on your S3 interaction method (boto3, etc.)
+        # For now, we'll use a placeholder implementation
+        objects = list_objects_with_prefix(s3_key_prefix)
+        if objects:
+            latest_object = max(objects, key=lambda x: x['LastModified'])
+            return await generate_presigned_url(latest_object['Key'])
+        return None
+
+def list_objects_with_prefix(prefix: str):
+    # Placeholder function - replace with actual S3 listing logic
+    # This should return a list of objects with their metadata
+    pass
         
     # ==============================================================================
     # Send quotes to the insured
