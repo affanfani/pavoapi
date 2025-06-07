@@ -1,0 +1,8 @@
+pytest
+pytest-asyncio
+<<<<<<< HEAD
+boto3
+moto
+httpx
+=======
+>>>>>>> 9604f23 (Added test cases for finance agreement)
