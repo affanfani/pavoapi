@@ -44,7 +44,23 @@ async def upload_to_s3(file: UploadFile = File(...)):
         "fileName": f"{put_key}"
     }
 
-def upload_file(file_path, s3_key):
+def upload_file(file_path: str, s3_key: str) -> None:
+    """
+    Upload a file to an S3 bucket.
+
+    This function uploads a file from the local file system to the specified S3 bucket
+    using the provided S3 key.
+
+    Args:
+        file_path (str): The local path of the file to be uploaded.
+        s3_key (str): The S3 key (path) where the file will be stored in the bucket.
+
+    Raises:
+        HTTPException: If there's an error during the upload process.
+
+    Example:
+        >>> upload_file('/path/to/local/file.txt', 'folder/file.txt')
+    """
     try:
         s3.upload_file(file_path, BUCKET_NAME, s3_key)
         logger.info(f"Successfully uploaded file to {BUCKET_NAME} with key: {s3_key}")
