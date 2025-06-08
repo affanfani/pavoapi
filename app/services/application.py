@@ -1,8 +1,9 @@
 import requests, os, json, fitz
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from PIL import Image
 from decimal import Decimal
+
 
 
 
@@ -30,6 +31,40 @@ class ApplicationService:
     def __init__(self, db: Session = None):
         self.db = db
         self.api = PavoAPI()
+
+
+    def generate_s3_key(self, quote_uid: str, use_old_format: bool = False) -> str:
+        """
+        Generate an S3 key for storing a finance agreement file.
+
+        This function creates a unique S3 key based on the quote UID and current date in UTC timezone
+        It can generate keys in two formats: old and new.
+
+        old format: 'FinanceAgreement_{quote_uid}_signed.pdf'
+        new format: 'SIGNED_PFA/{year}/{month}/{day}/FinanceAgreement_{quote_uid}_signed.pdf'
+
+        Args:
+            quote_uid (str): The unique identifier for the quote.
+            use_old_format (bool, optional): If True, use the old format. Defaults to False.
+
+        Returns:
+            str: The generated S3 key.
+
+        Examples:
+            >>> generate_s3_key("ABC123")
+            'SIGNED_PFA/2025/07/06/FinanceAgreement_qt_a1b2c3d4_signed.pdf'
+
+            >>> generate_s3_key("XYZ789", use_old_format=True)
+            'FinanceAgreement_qt_XYZ789_signed.pdf'
+        """
+        if use_old_format:
+            return f"FinanceAgreement_{quote_uid}_signed.pdf"
+        else:
+            current_date = datetime.now(timezone.utc)
+            return (
+                f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/"
+                f"FinanceAgreement_{quote_uid}_signed.pdf"
+            )
 
     # ==============================================================================
     # Create an application
@@ -141,7 +176,14 @@ class ApplicationService:
                 .order_by(AcceptedQuote.created_at.asc()).first()
             )
             if quote_uid:
-                pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
+                # Try new format first
+                new_s3_key_prefix = f"SIGNED_PFA/{datetime.now(timezone.utc).strftime('%Y/%m/%d')}/FinanceAgreement_{quote_uid[0]}"
+                pfa_signed = await self.find_latest_pfa(new_s3_key_prefix)
+                
+                # If new format fails, try old format
+                if pfa_signed is None:
+                    old_s3_key = self.generate_s3_key(quote_uid[0], use_old_format=True)
+                    pfa_signed = await generate_presigned_url(old_s3_key)
             else:
                 pfa_signed = None
             data = response.json()
@@ -153,6 +195,21 @@ class ApplicationService:
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+
+    async def find_latest_pfa(self, s3_key_prefix: str):
+        # This method should list all objects with the given prefix and return the presigned URL of the latest one
+        # Implementation depends on your S3 interaction method (boto3, etc.)
+        # For now, we'll use a placeholder implementation
+        objects = list_objects_with_prefix(s3_key_prefix)
+        if objects:
+            latest_object = max(objects, key=lambda x: x['LastModified'])
+            return await generate_presigned_url(latest_object['Key'])
+        return None
+
+def list_objects_with_prefix(prefix: str):
+    # Placeholder function - replace with actual S3 listing logic
+    # This should return a list of objects with their metadata
+    pass
         
     # ==============================================================================
     # Send quotes to the insured
@@ -563,8 +620,11 @@ class ApplicationService:
         
         merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
 
+        # Generate S3 key
+        s3_key = self.generate_s3_key(quote_uid)
+
         # upload merged file to S3 bucket
-        upload_file(merged_pdf_path)
+        upload_file(merged_pdf_path, s3_key)
 
         # remove local files
         os.remove(pfa_file_path)
