@@ -7,7 +7,6 @@ from app.core.log import logger
 from fastapi import File, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from botocore.exceptions import ClientError
-from app.core.log import logger
 
 load_dotenv()
 
@@ -63,7 +62,6 @@ def upload_file(file_path):
 
 def download_from_s3(file_name):
     logger.info(f"Downloading {file_name} from {BUCKET_NAME} to {LOCAL_FILE_PATH}")
-    logger.info(f"Downloading {file_name} from {BUCKET_NAME} to {LOCAL_FILE_PATH}")
     
     local_file = os.path.join(LOCAL_FILE_PATH, file_name)
     try:
@@ -90,7 +88,9 @@ async def get_from_s3(file_name):
     extension_type = "text/plain"
     if extension == "png":
         extension_type = "image/png"
-    elif extension in ["jpg", "jpeg"]:
+    elif extension == "jpg":
+        extension_type = "image/jpg"
+    elif extension == "jpeg":
         extension_type = "image/jpeg"
     elif extension == "pdf":
         extension_type = "application/pdf"
