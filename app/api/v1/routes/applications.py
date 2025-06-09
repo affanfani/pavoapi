@@ -132,12 +132,9 @@ async def send_link(
         
         file_service = FileService()
         await file_service.get_file_from_url(accepted_quote["pfa"], attachment_path)
+        upload_file(attachment_path)
         
-        application_service = ApplicationService(db)
-        s3_key = application_service.generate_s3_key(accepted_quote["uid"])
-        upload_file(attachment_path, s3_key)
-        
-        presigned_url = await generate_presigned_url(s3_key)
+        presigned_url = await generate_presigned_url("FinanceAgreement_"+accepted_quote["uid"]+".pdf")
         
         # preparing email body with all required variables
         body = email_body.format(
