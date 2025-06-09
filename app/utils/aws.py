@@ -8,15 +8,44 @@ from fastapi import File, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from botocore.exceptions import ClientError
 from app.core.log import logger
+from datetime import datetime,timezone
 
 load_dotenv()
 
 s3 = boto3.client('s3', region_name=os.environ.get("AWS_REGION", "us-east-1"))
+CURRENT_UTC_DATE = datetime.now(timezone.utc).strftime("%Y/%m/%d")
+
 
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH", "/tmp/")
 
+
+
 async def upload_to_s3(file: UploadFile = File(...)):
+    """
+    Upload a file to an S3 bucket using FastAPI's UploadFile.
+
+    This async function handles file uploads to AWS S3, organizing files into different
+    folders based on their type (signatures vs other application uploads). It generates
+    a unique key using KsuidMs and maintains the original file extension.
+
+    Args:
+        file (UploadFile): The file to be uploaded, provided through FastAPI's File handling.
+
+    Returns:
+        dict: A dictionary containing:
+            - message: Success message with file name and bucket details
+            - fileName: The complete S3 key (path) where the file was stored
+
+    Raises:
+        HTTPException: Implicitly may raise exceptions during file operations or S3 upload.
+
+    Example:
+        >>> file = UploadFile(...)
+        >>> result = await upload_to_s3(file)
+        >>> print(result["fileName"])  # prints the S3 path of uploaded file
+    """
+    
     file_name = file.filename
     contents = await file.read()
 
@@ -26,9 +55,9 @@ async def upload_to_s3(file: UploadFile = File(...)):
     file_key = KsuidMs()
  
     if file_name.startswith("signature"):
-        put_key = file_name+"_"+str(file_key)+"."+extension
+        put_key = f"SIGNATURE/{CURRENT_UTC_DATE}/{file_name}_{str(file_key)}.{extension}"
     else:
-        put_key = file_name+"."+extension
+        put_key = f"APPLICATION/PORTAL_UPLOADS{CURRENT_UTC_DATE}/{file_name}.{extension}"
     
     file_obj = BytesIO(contents)
     s3.upload_fileobj(
@@ -37,8 +66,6 @@ async def upload_to_s3(file: UploadFile = File(...)):
         Key=put_key
     )
 
-    
-    
     return {
         "message": f"Successfully uploaded {file_name} to {BUCKET_NAME}.",
         "fileName": f"{put_key}"
