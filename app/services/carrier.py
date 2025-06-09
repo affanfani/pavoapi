@@ -35,7 +35,21 @@ class CarrierService:
             )
             raise PassthroughException(response.status_code, response.text)
 
-    async def active_inactive_carriers(self, request: CarrierRequestDTO):        
+    async def active_inactive_carriers(self, request: CarrierRequestDTO):
+        """
+        Fetches a list of active and inactive carriers.
+
+        This service method delegates the retrieval logic to the repository layer,
+        using the provided request payload which may include optional filters and pagination
+        parameters.
+
+        Args:
+            request (CarrierRequestDTO): DTO containing parameters such as `limit`, `offset`,
+                `name`, and `count` to filter or paginate the carrier records.
+
+        Returns:
+            list | dict: A list of carrier records or a count dictionary if `count` is True.
+        """    
         payload = request
         
         return await self.repository.active_inactive_carriers(payload)

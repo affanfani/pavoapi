@@ -88,7 +88,23 @@ class CarriersRepository:
                 })
                 
     async def active_inactive_carriers(self, payload: CarrierRequestDTO):
-        
+        """
+        Sends a POST request to the Phoenix service to retrieve active/inactive carrier records.
+
+        This method constructs and sends a POST request with the provided payload to an external service.
+        It handles potential errors by logging them and raising an HTTPException with detailed information.
+        If the response is unsuccessful (non-200 status code), additional logging is performed in the `finally` block.
+
+        Args:
+            payload (CarrierRequestDTO): Data Transfer Object containing optional filters such as
+                `limit`, `offset`, `name`, and `count`.
+
+        Returns:
+            dict: Parsed response from the Phoenix service, typically a list of carriers or a count.
+
+        Raises:
+            HTTPException: Raised with a 500 status code if any exception occurs during the request.
+        """
         try:
             body = payload
                         
@@ -108,8 +124,8 @@ class CarriersRepository:
                 }
             )
         finally:
-            if 'response' in locals():
+            if 'response' in locals() and response.status_code != 200:
                 logger.error("Error in Phoenix call", extra={
                     "status_code": response.status_code,
-                    "response_text": response.text
+                    "response_json": response.json() if response.headers.get("Content-Type") == "application/json" else response.text
                 }) 
