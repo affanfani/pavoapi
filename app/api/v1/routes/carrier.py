@@ -34,7 +34,24 @@ async def active_inactive_carriers(
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):    
-    
+    """
+    Retrieves a list of active and inactive insurance carriers.
+
+    This endpoint allows fetching insurance carrier records from the system,
+    including both active and inactive entries. It supports optional filters
+    such as name, pagination (limit and offset), and a count-only flag.
+
+    Args:
+        request (CarrierRequestDTO): Request payload containing filtering parameters such as
+            `limit`, `offset`, `name`, and `count`.
+        db (Session): SQLAlchemy session dependency for database interaction.
+        session_data (SimpleNamespace): Session context injected by OAuth middleware, containing
+            user authentication and authorization details.
+
+    Returns:
+        JSONResponse: A list of carriers matching the filter criteria, or a count object
+        if the `count` flag is set to True.
+    """
     carriersService = CarrierService(db)   
         
     return await carriersService.active_inactive_carriers(request)
