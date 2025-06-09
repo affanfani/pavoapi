@@ -6,7 +6,7 @@ import traceback
 from fastapi import HTTPException
 
 from app.core.log import logger
-from app.schemas.carriers import (CarrierApprovalRequestDTO)
+from app.schemas.carriers import (CarrierApprovalRequestDTO, CarrierRequestDTO)
 from app.utils.pavo_api import PavoAPI
 
 
@@ -86,3 +86,30 @@ class CarriersRepository:
                     "status_code": response.status_code,
                     "response_text": response.text
                 })
+                
+    async def active_inactive_carriers(self, payload: CarrierRequestDTO):
+        
+        try:
+            body = payload
+                        
+            response = self.api.make_request("POST", f"/carrier/activeinactivecarriers", body_data=body.dict())
+
+            return self.__handle_response(response)
+        
+        except Exception as e:
+            logging.error("Error during database operation: %s", e)
+            traceback.print_exc()
+            raise HTTPException(
+                status_code=500,
+                detail={
+                    "message": "Error calling Phoenix",
+                    "status_code": getattr(e.response, 'status_code', 500) if hasattr(e, 'response') else 500,
+                    "response_text": str(e)
+                }
+            )
+        finally:
+            if 'response' in locals():
+                logger.error("Error in Phoenix call", extra={
+                    "status_code": response.status_code,
+                    "response_text": response.text
+                }) 
