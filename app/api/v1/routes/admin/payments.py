@@ -13,6 +13,37 @@ from app.services.admin.payments import PaymentService
 router = APIRouter()
 
 
+@router.get("/details/{application_uid}")
+async def get_payments_uid(
+    application_uid: str,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Retrieve payment details associated with a specific application UID.
+
+    This endpoint is restricted to users with the 'ADMIN' role.
+    It fetches payment information linked to the provided `application_uid`.
+
+    Args:
+        application_uid (str): The unique identifier of the application whose payments are being queried.
+        db (Session): SQLAlchemy database session injected by dependency.
+        session_data (SimpleNamespace): Session data from the OAuth middleware, containing user roles and metadata.
+
+    Raises:
+        UnauthorizedException: If the requesting user does not have the 'ADMIN' role.
+
+    Returns:
+        JSON response with the payment details as returned by PaymentService.get_payments_uid().
+    """
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")
+
+    paymentService = PaymentService(db)
+
+    return await paymentService.get_payments_uid(application_uid)
+
 @router.get("/{application_id}")
 async def get_payments(
     application_id: int,
