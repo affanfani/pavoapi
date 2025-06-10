@@ -3,9 +3,7 @@ from urllib3.util.retry import Retry
 from fastapi import HTTPException
 import requests
 import os
-import logging
-
-logger = logging.getLogger(__name__)
+from app.core.log import logger
 
 class PavoAPI:
     
