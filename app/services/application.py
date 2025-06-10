@@ -400,6 +400,16 @@ class ApplicationService:
     async def get_file_presigned_url(self, application_uid: str, file_id: int):
         """
         Get a presigned URL for a file by proxying the request to phoenix.
+        
+        Args:
+            application_uid (str): The unique identifier of the application
+            file_id (int): The ID of the file to get presigned URL for
+            
+        Returns:
+            dict: Response containing the presigned URL
+            
+        Raises:
+            PassthroughException: If the request fails or returns non-200 status
         """
         url = f"/applications/{application_uid}/files/{file_id}/presigned-url"
 
@@ -408,7 +418,7 @@ class ApplicationService:
         if response.status_code == 200:
             return response.json()
         else:
-            print(f"Failed to get presigned URL. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get presigned URL. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
     def count_applications_stats(self, applications):
@@ -1155,19 +1165,5 @@ def download_file(url, save_path):
         with open(save_path, "wb") as f:
             for chunk in r.iter_content(chunk_size=8192):
                 f.write(chunk)
-
-    async def get_file_presigned_url(self, application_uid: str, file_id: int):
-        """
-        Get a presigned URL for a file by proxying the request to phoenix.
-        """
-        url = f"/applications/{application_uid}/files/{file_id}/presigned-url"
-
-        response = self.api.make_request("GET", url)
-
-        if response.status_code == 200:
-            return response.json()
-        else:
-            print(f"Failed to get presigned URL. Status code: {response.status_code}, Response: {response.text}")
-            raise PassthroughException(response.status_code, response.text)
 
       
