@@ -132,8 +132,6 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
 
         if response.status_code == 200:
-            dp_collected = None
-            
             quote_uid = (
                 self.db.query(AcceptedQuote.quote_uid)
                 .filter(
@@ -144,27 +142,13 @@ class ApplicationService:
             )
             if quote_uid:
                 pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
-
-                dp_collected = (
-                    self.db.query(AcceptedQuote.dp_collected)
-                    .filter(
-                        AcceptedQuote.application_uid == application_uid, 
-                        AcceptedQuote.quote_uid == quote_uid[0],
-                        AcceptedQuote.deleted_at == None
-                    )
-                    .scalar()
-                )
             else:
                 pfa_signed = None
             data = response.json()
 
-            if dp_collected is None:
-                dp_collected = 0
-
             response_data = self.modify_application_response(data)
             response_data["pfa_signed"] = pfa_signed
-            response_data["dp_collected"] = dp_collected
-
+            
             return response_data
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
@@ -1022,7 +1006,8 @@ class ApplicationService:
 
         body_data = {
             "application_uid": disbursement_data.application_uid,
-            "memo": disbursement_data.memo,
+            "policy_uid": disbursement_data.policyUid,
+            "endorsement_uid":disbursement_data.endorsementUid,
             "amount": disbursement_data.amount,
             "pay_to": disbursement_data.pay_to,
             "payment_sent_on": disbursement_data.payment_sent_on.isoformat() if isinstance(disbursement_data.payment_sent_on, datetime) else disbursement_data.payment_sent_on,

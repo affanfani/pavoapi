@@ -1,5 +1,8 @@
+from typing import List, Optional
+
+from pydantic import BaseModel
+
 from .base import BaseDTO
-from typing import List
 from app.schemas.address import AddressDTO
 
 
@@ -12,6 +15,7 @@ class ProviderDTO(BaseDTO):
 class IntermediaryDTO(BaseDTO):
     uid: str
     name: str
+    approved: Optional[bool]
     providers: List[ProviderDTO]
 
 class IntermediariesResponseDTO(BaseDTO):
@@ -20,3 +24,7 @@ class IntermediariesResponseDTO(BaseDTO):
 class AdminIntermediaryDTO(BaseDTO):
     name: str
     address: AddressDTO
+
+
+class IntermediaryApprovalRequestDTO(BaseModel):
+    approved: bool    

@@ -15,7 +15,8 @@ from .v1.routes import (
     ledger,
     line_of_business,
     unsubscribe_mail,
-    endorsements
+    endorsements,
+    notifications
 )
 
 from .v1.routes.admin import( 
@@ -61,6 +62,7 @@ router_v1_secured.include_router(line_of_business.router,prefix="/lob",tags=["lo
 #router_v1_secured.include_router(files.router, prefix="/files", tags=["files"])
 #router_v1_secured.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
 router_v1_secured.include_router(endorsements.router, prefix="/endorsements", tags=["endorsements"])
+router_v1_secured.include_router(notifications.router, prefix="/notifications", tags=["notifications"])
 
 # Below routes are publicly accessible without OAuth Bearer Token authentication
 # =============================================================================

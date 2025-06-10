@@ -12,7 +12,6 @@ from app.schemas.application import (
     AdminUpdateQuoteStatusDTO,
     AdminUpdateApplicationStatus,
     ApplicationFileUpdateRequestDTO,
-    ApplicationNoteCreateDTO,
     PolicyEndorsementDTO,
     ApplicationNoteCreateDTO,
     ApplicationDisbursementCreateDTO
@@ -36,6 +35,36 @@ async def get_applications(
     # Call the get_all_application method from the service
     return await applicationService.get_all_application(None, None)
 
+@router.get("/details/{application_uid}")
+async def get_application_uid(
+    application_uid: str,
+    db: Session = Depends(session_scope_phoenix),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Retrieve application details by UID.
+
+    This endpoint is restricted to users with the 'ADMIN' role.
+    It returns the application information associated with the given `application_uid`.
+
+    Args:
+        application_uid (str): Unique identifier of the application to retrieve.
+        db (Session): SQLAlchemy database session injected via dependency.
+        session_data (SimpleNamespace): Auth session data, injected by OAuth middleware.
+
+    Raises:
+        UnauthorizedException: If the requesting user is not an admin.
+
+    Returns:
+        JSON response with application details, as returned by ApplicationService.get_application_uid().
+    """
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")
+
+    service = ApplicationService(db)
+    
+    return await service.get_application_uid(application_uid)
 
 @router.get("/{application_id}")
 async def get_application(
@@ -347,3 +376,4 @@ def validate_roles(session_data: SimpleNamespace):
     roles = getattr(session_data, "roles", [])
     if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")
+    
