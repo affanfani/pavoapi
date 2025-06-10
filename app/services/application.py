@@ -1,5 +1,5 @@
 import requests, os, json, fitz
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from PIL import Image
 from decimal import Decimal
@@ -590,7 +590,7 @@ class ApplicationService:
         broker_file_path = download_from_s3(broker_signature_file_name)
         insured_file_path = download_from_s3(insured_signature_file_name)
 
-        today = datetime.today()
+        today = datetime.now(timezone.utc)
         day = today.day
         month = today.strftime("%B")
         year = str(today.year)[-2:]
@@ -661,7 +661,7 @@ class ApplicationService:
         s3_key = self.generate_s3_key(quote_uid, application_uid=application_uid)
 
         # upload merged file to S3 bucket
-        upload_file(merged_pdf_path)
+        upload_file(merged_pdf_path, s3_key)
 
         # remove local files
         os.remove(pfa_file_path)

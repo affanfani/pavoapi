@@ -7,6 +7,7 @@ from app.core.log import logger
 from fastapi import File, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from botocore.exceptions import ClientError
+from app.core.log import logger
 
 load_dotenv()
 
@@ -19,39 +20,6 @@ LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH", "/tmp/")
 logger.info(f"BUCKET_NAME: {BUCKET_NAME}")
 logger.info(f"LOCAL_FILE_PATH: {LOCAL_FILE_PATH}")
 
-logger.info(f"BUCKET_NAME: {BUCKET_NAME}")
-logger.info(f"LOCAL_FILE_PATH: {LOCAL_FILE_PATH}")
-
-def _upload_to_s3_core(file_obj, s3_key: str) -> str:
-    """
-    Core S3 upload function used by both upload methods.
-    
-    Args:
-        file_obj: File object or path to upload
-        s3_key: S3 key where the file will be stored
-        
-    Returns:
-        str: Success message
-        
-    Raises:
-        HTTPException: If upload fails
-    """
-    try:
-        if isinstance(file_obj, (str, os.PathLike)):
-            # Local file path
-            s3.upload_file(file_obj, BUCKET_NAME, s3_key)
-        else:
-            # File-like object (BytesIO, etc.)
-            s3.upload_fileobj(file_obj, BUCKET_NAME, s3_key)
-        
-        return f"Successfully uploaded {s3_key} to {BUCKET_NAME}."
-    except ClientError as e:
-        logger.error(f"Error uploading file to S3: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to upload file to S3")
-    except Exception as e:
-        logger.error(f"Unexpected error uploading file to S3: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to upload file to S3")
-
 async def upload_to_s3(file: UploadFile = File(...)):
     file_name = file.filename
     contents = await file.read()
@@ -62,9 +30,9 @@ async def upload_to_s3(file: UploadFile = File(...)):
     file_key = KsuidMs()
  
     if file_name.startswith("signature"):
-        put_key = file_name+"_"+str(file_key)+"."+extension
+        put_key = f"{file_name}_{str(file_key)}.{extension}"
     else:
-        put_key = file_name+"."+extension
+        put_key = f"{file_name}.{extension}"
     
     file_obj = BytesIO(contents)
     try:
@@ -80,7 +48,7 @@ async def upload_to_s3(file: UploadFile = File(...)):
 
     return {
         "message": f"Successfully uploaded {file_name} to {BUCKET_NAME}.",
-        "fileName": f"{put_key}"
+        "fileName": put_key
     }
 
 def upload_file(file_path):
@@ -94,6 +62,7 @@ def upload_file(file_path):
     return f"Successfully uploaded {file_name} to {BUCKET_NAME}."
 
 def download_from_s3(file_name):
+    logger.info(f"Downloading {file_name} from {BUCKET_NAME} to {LOCAL_FILE_PATH}")
     logger.info(f"Downloading {file_name} from {BUCKET_NAME} to {LOCAL_FILE_PATH}")
     
     local_file = os.path.join(LOCAL_FILE_PATH, file_name)
@@ -121,9 +90,7 @@ async def get_from_s3(file_name):
     extension_type = "text/plain"
     if extension == "png":
         extension_type = "image/png"
-    elif extension == "jpg":
-        extension_type = "image/jpg"
-    elif extension == "jpeg":
+    elif extension in ["jpg", "jpeg"]:
         extension_type = "image/jpeg"
     elif extension == "pdf":
         extension_type = "application/pdf"
