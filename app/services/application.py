@@ -466,6 +466,16 @@ class ApplicationService:
             
         Raises:
             PassthroughException: If the request fails or returns non-200 status
+        
+        Args:
+            application_uid (str): The unique identifier of the application
+            file_id (int): The ID of the file to get presigned URL for
+            
+        Returns:
+            dict: Response containing the presigned URL
+            
+        Raises:
+            PassthroughException: If the request fails or returns non-200 status
         """
         url = f"/applications/{application_uid}/files/{file_id}/presigned-url"
 
