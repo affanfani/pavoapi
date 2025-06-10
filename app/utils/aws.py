@@ -7,7 +7,6 @@ from app.core.log import logger
 from fastapi import File, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from botocore.exceptions import ClientError
-from app.core.log import logger
 
 load_dotenv()
 
@@ -63,9 +62,9 @@ async def upload_to_s3(file: UploadFile = File(...)):
     file_key = KsuidMs()
  
     if file_name.startswith("signature"):
-        put_key = f"{file_name}_{str(file_key)}.{extension}"
+        put_key = file_name+"_"+str(file_key)+"."+extension
     else:
-        put_key = f"{file_name}.{extension}"
+        put_key = file_name+"."+extension
     
     file_obj = BytesIO(contents)
     try:
@@ -81,7 +80,7 @@ async def upload_to_s3(file: UploadFile = File(...)):
 
     return {
         "message": f"Successfully uploaded {file_name} to {BUCKET_NAME}.",
-        "fileName": put_key
+        "fileName": f"{put_key}"
     }
 
 def upload_file(file_path):
@@ -95,7 +94,6 @@ def upload_file(file_path):
     return f"Successfully uploaded {file_name} to {BUCKET_NAME}."
 
 def download_from_s3(file_name):
-    logger.info(f"Downloading {file_name} from {BUCKET_NAME} to {LOCAL_FILE_PATH}")
     logger.info(f"Downloading {file_name} from {BUCKET_NAME} to {LOCAL_FILE_PATH}")
     
     local_file = os.path.join(LOCAL_FILE_PATH, file_name)
@@ -123,7 +121,9 @@ async def get_from_s3(file_name):
     extension_type = "text/plain"
     if extension == "png":
         extension_type = "image/png"
-    elif extension in ["jpg", "jpeg"]:
+    elif extension == "jpg":
+        extension_type = "image/jpg"
+    elif extension == "jpeg":
         extension_type = "image/jpeg"
     elif extension == "pdf":
         extension_type = "application/pdf"
