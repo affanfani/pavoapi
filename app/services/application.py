@@ -420,7 +420,11 @@ class ApplicationService:
             return response.json()
         else:
             logger.error(f"Failed to get presigned URL. Status code: {response.status_code}, Response: {response.text}")
-            raise PassthroughException(response.status_code, response.text)
+            try:
+                error_detail = response.json()
+            except:
+                error_detail = {"detail": response.text or "Failed to get presigned URL"}
+            raise PassthroughException(response.status_code, str(error_detail))
 
     def count_applications_stats(self, applications):
         '''
