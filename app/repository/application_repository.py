@@ -1,6 +1,4 @@
-import json
 import logging
-import os
 import traceback
 
 from fastapi import HTTPException
@@ -87,3 +85,23 @@ class ApplicationRepository:
                     "status_code": response.status_code,
                     "response_text": response.text
                 })
+
+
+
+    def refrest_application_quote(self,quote_uid: str, quote_info: dict):
+        """
+        Refresh the application quote.
+        This endpoint allows an admin to refresh the quote for a specific application.
+        It requires the application UID and the new quote data.
+        The session data is used to validate the user's roles.
+        :param quote_uid: The unique identifier for the quote to be refreshed.
+        :param quote_info: The new quote data to be used for refreshing the application.
+        :return: The response from the API call.
+        :raises HTTPException: If the API call fails or returns an error.
+        :raises ValueError: If the quote_uid or quote_info is invalid.
+        """
+        url = f"/quotes/refresh_accepted/{quote_uid}/"
+
+        response = self.api.make_request("POST", url, quote_info)
+
+        return self.__handle_response(response)

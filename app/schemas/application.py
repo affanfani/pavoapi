@@ -363,6 +363,8 @@ class ApplicationNoteCreateDTO(BaseDTO):
 class DeleteNoteRequest(BaseDTO):
     name: str  
 
+class ApplicationDTORefreshQuote(BaseDTO):
+    quote_id: Optional[str] = None
 
 class ApplicationDisbursementDTO(BaseDTO):
     application_uid: str
