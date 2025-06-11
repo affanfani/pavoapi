@@ -100,7 +100,7 @@ class ApplicationRepository:
         :raises HTTPException: If the API call fails or returns an error.
         :raises ValueError: If the quote_uid or quote_info is invalid.
         """
-        url = f"/quotes/refresh_accepted/{quote_uid}/"
+        url = f"/quotes/refresh_accepted/{quote_uid}"
 
         response = self.api.make_request("POST", url, quote_info)
 
