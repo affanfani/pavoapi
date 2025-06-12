@@ -32,7 +32,7 @@ class ApplicationService:
         self.db = db
         self.api = PavoAPI()
 
-    def generate_s3_key(self, quote_uid: str, application_uid: str = None, use_old_format: bool = False) -> str:
+    def generate_s3_key(self, quote_uid: str, use_old_format: bool = False) -> str:
         """
         Generate an S3 key for storing a finance agreement file.
 
@@ -44,7 +44,6 @@ class ApplicationService:
 
         Args:
             quote_uid (str): The unique identifier for the quote.
-            application_uid (str, optional): The unique identifier for the application. Kept for backward compatibility.
             use_old_format (bool, optional): If True, use the old format. Defaults to False.
 
         Returns:
@@ -173,7 +172,7 @@ class ApplicationService:
             )
             if quote_uid:
                 # Try new format first
-                new_s3_key = self.generate_s3_key(quote_uid[0], application_uid=application_uid)
+                new_s3_key = self.generate_s3_key(quote_uid[0])
                 pfa_signed = await generate_presigned_url(new_s3_key)
                 
                 # If new format fails, try old format
@@ -630,7 +629,7 @@ class ApplicationService:
         merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
 
         # Generate S3 key
-        s3_key = self.generate_s3_key(quote_uid, application_uid=application_uid)
+        s3_key = self.generate_s3_key(quote_uid)
 
         # upload merged file to S3 bucket
         upload_file(merged_pdf_path, s3_key)
