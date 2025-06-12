@@ -134,7 +134,7 @@ async def send_link(
         await file_service.get_file_from_url(accepted_quote["pfa"], attachment_path)
         
         application_service = ApplicationService(db)
-        s3_key = application_service.generate_s3_key(accepted_quote["uid"])
+        s3_key = application_service.generate_s3_key(accepted_quote["uid"], application_uid=accepted_quote["application_uid"])
         upload_file(attachment_path, s3_key)
         
         presigned_url = await generate_presigned_url(s3_key)

@@ -36,11 +36,11 @@ class ApplicationService:
         """
         Generate an S3 key for storing a finance agreement file.
 
-        This function creates a unique S3 key based on the quote UID and current date in UTC timezone
+        This function creates a unique S3 key based on the quote UID.
         It can generate keys in two formats: old and new.
 
         old format: 'FinanceAgreement_{quote_uid}_signed.pdf'
-        new format: 'SIGNED_PFA/{year}/{month}/{day}/FinanceAgreement_{quote_uid}_signed.pdf'
+        new format: 'SIGNED_PFA/{quote_uid}/FinanceAgreement_{quote_uid}_signed.pdf'
 
         Args:
             quote_uid (str): The unique identifier for the quote.
@@ -51,19 +51,15 @@ class ApplicationService:
 
         Examples:
             >>> generate_s3_key("ABC123")
-            'SIGNED_PFA/2025/07/06/FinanceAgreement_qt_a1b2c3d4_signed.pdf'
+            'SIGNED_PFA/ABC123/FinanceAgreement_ABC123_signed.pdf'
 
             >>> generate_s3_key("XYZ789", use_old_format=True)
-            'FinanceAgreement_qt_XYZ789_signed.pdf'
+            'FinanceAgreement_XYZ789_signed.pdf'
         """
         if use_old_format:
             return f"FinanceAgreement_{quote_uid}_signed.pdf"
         else:
-            current_date = datetime.now(timezone.utc)
-            return (
-                f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/"
-                f"FinanceAgreement_{quote_uid}_signed.pdf"
-            )
+            return f"SIGNED_PFA/{quote_uid}/FinanceAgreement_{quote_uid}_signed.pdf"
 
     # ==============================================================================
     # Create an application
