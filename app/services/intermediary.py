@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 from app.utils.pavo_api import PavoAPI
 from app.utils.exceptions import PassthroughException
-from app.schemas.intermediaries import IntermediaryRequestDTO
+from app.schemas.intermediaries import IntermediariersEditRequestDTO
 from app.repository.intermediary_repository import IntermediaryRepository
 
 
@@ -34,8 +34,8 @@ class IntermediaryService:
                 f"Failed to get data. Status code: {response.status_code}, Response: {response.text}"
             )
             raise PassthroughException(response.status_code, response.text)
-        
-    async def active_inactive_intermediaries(self, request: IntermediaryRequestDTO):
+  
+    async def active_inactive_intermediaries(self, request: IntermediariersEditRequestDTO):
         """
         Fetches a list of active and inactive intermediaries.
 
@@ -44,7 +44,7 @@ class IntermediaryService:
         parameters.
 
         Args:
-            request (IntermediaryRequestDTO): DTO containing parameters such as `limit`, `offset`,
+            request (IntermediariersEditRequestDTO): DTO containing parameters such as `limit`, `offset`,
                 `name`, and `count` to filter or paginate the intermediary records.
 
         Returns:

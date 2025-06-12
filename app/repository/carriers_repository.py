@@ -6,7 +6,7 @@ import traceback
 from fastapi import HTTPException
 
 from app.core.log import logger
-from app.schemas.carriers import (CarrierApprovalRequestDTO, CarrierRequestDTO)
+from app.schemas.carriers import (CarrierApprovalRequestDTO, CarrierRequestDTO, CarriersEditRequestDTO)
 from app.utils.pavo_api import PavoAPI
 
 
@@ -87,7 +87,7 @@ class CarriersRepository:
                     "response_text": response.text
                 })
                 
-    async def active_inactive_carriers(self, payload: CarrierRequestDTO):
+    async def active_inactive_carriers(self, payload: CarriersEditRequestDTO):
         """
         Sends a POST request to the Phoenix service to retrieve active/inactive carrier records.
 
@@ -96,9 +96,8 @@ class CarriersRepository:
         If the response is unsuccessful (non-200 status code), additional logging is performed in the `finally` block.
 
         Args:
-            payload (CarrierRequestDTO): Data Transfer Object containing optional filters such as
+            payload (CarriersEditRequestDTO): Data Transfer Object containing optional filters such as
                 `limit`, `offset`, `name`, and `count`.
-
         Returns:
             dict: Parsed response from the Phoenix service, typically a list of carriers or a count.
 

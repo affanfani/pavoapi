@@ -7,7 +7,7 @@ from app.core.middleware.oauth import oauth_middleware
 from app.db.database import session_scope
 
 from app.services.carrier import CarrierService
-from app.schemas.carriers import CarrierRequestDTO
+from app.schemas.carriers import CarrierRequestDTO, CarriersEditRequestDTO
 
 
 router = APIRouter()
@@ -30,7 +30,7 @@ async def list_carriers(
 
 @router.post("/activeinactivecarriers")
 async def active_inactive_carriers(
-    request: CarrierRequestDTO,
+    request: CarriersEditRequestDTO,
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):    

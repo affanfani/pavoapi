@@ -6,7 +6,7 @@ import traceback
 from fastapi import HTTPException
 
 from app.core.log import logger
-from app.schemas.intermediaries import (IntermediaryApprovalRequestDTO, IntermediaryRequestDTO)
+from app.schemas.intermediaries import (IntermediaryApprovalRequestDTO, IntermediariersEditRequestDTO)
 from app.utils.pavo_api import PavoAPI 
 
 
@@ -87,7 +87,7 @@ class IntermediaryRepository:
                     "response_text": response.text
                 })
                 
-    async def active_inactive_intermediaries(self, payload: IntermediaryRequestDTO):
+    async def active_inactive_intermediaries(self, payload: IntermediariersEditRequestDTO):
         """
         Sends a POST request to the Phoenix service to retrieve active/inactive intermediary records.
 
@@ -96,7 +96,7 @@ class IntermediaryRepository:
         If the response is unsuccessful (non-200 status code), additional logging is performed in the `finally` block.
 
         Args:
-            payload (IntermediaryRequestDTO): Data Transfer Object containing optional filters such as
+            payload (IntermediariersEditRequestDTO): Data Transfer Object containing optional filters such as
                 `limit`, `offset`, `name`, and `count`.
 
         Returns:
