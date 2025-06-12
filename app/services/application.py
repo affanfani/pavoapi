@@ -44,6 +44,7 @@ class ApplicationService:
 
         Args:
             quote_uid (str): The unique identifier for the quote.
+            application_uid (str, optional): The unique identifier for the application. Kept for backward compatibility.
             use_old_format (bool, optional): If True, use the old format. Defaults to False.
 
         Returns:
