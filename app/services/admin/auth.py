@@ -47,14 +47,29 @@ class AdminAuthService:
         # Check if the user is an admin
         if result: 
             print("----> admin role found")
-        # Generate magic link through Stytch for dashboard access
+            # Generate magic link through Stytch for dashboard access
             print("----> generating magic link")
             print("----> login.email: ", login.email)
-            print("----> ADMIN_DASHBOARD_URL: ", os.environ.get("ADMIN_DASHBOARD_URL"))
+            
+            # Get the dashboard URL from environment variables
+            dashboard_url = os.environ.get("ADMIN_DASHBOARD_URL")
+            if not dashboard_url:
+                raise BadRequestException("ADMIN_DASHBOARD_URL environment variable is not set")
+            
+            # Ensure the URL ends with a slash
+            if not dashboard_url.endswith('/'):
+                dashboard_url += '/'
+                
+            print("----> ADMIN_DASHBOARD_URL: ", dashboard_url)
+            
+            # Construct the magic link URL
+            magic_link_url = f"{dashboard_url}auth/magiclink"
+            print("----> Magic Link URL: ", magic_link_url)
+            
             response = self.client.magic_links.email.login_or_create(
                 email=login.email,
-                login_magic_link_url=os.environ.get("ADMIN_DASHBOARD_URL") + "auth/magiclink",
-                signup_magic_link_url=os.environ.get("ADMIN_DASHBOARD_URL") + "auth/magiclink"
+                login_magic_link_url=magic_link_url,
+                signup_magic_link_url=magic_link_url
             )
             print("---> response: ", response)
         
