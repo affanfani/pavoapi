@@ -5,7 +5,7 @@ from app.core.middleware.oauth import oauth_middleware
 from app.db.database import session_scope
 
 from app.services.intermediary import IntermediaryService
-from app.schemas.intermediaries import IntermediaryRequestDTO
+from app.schemas.intermediaries import IntermediaryRequestDTO, IntermediariersEditRequestDTO
 
 
 router = APIRouter()
@@ -27,7 +27,7 @@ async def list_intermediaries(
 
 @router.post("/activeinactiveintermediaries")
 async def active_inactive_intermediaries(
-    request: IntermediaryRequestDTO,
+    request: IntermediariersEditRequestDTO,
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):    
@@ -39,7 +39,7 @@ async def active_inactive_intermediaries(
     such as name, pagination (limit and offset), and a count-only flag.
 
     Args:
-        request (IntermediaryRequestDTO): Request payload containing filtering parameters such as
+        request (IntermediariersEditRequestDTO): Request payload containing filtering parameters such as
             `limit`, `offset`, `name`, and `count`.
         db (Session): SQLAlchemy session dependency for database interaction.
         session_data (SimpleNamespace): Session context injected by OAuth middleware, containing
