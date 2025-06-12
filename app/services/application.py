@@ -1,5 +1,5 @@
 import requests, os, json, fitz
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from PIL import Image
 from decimal import Decimal
@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models.users import User
 from app.schemas.insured import InsuredDTO
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO, ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementCreateDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationsResponseDTO, AcceptQuoteDTO, ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementDTO
 
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
@@ -24,12 +24,46 @@ from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
+from app.core.log import logger
 
 class ApplicationService:
     
     def __init__(self, db: Session = None):
         self.db = db
         self.api = PavoAPI()
+
+    def generate_s3_key(self, quote_uid: str, use_old_format: bool = False) -> str:
+        """
+        Generate an S3 key for storing a finance agreement file.
+
+        This function creates a unique S3 key based on the quote UID and current date in UTC timezone
+        It can generate keys in two formats: old and new.
+
+        old format: 'FinanceAgreement_{quote_uid}_signed.pdf'
+        new format: 'SIGNED_PFA/{year}/{month}/{day}/FinanceAgreement_{quote_uid}_signed.pdf'
+
+        Args:
+            quote_uid (str): The unique identifier for the quote.
+            use_old_format (bool, optional): If True, use the old format. Defaults to False.
+
+        Returns:
+            str: The generated S3 key.
+
+        Examples:
+            >>> generate_s3_key("ABC123")
+            'SIGNED_PFA/2025/07/06/FinanceAgreement_qt_a1b2c3d4_signed.pdf'
+
+            >>> generate_s3_key("XYZ789", use_old_format=True)
+            'FinanceAgreement_qt_XYZ789_signed.pdf'
+        """
+        if use_old_format:
+            return f"FinanceAgreement_{quote_uid}_signed.pdf"
+        else:
+            current_date = datetime.now(timezone.utc)
+            return (
+                f"SIGNED_PFA/{current_date.year}/{current_date.month:02d}/{current_date.day:02d}/"
+                f"FinanceAgreement_{quote_uid}_signed.pdf"
+            )
 
     # ==============================================================================
     # Create an application
@@ -141,7 +175,14 @@ class ApplicationService:
                 .order_by(AcceptedQuote.created_at.asc()).first()
             )
             if quote_uid:
-                pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
+                # Try new format first
+                new_s3_key = self.generate_s3_key(quote_uid[0])
+                pfa_signed = await generate_presigned_url(new_s3_key)
+                
+                # If new format fails, try old format
+                if pfa_signed is None:
+                    old_s3_key = self.generate_s3_key(quote_uid[0], use_old_format=True)
+                    pfa_signed = await generate_presigned_url(old_s3_key)
             else:
                 pfa_signed = None
             data = response.json()
@@ -397,6 +438,34 @@ class ApplicationService:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
+    async def get_file_presigned_url(self, application_uid: str, file_id: int):
+        """
+        Get a presigned URL for a file by proxying the request to phoenix.
+        
+        Args:
+            application_uid (str): The unique identifier of the application
+            file_id (int): The ID of the file to get presigned URL for
+            
+        Returns:
+            dict: Response containing the presigned URL
+            
+        Raises:
+            PassthroughException: If the request fails or returns non-200 status
+        """
+        url = f"/applications/{application_uid}/files/{file_id}/presigned-url"
+
+        response = self.api.make_request("GET", url)
+
+        if response.status_code == 200:
+            return response.json()
+        else:
+            logger.error(f"Failed to get presigned URL. Status code: {response.status_code}, Response: {response.text}")
+            try:
+                error_detail = response.json()
+            except:
+                error_detail = {"detail": response.text or "Failed to get presigned URL"}
+            raise PassthroughException(response.status_code, str(error_detail))
+
     def count_applications_stats(self, applications):
         '''
         counts the status of applications.
@@ -496,7 +565,7 @@ class ApplicationService:
         broker_file_path = download_from_s3(broker_signature_file_name)
         insured_file_path = download_from_s3(insured_signature_file_name)
 
-        today = datetime.today()
+        today = datetime.now(timezone.utc)
         day = today.day
         month = today.strftime("%B")
         year = str(today.year)[-2:]
@@ -563,8 +632,11 @@ class ApplicationService:
         
         merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
 
+        # Generate S3 key
+        s3_key = self.generate_s3_key(quote_uid)
+
         # upload merged file to S3 bucket
-        upload_file(merged_pdf_path)
+        upload_file(merged_pdf_path, s3_key)
 
         # remove local files
         os.remove(pfa_file_path)
@@ -982,7 +1054,7 @@ class ApplicationService:
         return
     
 
-    async def create_application_disbursement(self, disbursement_data: ApplicationDisbursementCreateDTO, email: str):
+    async def create_application_disbursement(self, disbursement_data: ApplicationDisbursementDTO, email: str):
         """
         Creates a new disbursement record for an application.
 
@@ -990,7 +1062,7 @@ class ApplicationService:
         It includes user-specific information such as the user's email and roles.
 
         Args:
-            note_data (ApplicationDisbursementCreateDTO): The data for creating the disbursement.
+            note_data (ApplicationDisbursementDTO): The data for creating the disbursement.
             email (str): The email of the user creating the disbursement to get the user id to be stored as created_by.
 
         Returns:
@@ -1048,6 +1120,59 @@ class ApplicationService:
             return (data)
         else:
             raise PassthroughException(response.status_code, response.text)
+        
+    async def update_application_disbursement(
+        self,
+        disbursement_id: int,
+        disbursement_data: ApplicationDisbursementDTO,
+        email: str,
+    ) -> dict | None:
+        """
+        Updates an existing application disbursement record via external API.
+
+        This method calls the external API endpoint to update the disbursement identified by
+        `disbursement_id`. It includes user-specific information such as the email to retrieve
+        the user ID and passes the updated disbursement data.
+
+        Args:
+            disbursement_id (int): The ID of the disbursement to update.
+            disbursement_data (ApplicationDisbursementDTO): The updated disbursement data.
+            email (str): Email of the user performing the update, used to fetch user ID.
+
+        Returns:
+            dict | None: The updated disbursement record returned by the API, or None if not found.
+
+        Raises:
+            PassthroughException: If the API response status indicates failure.
+        """
+        user = self.get_user_by_email(email)
+        if not user:
+            raise PassthroughException(404, "User not found")
+
+        user_id = user.id
+
+        body_data = {
+            "application_uid": disbursement_data.application_uid,
+            "policy_uid": disbursement_data.policyUid,
+            "endorsement_uid": disbursement_data.endorsementUid,
+            "amount": disbursement_data.amount,
+            "pay_to": disbursement_data.pay_to,
+            "payment_sent_on": disbursement_data.payment_sent_on.isoformat()
+                if isinstance(disbursement_data.payment_sent_on, datetime) else disbursement_data.payment_sent_on,
+            "notes": disbursement_data.notes,
+            "user_id": user_id,
+        }
+
+        response = self.api.make_request("PUT", f"/applications/disbursement/{disbursement_id}", body_data)
+
+        if response.status_code in [200, 204]:
+            return response.json()
+        elif response.status_code == 404:
+            return None
+        else:
+            raise PassthroughException(response.status_code, response.text)
+
+
         
     async def delete_application_disbursement(self, disbursement_id: int, email:str):
         """

@@ -36,6 +36,7 @@ from fastapi import HTTPException
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.repository.application_repository import ApplicationRepository
+from app.core.log import logger
 
 
 class ApplicationService:
@@ -43,6 +44,25 @@ class ApplicationService:
         self.db = db
         self.api = PavoAPI()
         self.repository = ApplicationRepository(self.api)
+
+    async def _get_file_presigned_url(self, file_name: str) -> str:
+        """
+        Helper method to get presigned URL for a file with error handling and logging.
+        
+        Args:
+            file_name (str): Name of the file to generate URL for
+            
+        Returns:
+            str: Presigned URL or None if generation fails
+        """
+        try:
+            presigned_url = await generate_presigned_url(file_name)
+            if not presigned_url:
+                logger.warning(f"Failed to generate presigned URL for file: {file_name}")
+            return presigned_url
+        except Exception as e:
+            logger.error(f"Error generating presigned URL for file {file_name}: {str(e)}")
+            return None
 
     async def get_all_application(
         self, offset: int = None, limit: int = None
@@ -408,17 +428,19 @@ class ApplicationService:
         # Initialize file list
         file_list = []
         for accepted_quote in accepted_quotes:
-            filename = f"FinanceAgreement_{accepted_quote.quote_uid}_signed.pdf"
-            presigned_url = await generate_presigned_url(filename)
+            # Use consistent filename generation
+            filename = self.get_pfa_filename(accepted_quote.quote_uid)
+            presigned_url = await self._get_file_presigned_url(filename)
 
-            file_list.append(
-                AdminFileIdDTO(
-                    name=filename,
-                    file_type="Signed PFA",
-                    created_at=accepted_quote.created_at,
-                    url=presigned_url,
+            if presigned_url:  # Only add if URL generation succeeded
+                file_list.append(
+                    AdminFileIdDTO(
+                        name=filename,
+                        file_type="Signed PFA",
+                        created_at=accepted_quote.created_at,
+                        url=presigned_url,
+                    )
                 )
-            )
 
         else:
             presigned_url = None
@@ -433,14 +455,16 @@ class ApplicationService:
 
             # Append all files from the response to file_list
             for file in files_data["files"]:
-                file_dto = AdminFileIdDTO(
-                    id=file["id"],
-                    name=file["name"],
-                    file_type=file["type"],
-                    created_at=file["createdAt"],
-                    url=await generate_presigned_url(file["name"]),
-                )
-                file_list.append(file_dto)
+                presigned_url = await self._get_file_presigned_url(file["name"])
+                if presigned_url:  # Only add if URL generation succeeded
+                    file_dto = AdminFileIdDTO(
+                        id=file["id"],
+                        name=file["name"],
+                        file_type=file["type"],
+                        created_at=file["createdAt"],
+                        url=presigned_url,
+                    )
+                    file_list.append(file_dto)
 
 
         policies = []
@@ -835,10 +859,6 @@ class ApplicationService:
         Raises:
         - HTTPException: If there's an error getting the files
         """
-        from sqlalchemy import text
-        from fastapi import HTTPException
-        from app.utils.aws import generate_presigned_url
-        
         # First, get the application ID from the application UID
         query = """
         SELECT id FROM applications
@@ -865,17 +885,16 @@ class ApplicationService:
         # Generate presigned URLs for each file
         file_list = []
         for file in files:
-            presigned_url = await generate_presigned_url(file.name)
-            
-            file_dto = {
-                "id": file.id,
-                "name": file.name,
-                "type": file.type,
-                "createdAt": file.created_at,
-                "url": presigned_url
-            }
-            
-            file_list.append(file_dto)
+            presigned_url = await self._get_file_presigned_url(file.name)
+            if presigned_url:  # Only add if URL generation succeeded
+                file_dto = {
+                    "id": file.id,
+                    "name": file.name,
+                    "type": file.type,
+                    "createdAt": file.created_at,
+                    "url": presigned_url
+                }
+                file_list.append(file_dto)
         
         return {"files": file_list}
     

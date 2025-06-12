@@ -42,4 +42,4 @@ class IntermediariersEditRequestDTO(BaseDTO):
     limit: Optional[int] = 1000
     offset: Optional[int] = 0
     count: Optional[bool] = False
-    policy_uids: Optional[List[str]] = None      
+    policy_uids: Optional[List[str]] = None   

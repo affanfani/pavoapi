@@ -34,7 +34,7 @@ class IntermediaryService:
                 f"Failed to get data. Status code: {response.status_code}, Response: {response.text}"
             )
             raise PassthroughException(response.status_code, response.text)
-        
+  
     async def active_inactive_intermediaries(self, request: IntermediariersEditRequestDTO):
         """
         Fetches a list of active and inactive intermediaries.

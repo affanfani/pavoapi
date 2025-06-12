@@ -132,9 +132,12 @@ async def send_link(
         
         file_service = FileService()
         await file_service.get_file_from_url(accepted_quote["pfa"], attachment_path)
-        upload_file(attachment_path)
         
-        presigned_url = await generate_presigned_url("FinanceAgreement_"+accepted_quote["uid"]+".pdf")
+        application_service = ApplicationService(db)
+        s3_key = application_service.generate_s3_key(accepted_quote["uid"])
+        upload_file(attachment_path, s3_key)
+        
+        presigned_url = await generate_presigned_url(s3_key)
         
         # preparing email body with all required variables
         body = email_body.format(
@@ -312,4 +315,20 @@ def validate_roles(session_data: SimpleNamespace):
     roles = getattr(session_data, "roles", [])
     if AGENCY_ADMIN not in roles and AGENCY_MEMBER not in roles:
         raise UnauthorizedException(detail="Access denied, user must have both agency admin and agency member roles.")
+    
+
+@router.get("/{application_uid}/files/{file_id}/presigned-url")
+async def get_file_presigned_url(
+    application_uid: str,
+    file_id: int,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Generate a presigned URL for viewing a specific file.
+    This endpoint proxies the request to phoenix to get a presigned URL.
+    """
+    application_service = ApplicationService(db)
+    return await application_service.get_file_presigned_url(application_uid, file_id)
+
     
