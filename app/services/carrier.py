@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 from app.utils.pavo_api import PavoAPI
 from app.utils.exceptions import PassthroughException
 from app.repository.carriers_repository import CarriersRepository
-from app.schemas.carriers import CarrierRequestDTO
+from app.schemas.carriers import CarriersEditRequestDTO
 
 
 class CarrierService:
@@ -35,7 +35,7 @@ class CarrierService:
             )
             raise PassthroughException(response.status_code, response.text)
 
-    async def active_inactive_carriers(self, request: CarrierRequestDTO):
+    async def active_inactive_carriers(self, request: CarriersEditRequestDTO):
         """
         Fetches a list of active and inactive carriers.
 
