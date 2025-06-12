@@ -37,23 +37,23 @@ class ApplicationService:
         """
         Generate an S3 key for storing a finance agreement file.
 
-        This function creates a unique S3 key based on the application UID and quote UID.
+        This function creates a unique S3 key based on the quote UID.
         It can generate keys in two formats: old and new.
 
         old format: 'FinanceAgreement_{quote_uid}_signed.pdf'
-        new format: 'SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf'
+        new format: 'SIGNED_PFA/{quote_uid}/FinanceAgreement_{quote_uid}_signed.pdf'
 
         Args:
             quote_uid (str): The unique identifier for the quote.
-            application_uid (str, optional): The unique identifier for the application. Required for new format.
+            application_uid (str, optional): The unique identifier for the application. Kept for backward compatibility.
             use_old_format (bool, optional): If True, use the old format. Defaults to False.
 
         Returns:
             str: The generated S3 key.
 
         Examples:
-            >>> generate_s3_key("ABC123", "APP789")
-            'SIGNED_PFA/APP789/FinanceAgreement_ABC123_signed.pdf'
+            >>> generate_s3_key("ABC123")
+            'SIGNED_PFA/ABC123/FinanceAgreement_ABC123_signed.pdf'
 
             >>> generate_s3_key("XYZ789", use_old_format=True)
             'FinanceAgreement_XYZ789_signed.pdf'
