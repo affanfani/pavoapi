@@ -15,7 +15,7 @@ class PaymentService:
     def __init__(self, db: Session):
         self.db = db
         self.api = PavoAPI()
-        self.repository = PaymentsRepository(self.api)
+        self.repository = PaymentsRepository(db, self.api)
 
     async def get_payments(self, application_id: int) -> AdminPaymentIdDTO | None:
         query = """

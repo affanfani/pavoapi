@@ -7,10 +7,13 @@ from fastapi import HTTPException
 
 from app.core.log import logger
 from app.utils.pavo_api import PavoAPI
+from app.schemas.application import AdminPaymentIdDTO
+from app.services.admin.application import ApplicationService
 
 
 class PaymentsRepository:
-    def __init__(self, pavo_api: PavoAPI):
+    def __init__(self, db, pavo_api: PavoAPI):
+        self.db = db
         self.api = pavo_api
 
     def __handle_response(self, response):
@@ -68,8 +71,25 @@ class PaymentsRepository:
         """
         try:
             response = self.api.make_request("GET", f"/payments/{application_uid}")
-#
-            return self.__handle_response(response)
+            
+            if response.status_code == 200:
+                # Obtener endorsements del backend local
+                application_service = ApplicationService(self.db)
+                endorsements = application_service.get_endorsements_by_application_id(application_uid)
+
+                return AdminPaymentIdDTO(
+                    payment_data=response.json(),
+                    endorsements=endorsements
+                )
+            
+            raise HTTPException(
+                status_code=response.status_code,
+                detail={
+                    "message": "Phoenix API call failed",
+                    "status_code": response.status_code,
+                    "response_text": response.text
+                }
+            )
         
         except Exception as e:
             logging.error("Error during database operation: %s", e)
