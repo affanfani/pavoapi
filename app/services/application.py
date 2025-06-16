@@ -32,6 +32,37 @@ class ApplicationService:
         self.db = db
         self.api = PavoAPI()
 
+    def generate_s3_key(self, quote_uid: str, application_uid: str = None, use_old_format: bool = False) -> str:
+        """
+        Generate an S3 key for storing a finance agreement file.
+
+        This function creates a unique S3 key based on the application UID and quote UID.
+        It can generate keys in two formats: old and new.
+
+        old format: 'FinanceAgreement_{quote_uid}_signed.pdf'
+        new format: 'SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf'
+
+        Args:
+            quote_uid (str): The unique identifier for the quote.
+            application_uid (str, optional): The unique identifier for the application. Required for new format.
+            use_old_format (bool, optional): If True, use the old format. Defaults to False.
+
+        Returns:
+            str: The generated S3 key.
+
+        Examples:
+            >>> generate_s3_key("ABC123", "APP789")
+            'SIGNED_PFA/APP789/FinanceAgreement_ABC123_signed.pdf'
+
+            >>> generate_s3_key("XYZ789", use_old_format=True)
+            'FinanceAgreement_XYZ789_signed.pdf'
+        """
+        if use_old_format:
+            return f"FinanceAgreement_{quote_uid}_signed.pdf"
+        else:
+            if not application_uid:
+                raise ValueError("application_uid is required for the new format")
+            return f"SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf"
     # ==============================================================================
     # Create an application
     # ==============================================================================
@@ -142,7 +173,14 @@ class ApplicationService:
                 .order_by(AcceptedQuote.created_at.asc()).first()
             )
             if quote_uid:
-                pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
+                # Try new format first
+                new_s3_key = self.generate_s3_key(quote_uid[0], application_uid=application_uid)
+                pfa_signed = await generate_presigned_url(new_s3_key)
+                
+                # If new format fails, try old format
+                if pfa_signed is None:
+                    old_s3_key = self.generate_s3_key(quote_uid[0], use_old_format=True)
+                    pfa_signed = await generate_presigned_url(old_s3_key)
             else:
                 pfa_signed = None
             data = response.json()
@@ -574,8 +612,11 @@ class ApplicationService:
         
         merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
 
+        # Generate S3 key
+        s3_key = self.generate_s3_key(quote_uid, application_uid=application_uid)
+
         # upload merged file to S3 bucket
-        upload_file(merged_pdf_path)
+        upload_file(merged_pdf_path, s3_key)
 
         # remove local files
         os.remove(pfa_file_path)
