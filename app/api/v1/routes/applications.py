@@ -18,7 +18,7 @@ from app.schemas.insured import InsuredDTO
 from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, SendQuotesData, AcceptQuoteDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest
 from app.services.application import ApplicationService
 from app.services.file import FileService
-from app.utils.aws import generate_presigned_url, upload_file
+from app.utils.aws import upload_file
 from app.utils.exceptions import UnauthorizedException
 
 router = APIRouter()
@@ -134,14 +134,16 @@ async def send_link(
         await file_service.get_file_from_url(accepted_quote["pfa"], attachment_path)
         upload_file(attachment_path)
         
-        presigned_url = await generate_presigned_url("FinanceAgreement_"+accepted_quote["uid"]+".pdf")
+        file_key = f"FinanceAgreement_{accepted_quote['uid']}.pdf"
+        presigned_url = await application_service.get_application_file_url(file_key)
         
         # preparing email body with all required variables
         body = email_body.format(
             insured_name=name,
             agency_name=agency.name,
             agent_email=session_data.email,
-            payment_link=payment_link
+            payment_link=payment_link,
+            finance_agreement_url=presigned_url
         )
 
         response = email_queue.send_message(email, subject, body)

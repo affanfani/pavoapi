@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from PIL import Image
 from decimal import Decimal
+from app.core.log import logger
 
 
 
@@ -64,7 +65,7 @@ class ApplicationService:
             return self.create_application_response(application, data["uid"], data["quotes"])
             
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
@@ -99,7 +100,7 @@ class ApplicationService:
             return response
             
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
@@ -117,7 +118,7 @@ class ApplicationService:
             data = response.json()
             return self.create_application_response(application, data["uid"], data["quotes"])
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
     # ==============================================================================
@@ -151,7 +152,7 @@ class ApplicationService:
             
             return response_data
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
@@ -172,7 +173,7 @@ class ApplicationService:
         if response.status_code == 204:
             return response
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
@@ -190,7 +191,7 @@ class ApplicationService:
         # Make the GET request
         response = self.api.make_request("POST", url, body_data)
 
-        print(f"Response: {response.status_code}")
+        logger.info(f"Response: {response.status_code}")
         if response.status_code == 204:
             query: str = """
             SELECT 
@@ -242,7 +243,7 @@ class ApplicationService:
 
             return response
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
     
     # ==============================================================================
@@ -255,11 +256,11 @@ class ApplicationService:
         # Make the GET request
         response = self.api.make_request("POST", url)
 
-        print(f"Response: {response.status_code}")
+        logger.info(f"Response: {response.status_code}")
         if response.status_code == 204:
             return response
         else:
-            print(f"Failed to process quote. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to process quote. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
     
     # ==============================================================================
@@ -277,12 +278,12 @@ class ApplicationService:
         # Make the GET request
         response = self.api.make_request("PATCH", url, body_data)
 
-        print(f"Response: {response.status_code}")
+        logger.info(f"Response: {response.status_code}")
         if response.status_code == 204:
 
             return response
         else:
-            print(f"Failed to update the  data Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to update the data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
     
     # ==============================================================================
@@ -323,7 +324,7 @@ class ApplicationService:
             data = response.json()
             return self.list_applications_response(agency_uid, data["applications"])
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
     # ==============================================================================
@@ -339,7 +340,7 @@ class ApplicationService:
         if response.status_code == 200:
             return response.json()
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
@@ -352,9 +353,10 @@ class ApplicationService:
 
         try:
             upload_response = await upload_to_s3(file)
-            file_url = await generate_presigned_url(upload_response["fileName"])
-        except:
-            print(f"Failed to upload file to S3")
+            file_key = upload_response["fileName"]
+            file_url = await generate_presigned_url(file_key)
+        except Exception as e:
+            logger.error(f"Failed to upload file to S3 or generate presigned URL: {str(e)}")
             raise InternalException()
         
 
@@ -362,6 +364,7 @@ class ApplicationService:
             "application_uid": application_uid,
             "name": file.filename,
             "type": file_type,
+            "file_key": file_key,
             "url": file_url
         }
 
@@ -369,8 +372,16 @@ class ApplicationService:
         if response.status_code == 200:
             return response.json()
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+
+    async def get_application_file_url(self, file_key):
+        try:
+            file_url = await generate_presigned_url(file_key)
+            return file_url
+        except Exception as e:
+            logger.error(f"Failed to generate presigned URL for file: {file_key}, Error: {str(e)}")
+            raise InternalException()
         
     def delete_application_file(self, file_id: str):
         
@@ -380,7 +391,7 @@ class ApplicationService:
         if response.status_code == 200:
             return response.json()
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
     def update_application_file_type(self, file_id, file_type):
@@ -394,7 +405,7 @@ class ApplicationService:
         if response.status_code == 200:
             return response.json()
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
     def count_applications_stats(self, applications):
@@ -415,7 +426,7 @@ class ApplicationService:
             status = application.get("status")
             status_stats[status] += 1
 
-        print(f"Status Stats: {status_stats}")
+        logger.info(f"Status Stats: {status_stats}")
         return status_stats 
 
     def count_finance_companies_stats(self, applications):
@@ -760,7 +771,7 @@ class ApplicationService:
         policies = []
         for policy in body_data["policies"]:
             
-            print(f"intermediaries: {policy.get('intermediaries', None)}")
+            logger.debug(f"intermediaries: {policy.get('intermediaries', None)}")
             intermediaries = policy.get("intermediaries", None)
             if not intermediaries is None and len(intermediaries) > 0:
                 if intermediaries[0]:
@@ -770,7 +781,7 @@ class ApplicationService:
 
             policy.pop("intermediaries", None)
             
-            print(f"fees: {policy.get('fees', None)}")
+            logger.debug(f"fees: {policy.get('fees', None)}")
             policy_fee = policy["fees"]["policyFee"]["amount"] if "policyFee" in policy["fees"] else 0
             tax_stamp_fee = policy["fees"]["taxStampFee"]["amount"] if "taxStampFee" in policy["fees"] else 0
             broker_fee = policy["fees"]["brokerFee"]["amount"] if "brokerFee" in policy["fees"] else 0
@@ -838,7 +849,7 @@ class ApplicationService:
 
     def list_applications_response(self, agency_uid: str, applications: list) -> ApplicationsResponseDTO:
     
-        print(f"Applications: {applications}")
+        logger.debug(f"Applications: {applications}")
         
         response_data = {}
         response_data["agency_uid"] = agency_uid
@@ -907,7 +918,7 @@ class ApplicationService:
             data = response.json()
             return data
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
     # ==============================================================================

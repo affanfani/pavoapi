@@ -1,0 +1,5 @@
+pytest
+pytest-asyncio
+boto3
+moto
+httpx
