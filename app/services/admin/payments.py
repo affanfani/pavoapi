@@ -5,6 +5,8 @@ from app.utils.pavo_api import PavoAPI
 from app.schemas.application import AdminPaymentIdDTO
 from app.schemas.payment import AdminPaymentDTO
 from app.services.admin.application import ApplicationService
+from app.utils.pavo_api import PavoAPI
+from app.repository.payments_repository import PaymentsRepository
 import re
 
 
@@ -13,6 +15,7 @@ class PaymentService:
     def __init__(self, db: Session):
         self.db = db
         self.api = PavoAPI()
+        self.repository = PaymentsRepository(db, self.api)
 
     async def get_payments(self, application_id: int) -> AdminPaymentIdDTO | None:
         query = """
@@ -261,3 +264,18 @@ class PaymentService:
             raise ValueError(f"Invalid payment_method: {payment_data.payment_method}")
         if payment_data.payment_type not in valid_payment_types:
             raise ValueError(f"Invalid payment_type: {payment_data.payment_type}")
+        
+    async def get_payments_uid(self, application_uid: str):
+        """
+        Retrieve payment records associated with a given application UID.
+
+        This method delegates the retrieval logic to the underlying repository layer.
+
+        Args:
+            application_uid (str): The unique identifier of the application whose payments are being queried.
+
+        Returns:
+            Any: The result from the repository, typically a list or dictionary containing payment data.
+
+        """
+        return await self.repository.get_payments_uid(application_uid)    

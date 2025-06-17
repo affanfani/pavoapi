@@ -163,6 +163,8 @@ class AdminApplicationResponseDTO(BaseDTO):
     updated_at: Optional[datetime]
     is_deleted: Optional[bool]
     selected_quotes: int
+    finance_company: Optional[str] = None
+    external_identifiers: Optional[str] = None
 
 
 class AdminApplicationsListResponseDTO(BaseDTO):
@@ -361,6 +363,8 @@ class ApplicationNoteCreateDTO(BaseDTO):
 class DeleteNoteRequest(BaseDTO):
     name: str  
 
+class ApplicationDTORefreshQuote(BaseDTO):
+    quote_id: Optional[str] = None
 
 class ApplicationDisbursementCreateDTO(BaseDTO):
     application_uid: str
@@ -370,4 +374,3 @@ class ApplicationDisbursementCreateDTO(BaseDTO):
     policyUid: str
     endorsementUid: Optional[str]= None
     notes: Optional[str] = None
-

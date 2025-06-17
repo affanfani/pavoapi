@@ -1,3 +1,4 @@
+import json
 from sqlalchemy import text
 from datetime import datetime
 from sqlalchemy.orm import Session
@@ -34,12 +35,34 @@ from app.schemas.insured import InsuredDTO
 from fastapi import HTTPException
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
+from app.repository.application_repository import ApplicationRepository
+from app.core.log import logger
 
 
 class ApplicationService:
     def __init__(self, db: Session = None):
         self.db = db
         self.api = PavoAPI()
+        self.repository = ApplicationRepository(self.api)
+
+    async def _get_file_presigned_url(self, file_name: str) -> str:
+        """
+        Helper method to get presigned URL for a file with error handling and logging.
+        
+        Args:
+            file_name (str): Name of the file to generate URL for
+            
+        Returns:
+            str: Presigned URL or None if generation fails
+        """
+        try:
+            presigned_url = await generate_presigned_url(file_name)
+            if not presigned_url:
+                logger.warning(f"Failed to generate presigned URL for file: {file_name}")
+            return presigned_url
+        except Exception as e:
+            logger.error(f"Error generating presigned URL for file {file_name}: {str(e)}")
+            return None
 
     async def get_all_application(
         self, offset: int = None, limit: int = None
@@ -83,7 +106,22 @@ class ApplicationService:
                     status IN ('selected', 'accepted')
                 GROUP BY
                     application_id
-            )
+            ), 
+            selected_providers AS (
+				SELECT 
+					qt.application_id,
+                    qt.external_identifiers, 
+                    qt.status as quote_status, 
+					pr.name as finance_company, 
+                    pr.provider_uid
+                FROM
+					providers pr
+                LEFT JOIN
+					quotes qt ON pr.provider_uid = qt.provider_uid 
+                WHERE qt.status = 'accepted' 
+                GROUP BY
+                    qt.application_id
+            )            
             SELECT
                 a.id,
                 a.application_uid,
@@ -109,6 +147,9 @@ class ApplicationService:
                 s.created_at AS status_created_at,
                 s.updated_at AS status_updated_at,
                 COALESCE(q.selected_quotes_count, 0) AS selected_quotes,
+                pr.external_identifiers,
+                pr.quote_status, 
+                pr.finance_company, 
                 v1.created_at AS version_1_created_at
             FROM
                 applications a
@@ -127,7 +168,9 @@ class ApplicationService:
             INNER JOIN
                 latest_status s ON a.id = s.application_id AND s.rn = 1
             LEFT JOIN
-                selected_quotes q ON a.id = q.application_id
+                selected_quotes q ON a.id = q.application_id 
+            LEFT JOIN 
+                selected_providers pr ON a.id = pr.application_id     
             WHERE
                 s.status IS NOT NULL
                 AND EXISTS (
@@ -177,6 +220,24 @@ class ApplicationService:
                 if application.carrier_uid
                 else None
             )
+            
+            raw_identifiers = application.external_identifiers
+            external_ids = None
+            
+            if raw_identifiers:
+                if isinstance(raw_identifiers, (dict, list)):                    
+                    external_ids = json.dumps(raw_identifiers)
+                    
+                elif isinstance(raw_identifiers, str):
+                    try:                        
+                        parsed = json.loads(raw_identifiers.replace("'", '"'))
+                        external_ids = json.dumps(parsed)
+                    except Exception:                        
+                        external_ids = raw_identifiers                    
+                else:
+                    external_ids = None
+            else:
+                external_ids = None       
 
             # Create the Application DTO
             application_dto = AdminApplicationResponseDTO(
@@ -198,6 +259,8 @@ class ApplicationService:
                 updated_at=application.updated_at if application.updated_at else None,
                 is_deleted=application.deleted_at is not None,
                 selected_quotes=application.selected_quotes,
+                finance_company=application.finance_company,
+                external_identifiers=external_ids,
             )
 
             applications_list.append(application_dto)
@@ -205,6 +268,7 @@ class ApplicationService:
         return AdminApplicationsListResponseDTO(
             count=len(applications_list), applications=applications_list
         )
+        
 
     async def get_application_by_id(self, application_id: int) -> AdminApplicationDTO:
         # Query to get application, policy, and insured details
@@ -364,17 +428,19 @@ class ApplicationService:
         # Initialize file list
         file_list = []
         for accepted_quote in accepted_quotes:
-            filename = f"FinanceAgreement_{accepted_quote.quote_uid}_signed.pdf"
-            presigned_url = await generate_presigned_url(filename)
+            # Use consistent filename generation
+            filename = self.get_pfa_filename(accepted_quote.quote_uid)
+            presigned_url = await self._get_file_presigned_url(filename)
 
-            file_list.append(
-                AdminFileIdDTO(
-                    name=filename,
-                    file_type="Signed PFA",
-                    created_at=accepted_quote.created_at,
-                    url=presigned_url,
+            if presigned_url:  # Only add if URL generation succeeded
+                file_list.append(
+                    AdminFileIdDTO(
+                        name=filename,
+                        file_type="Signed PFA",
+                        created_at=accepted_quote.created_at,
+                        url=presigned_url,
+                    )
                 )
-            )
 
         else:
             presigned_url = None
@@ -389,14 +455,16 @@ class ApplicationService:
 
             # Append all files from the response to file_list
             for file in files_data["files"]:
-                file_dto = AdminFileIdDTO(
-                    id=file["id"],
-                    name=file["name"],
-                    file_type=file["type"],
-                    created_at=file["createdAt"],
-                    url=await generate_presigned_url(file["name"]),
-                )
-                file_list.append(file_dto)
+                presigned_url = await self._get_file_presigned_url(file["name"])
+                if presigned_url:  # Only add if URL generation succeeded
+                    file_dto = AdminFileIdDTO(
+                        id=file["id"],
+                        name=file["name"],
+                        file_type=file["type"],
+                        created_at=file["createdAt"],
+                        url=presigned_url,
+                    )
+                    file_list.append(file_dto)
 
 
         policies = []
@@ -799,10 +867,6 @@ class ApplicationService:
         Raises:
         - HTTPException: If there's an error getting the files
         """
-        from sqlalchemy import text
-        from fastapi import HTTPException
-        from app.utils.aws import generate_presigned_url
-        
         # First, get the application ID from the application UID
         query = """
         SELECT id FROM applications
@@ -829,17 +893,16 @@ class ApplicationService:
         # Generate presigned URLs for each file
         file_list = []
         for file in files:
-            presigned_url = await generate_presigned_url(file.name)
-            
-            file_dto = {
-                "id": file.id,
-                "name": file.name,
-                "type": file.type,
-                "createdAt": file.created_at,
-                "url": presigned_url
-            }
-            
-            file_list.append(file_dto)
+            presigned_url = await self._get_file_presigned_url(file.name)
+            if presigned_url:  # Only add if URL generation succeeded
+                file_dto = {
+                    "id": file.id,
+                    "name": file.name,
+                    "type": file.type,
+                    "createdAt": file.created_at,
+                    "url": presigned_url
+                }
+                file_list.append(file_dto)
         
         return {"files": file_list}
     
@@ -1063,3 +1126,17 @@ class ApplicationService:
             )
             raise PassthroughException(response.status_code, response.text)
         
+    async def get_application_uid(self, application_uid: str):
+        """
+        Retrieve application details by application UID.
+
+        This method delegates the operation to the repository layer to fetch 
+        the application data associated with the provided UID.
+
+        Args:
+            application_uid (str): The unique identifier of the application.
+
+        Returns:
+            Any: The application details retrieved from the repository, typically as a dictionary or model instance.
+        """
+        return await self.repository.get_application_uid(application_uid)

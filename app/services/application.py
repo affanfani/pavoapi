@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from PIL import Image
 from decimal import Decimal
+from app.core.log import logger
 
 
 
@@ -24,6 +25,7 @@ from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
+from app.core.log import logger
 
 class ApplicationService:
     
@@ -31,6 +33,37 @@ class ApplicationService:
         self.db = db
         self.api = PavoAPI()
 
+    def generate_s3_key(self, quote_uid: str, application_uid: str = None, use_old_format: bool = False) -> str:
+        """
+        Generate an S3 key for storing a finance agreement file.
+
+        This function creates a unique S3 key based on the application UID and quote UID.
+        It can generate keys in two formats: old and new.
+
+        old format: 'FinanceAgreement_{quote_uid}_signed.pdf'
+        new format: 'SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf'
+
+        Args:
+            quote_uid (str): The unique identifier for the quote.
+            application_uid (str, optional): The unique identifier for the application. Required for new format.
+            use_old_format (bool, optional): If True, use the old format. Defaults to False.
+
+        Returns:
+            str: The generated S3 key.
+
+        Examples:
+            >>> generate_s3_key("ABC123", "APP789")
+            'SIGNED_PFA/APP789/FinanceAgreement_ABC123_signed.pdf'
+
+            >>> generate_s3_key("XYZ789", use_old_format=True)
+            'FinanceAgreement_XYZ789_signed.pdf'
+        """
+        if use_old_format:
+            return f"FinanceAgreement_{quote_uid}_signed.pdf"
+        else:
+            if not application_uid:
+                raise ValueError("application_uid is required for the new format")
+            return f"SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf"
     # ==============================================================================
     # Create an application
     # ==============================================================================
@@ -64,7 +97,7 @@ class ApplicationService:
             return self.create_application_response(application, data["uid"], data["quotes"])
             
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
@@ -99,7 +132,7 @@ class ApplicationService:
             return response
             
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
@@ -117,7 +150,7 @@ class ApplicationService:
             data = response.json()
             return self.create_application_response(application, data["uid"], data["quotes"])
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
     # ==============================================================================
@@ -141,7 +174,14 @@ class ApplicationService:
                 .order_by(AcceptedQuote.created_at.asc()).first()
             )
             if quote_uid:
-                pfa_signed = await generate_presigned_url(f"FinanceAgreement_{quote_uid[0]}_signed.pdf")
+                # Try new format first
+                new_s3_key = self.generate_s3_key(quote_uid[0], application_uid=application_uid)
+                pfa_signed = await generate_presigned_url(new_s3_key)
+                
+                # If new format fails, try old format
+                if pfa_signed is None:
+                    old_s3_key = self.generate_s3_key(quote_uid[0], use_old_format=True)
+                    pfa_signed = await generate_presigned_url(old_s3_key)
             else:
                 pfa_signed = None
             data = response.json()
@@ -151,7 +191,7 @@ class ApplicationService:
             
             return response_data
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
@@ -172,7 +212,7 @@ class ApplicationService:
         if response.status_code == 204:
             return response
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
@@ -190,7 +230,7 @@ class ApplicationService:
         # Make the GET request
         response = self.api.make_request("POST", url, body_data)
 
-        print(f"Response: {response.status_code}")
+        logger.info(f"Response: {response.status_code}")
         if response.status_code == 204:
             query: str = """
             SELECT 
@@ -242,7 +282,7 @@ class ApplicationService:
 
             return response
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
     
     # ==============================================================================
@@ -255,11 +295,11 @@ class ApplicationService:
         # Make the GET request
         response = self.api.make_request("POST", url)
 
-        print(f"Response: {response.status_code}")
+        logger.info(f"Response: {response.status_code}")
         if response.status_code == 204:
             return response
         else:
-            print(f"Failed to process quote. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to process quote. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
     
     # ==============================================================================
@@ -277,12 +317,12 @@ class ApplicationService:
         # Make the GET request
         response = self.api.make_request("PATCH", url, body_data)
 
-        print(f"Response: {response.status_code}")
+        logger.info(f"Response: {response.status_code}")
         if response.status_code == 204:
 
             return response
         else:
-            print(f"Failed to update the  data Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to update the data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
     
     # ==============================================================================
@@ -323,7 +363,7 @@ class ApplicationService:
             data = response.json()
             return self.list_applications_response(agency_uid, data["applications"])
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
     # ==============================================================================
@@ -339,7 +379,7 @@ class ApplicationService:
         if response.status_code == 200:
             return response.json()
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
@@ -352,9 +392,10 @@ class ApplicationService:
 
         try:
             upload_response = await upload_to_s3(file)
-            file_url = await generate_presigned_url(upload_response["fileName"])
-        except:
-            print(f"Failed to upload file to S3")
+            file_key = upload_response["fileName"]
+            file_url = await generate_presigned_url(file_key)
+        except Exception as e:
+            logger.error(f"Failed to upload file to S3 or generate presigned URL: {str(e)}")
             raise InternalException()
         
 
@@ -362,6 +403,7 @@ class ApplicationService:
             "application_uid": application_uid,
             "name": file.filename,
             "type": file_type,
+            "file_key": file_key,
             "url": file_url
         }
 
@@ -369,8 +411,16 @@ class ApplicationService:
         if response.status_code == 200:
             return response.json()
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+
+    async def get_application_file_url(self, file_key):
+        try:
+            file_url = await generate_presigned_url(file_key)
+            return file_url
+        except Exception as e:
+            logger.error(f"Failed to generate presigned URL for file: {file_key}, Error: {str(e)}")
+            raise InternalException()
         
     def delete_application_file(self, file_id: str):
         
@@ -380,7 +430,7 @@ class ApplicationService:
         if response.status_code == 200:
             return response.json()
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
         
     def update_application_file_type(self, file_id, file_type):
@@ -394,8 +444,36 @@ class ApplicationService:
         if response.status_code == 200:
             return response.json()
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+
+    async def get_file_presigned_url(self, application_uid: str, file_id: int):
+        """
+        Get a presigned URL for a file by proxying the request to phoenix.
+        
+        Args:
+            application_uid (str): The unique identifier of the application
+            file_id (int): The ID of the file to get presigned URL for
+            
+        Returns:
+            dict: Response containing the presigned URL
+            
+        Raises:
+            PassthroughException: If the request fails or returns non-200 status
+        """
+        url = f"/applications/{application_uid}/files/{file_id}/presigned-url"
+
+        response = self.api.make_request("GET", url)
+
+        if response.status_code == 200:
+            return response.json()
+        else:
+            logger.error(f"Failed to get presigned URL. Status code: {response.status_code}, Response: {response.text}")
+            try:
+                error_detail = response.json()
+            except:
+                error_detail = {"detail": response.text or "Failed to get presigned URL"}
+            raise PassthroughException(response.status_code, str(error_detail))
 
     def count_applications_stats(self, applications):
         '''
@@ -415,7 +493,7 @@ class ApplicationService:
             status = application.get("status")
             status_stats[status] += 1
 
-        print(f"Status Stats: {status_stats}")
+        logger.info(f"Status Stats: {status_stats}")
         return status_stats 
 
     def count_finance_companies_stats(self, applications):
@@ -563,8 +641,11 @@ class ApplicationService:
         
         merged_pdf_path = self.merge_pdf_with_signatures(pfa_file_path, [broker_file_path, insured_file_path], positions, output_sizes, text_elements)
 
+        # Generate S3 key
+        s3_key = self.generate_s3_key(quote_uid, application_uid=application_uid)
+
         # upload merged file to S3 bucket
-        upload_file(merged_pdf_path)
+        upload_file(merged_pdf_path, s3_key)
 
         # remove local files
         os.remove(pfa_file_path)
@@ -760,7 +841,7 @@ class ApplicationService:
         policies = []
         for policy in body_data["policies"]:
             
-            print(f"intermediaries: {policy.get('intermediaries', None)}")
+            logger.debug(f"intermediaries: {policy.get('intermediaries', None)}")
             intermediaries = policy.get("intermediaries", None)
             if not intermediaries is None and len(intermediaries) > 0:
                 if intermediaries[0]:
@@ -770,7 +851,7 @@ class ApplicationService:
 
             policy.pop("intermediaries", None)
             
-            print(f"fees: {policy.get('fees', None)}")
+            logger.debug(f"fees: {policy.get('fees', None)}")
             policy_fee = policy["fees"]["policyFee"]["amount"] if "policyFee" in policy["fees"] else 0
             tax_stamp_fee = policy["fees"]["taxStampFee"]["amount"] if "taxStampFee" in policy["fees"] else 0
             broker_fee = policy["fees"]["brokerFee"]["amount"] if "brokerFee" in policy["fees"] else 0
@@ -838,7 +919,7 @@ class ApplicationService:
 
     def list_applications_response(self, agency_uid: str, applications: list) -> ApplicationsResponseDTO:
     
-        print(f"Applications: {applications}")
+        logger.debug(f"Applications: {applications}")
         
         response_data = {}
         response_data["agency_uid"] = agency_uid
@@ -907,7 +988,7 @@ class ApplicationService:
             data = response.json()
             return data
         else:
-            print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
 
     # ==============================================================================
@@ -1088,5 +1169,3 @@ def download_file(url, save_path):
         with open(save_path, "wb") as f:
             for chunk in r.iter_content(chunk_size=8192):
                 f.write(chunk)
-
-      
