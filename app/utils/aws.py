@@ -50,7 +50,7 @@ async def upload_to_s3(file: UploadFile = File(...)):
         "fileName": f"{put_key}"
     }
 
-def upload_file(file_path):
+def upload_file(file_path, s3_key=None):
     file_name = file_path.split('/')[-1]
     try:
         s3.upload_file(file_path, BUCKET_NAME, file_name)
