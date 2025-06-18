@@ -99,7 +99,8 @@ class ApplicationService:
             selected_quotes AS (
                 SELECT
                     application_id,
-                    COUNT(*) AS selected_quotes_count
+                    COUNT(*) AS selected_quotes_count,
+                    quote_id
                 FROM
                     quotes
                 WHERE
@@ -108,7 +109,7 @@ class ApplicationService:
                     application_id
             ), 
             selected_providers AS (
-				SELECT 
+				SELECT                     
 					qt.application_id,
                     qt.external_identifiers, 
                     qt.status as quote_status, 
@@ -147,6 +148,7 @@ class ApplicationService:
                 s.created_at AS status_created_at,
                 s.updated_at AS status_updated_at,
                 COALESCE(q.selected_quotes_count, 0) AS selected_quotes,
+                q.quote_id, 
                 pr.external_identifiers,
                 pr.quote_status, 
                 pr.finance_company, 
@@ -261,6 +263,7 @@ class ApplicationService:
                 selected_quotes=application.selected_quotes,
                 finance_company=application.finance_company,
                 external_identifiers=external_ids,
+                quote_id=application.quote_id,
             )
 
             applications_list.append(application_dto)
