@@ -720,7 +720,10 @@ class ApplicationService:
 
         for policy in application.policies:
             effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
-            expiration_date = effective_date.replace(year=effective_date.year + policy.policy_term // 12, month=effective_date.month + policy.policy_term % 12)
+            total_months = effective_date.month + policy.policy_term
+            year = effective_date.year + (total_months - 1) // 12
+            month = (total_months - 1) % 12 + 1
+            expiration_date = effective_date.replace(year=year, month=month)
             policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
             
             policy_data = {
