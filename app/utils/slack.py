@@ -5,6 +5,7 @@ from slack_sdk.errors import SlackApiError
 from typing import Any
 
 from . import params
+from app.core.log import logger
 
 
 class Slack:
@@ -23,6 +24,15 @@ class Slack:
                 text=message
             )
             print(f"Message sent: {response['ts']}")
+            logger.info("Message sent successfully", extra={
+                "timestamp": response['ts'],
+                "channel": channel,
+                "message": message
+            })
         except SlackApiError as e:
-            print(f"Error sending message: {e.response['error']}")
-            
+            logger.error(
+                "Error sending message in Portal-api", extra={
+                "error": e.response['error'],
+                "channel": channel,
+                "message": message
+            })
