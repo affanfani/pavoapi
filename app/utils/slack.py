@@ -23,7 +23,7 @@ class Slack:
                 channel=channel,
                 text=message
             )
-            print(f"Message sent: {response['ts']}")
+            
             logger.info("Message sent successfully", extra={
                 "timestamp": response['ts'],
                 "channel": channel,
