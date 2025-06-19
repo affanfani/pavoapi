@@ -32,6 +32,7 @@ class ApplicationService:
     def __init__(self, db: Session = None):
         self.db = db
         self.api = PavoAPI()
+        self.slack_channel_accepted_quotes = os.getenv("SLACK_CHANNEL_ACCEPTED_QUOTES")
 
     def generate_s3_key(self, quote_uid: str, use_old_format: bool = False) -> str:
         """
@@ -257,19 +258,19 @@ class ApplicationService:
                 slack_message = (
                     f"Quote Accepted - PAVO process: {agency_name} - {provider_short_name.title()} - ({quote_uid}) - {insured_name}"
                 )
-                slack_util.send_message(slack_message, "#channel-for-testing")
+                slack_util.send_message(slack_message, self.slack_channel_accepted_quotes)
             
             elif accepted_quote.application_status == "quoteAccepted" and not accepted_quote.pfa_signed and accepted_quote.dp_collected:
                 slack_message = f"Quote Accepted - Down payment collected by agency, PAVO to process signature: {agency_name} - {provider_short_name.title()} ({quote_uid}) - {insured_name}"
-                slack_util.send_message(slack_message, "#channel-for-testing")    
+                slack_util.send_message(slack_message, self.slack_channel_accepted_quotes)    
 
             elif accepted_quote.application_status == "quoteAccepted" and accepted_quote.pfa_signed and not accepted_quote.dp_collected:
                 slack_message = f"Quote Accepted PFA uploaded - PAVO to collect down payment: {agency_name} - {provider_short_name.title()} ({quote_uid}) - {insured_name}"
-                slack_util.send_message(slack_message, "#channel-for-testing")
+                slack_util.send_message(slack_message, self.slack_channel_accepted_quotes)
             
             elif accepted_quote.application_status == "pendingApproval" and accepted_quote.pfa_signed and accepted_quote.dp_collected:
                 slack_message = f"Quote Accepted PFA uploaded - Down payment collected by agency: {agency_name} - {provider_short_name.title()} ({quote_uid}) - {insured_name}"
-                slack_util.send_message(slack_message, "#channel-for-testing")
+                slack_util.send_message(slack_message, self.slack_channel_accepted_quotes)
 
             signature = self.db.query(Signature).filter(Signature.email == session_data.email).first()
             
