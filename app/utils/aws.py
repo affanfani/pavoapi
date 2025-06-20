@@ -3,17 +3,21 @@ import os
 from dotenv import load_dotenv
 from io import BytesIO
 from ksuid import KsuidMs
-
+from app.core.log import logger
 from fastapi import File, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from botocore.exceptions import ClientError
 
 load_dotenv()
 
+
 s3 = boto3.client('s3', region_name=os.environ.get("AWS_REGION", "us-east-1"))
 
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH", "/tmp/")
+
+logger.info(f"BUCKET_NAME: {BUCKET_NAME}")
+logger.info(f"LOCAL_FILE_PATH: {LOCAL_FILE_PATH}")
 
 async def upload_to_s3(file: UploadFile = File(...)):
     file_name = file.filename
@@ -30,14 +34,17 @@ async def upload_to_s3(file: UploadFile = File(...)):
         put_key = file_name+"."+extension
     
     file_obj = BytesIO(contents)
-    s3.upload_fileobj(
-        Fileobj=file_obj,
-        Bucket=BUCKET_NAME,
-        Key=put_key
-    )
+    try:
+        s3.upload_fileobj(
+            Fileobj=file_obj,
+            Bucket=BUCKET_NAME,
+            Key=put_key
+        )
+        logger.info(f"Successfully uploaded {put_key} to {BUCKET_NAME}")
+    except Exception as e:
+        logger.error(f"Error uploading file to S3: {str(e)}")
+        raise
 
-    
-    
     return {
         "message": f"Successfully uploaded {file_name} to {BUCKET_NAME}.",
         "fileName": f"{put_key}"
@@ -45,17 +52,23 @@ async def upload_to_s3(file: UploadFile = File(...)):
 
 def upload_file(file_path):
     file_name = file_path.split('/')[-1]
-    s3.upload_file(file_path, BUCKET_NAME, file_name)
+    try:
+        s3.upload_file(file_path, BUCKET_NAME, file_name)
+        logger.info(f"Successfully uploaded {file_name} to {BUCKET_NAME}")
+    except Exception as e:
+        logger.error(f"Error uploading file to S3: {str(e)}")
+        raise
     return f"Successfully uploaded {file_name} to {BUCKET_NAME}."
 
 def download_from_s3(file_name):
-    print(f"Downloading {file_name} from {BUCKET_NAME} to {LOCAL_FILE_PATH}")
+    logger.info(f"Downloading {file_name} from {BUCKET_NAME} to {LOCAL_FILE_PATH}")
     
     local_file = os.path.join(LOCAL_FILE_PATH, file_name)
     try:
         s3.download_file(BUCKET_NAME, file_name, local_file)
+        logger.info(f"Successfully downloaded {file_name}")
     except Exception as e:
-        print(f"Error downloading {e}")
+        logger.error(f"Error downloading file from S3: {str(e)}")
         raise HTTPException(status_code=404, detail=f"File {file_name} not found in {BUCKET_NAME}.")
     return local_file
 
@@ -63,7 +76,9 @@ async def get_from_s3(file_name):
     local_file = os.path.join(LOCAL_FILE_PATH, file_name)
     try:
         s3.download_file(BUCKET_NAME, file_name, local_file)
+        logger.info(f"Successfully downloaded {file_name}")
     except Exception as e:
+        logger.error(f"Error downloading file from S3: {str(e)}")
         raise HTTPException(status_code=404, detail=f"File {file_name} not found in {BUCKET_NAME}.")
     
     if not os.path.exists(local_file):
@@ -84,28 +99,34 @@ async def get_from_s3(file_name):
     
     return FileResponse(local_file, media_type=extension_type)
 
-async def generate_presigned_url(object_name, expiration=604800):
-        """Generate a presigned URL to share an S3 object"""    
-        if not check_file_exists(BUCKET_NAME, object_name):
-            return None
-        try:
-            response = s3.generate_presigned_url('get_object',
-                            Params={'Bucket': BUCKET_NAME,'Key': object_name},
-                            ExpiresIn=expiration
-                        )
-        except Exception as e:
-            return None
+async def generate_presigned_url(object_name, expiration=604800): # 7 days
+    """Generate a presigned URL to share an S3 object"""    
+    logger.info(f"Generating presigned URL for {object_name} in {BUCKET_NAME}")
+    if not check_file_exists(BUCKET_NAME, object_name):
+        logger.warning(f"File {object_name} does not exist in {BUCKET_NAME}")
+        return None
+    try:
+        logger.info(f"Generating presigned URL for {object_name} with expiration {expiration} seconds")
+        response = s3.generate_presigned_url('get_object',
+                        Params={'Bucket': BUCKET_NAME,'Key': object_name},
+                        ExpiresIn=expiration
+                    )
+        logger.info(f"Generated presigned URL: {response}")
+    except Exception as e:
+        logger.error(f"Error generating presigned URL: {str(e)}")
+        return None
 
-        # The response contains the presigned URL
-        return response
-
+    return response
 
 def check_file_exists(bucket_name, object_name):
     try:
         s3.head_object(Bucket=bucket_name, Key=object_name)
+        logger.info(f"File {object_name} exists in {bucket_name}")
         return True
     except ClientError as e:
         if e.response['Error']['Code'] == '404':
+            logger.warning(f"File {object_name} does not exist in {bucket_name}")
             return False
         else:
+            logger.error(f"Error checking file existence: {str(e)}")
             raise

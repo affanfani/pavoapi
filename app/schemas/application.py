@@ -165,6 +165,7 @@ class AdminApplicationResponseDTO(BaseDTO):
     selected_quotes: int
     finance_company: Optional[str] = None
     external_identifiers: Optional[str] = None
+    quote_id:  Optional[str] = None
 
 
 class AdminApplicationsListResponseDTO(BaseDTO):

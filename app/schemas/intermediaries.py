@@ -28,3 +28,18 @@ class AdminIntermediaryDTO(BaseDTO):
 
 class IntermediaryApprovalRequestDTO(BaseModel):
     approved: bool    
+
+class IntermediaryRequestDTO(BaseDTO):
+    uid: Optional[str] = None
+    name: Optional[str] = None
+    limit: Optional[int] = 1000
+    offset: Optional[int] = 0
+    count: Optional[bool] = False
+    
+class IntermediariersEditRequestDTO(BaseDTO):
+    uid: Optional[str] = None
+    name: Optional[str] = None
+    limit: Optional[int] = 1000
+    offset: Optional[int] = 0
+    count: Optional[bool] = False
+    policy_uids: Optional[List[str]] = None      
