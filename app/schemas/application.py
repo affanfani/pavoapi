@@ -367,7 +367,7 @@ class DeleteNoteRequest(BaseDTO):
 class ApplicationDTORefreshQuote(BaseDTO):
     quote_id: Optional[str] = None
 
-class ApplicationDisbursementCreateDTO(BaseDTO):
+class ApplicationDisbursementDTO(BaseDTO):
     application_uid: str
     amount: float
     payment_sent_on: datetime
