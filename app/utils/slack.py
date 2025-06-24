@@ -24,15 +24,15 @@ class Slack:
                 text=message
             )
             
-            logger.info("Message sent successfully", extra={
-                "timestamp": response['ts'],
-                "channel": channel,
-                "message": message
+            logger.info("Slack message sent successfully", extra={
+                "slack_ts": response['ts'],
+                "channel_name": channel,
+                "log_message": message
             })
         except SlackApiError as e:
             logger.error(
-                "Error sending message in Portal-api", extra={
+                "Slack message sending failed", extra={
                 "error": e.response['error'],
-                "channel": channel,
-                "message": message
+                "channel_name": channel,
+                "log_message": message
             })
