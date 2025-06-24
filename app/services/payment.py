@@ -5,6 +5,7 @@ import os
 from fastapi import Request
 
 from app.schemas.payment import AccountDetailsResponseDTO, PayeeResponseDTO, PaymentRequestDTO, PaymentResponseDTO, PolicyHolderResponseDTO, makePaymentRequestDTO, postPaymentRequestDTO
+from app.services.application import ApplicationService
 from app.utils.exceptions import PassthroughException
 from app.utils.pavo_api import PavoAPI
 from app.models.accepted_quotes import AcceptedQuote
@@ -201,6 +202,16 @@ class PaymentService:
         response = self.api.make_request("POST", url, body_data, userIp)
 
         if response.status_code == 200:
+            accepted_quote = db.query(AcceptedQuote).filter(
+                AcceptedQuote.application_uid == application_uid,
+                AcceptedQuote.deleted_at == None
+            ).order_by(AcceptedQuote.created_at.desc()).first()
+
+            if accepted_quote and (accepted_quote.pfa_signed == 1 or accepted_quote.insured_signature_id is not None):
+                applicationService = ApplicationService(db)
+
+                await applicationService.update_application_status(accepted_quote.application_uid, "pendingApproval")
+
             return response
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
