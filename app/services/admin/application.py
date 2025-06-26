@@ -608,8 +608,15 @@ class ApplicationService:
     ) -> AdminAcceptIdentifier:
         url = "/applications/status/"
 
+        application = self.db.execute(
+            text("SELECT * FROM applications WHERE id = :application_id"),
+            {"application_id": application_id},
+        ).fetchone()
+
+        application_uid = application.application_uid if application else None
+        
         body_data = {
-            "uid": str(application_id),
+            "uid": str(application_uid),
             "status": "activated",
         }
         # Make the API request to update the application status
@@ -792,10 +799,11 @@ class ApplicationService:
         except Exception as e:
             return {"message": "fail", "error": str(e)}
 
-    async def update_application_status(self, application_id: int, status: str):
+    async def update_application_status(self, application_uid: int, status: str):
         url: str = "/applications/status/"
+        
         body_data = {
-            "uid": str(application_id),
+            "uid": str(application_uid),
             "status": status,
         }
         try:
