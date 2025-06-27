@@ -368,7 +368,7 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
-            return self.list_applications_response(agency_uid, data["applications"])
+            return self.list_applications_response(agency_uid, data["applications"], count=data.get("count"))
         else:
             logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
@@ -924,7 +924,7 @@ class ApplicationService:
         response_dto = ApplicationResponseDTO.model_validate(data)
         return response_dto
 
-    def list_applications_response(self, agency_uid: str, applications: list) -> ApplicationsResponseDTO:
+    def list_applications_response(self, agency_uid: str, applications: list, count: int = None) -> ApplicationsResponseDTO:
     
         logger.debug(f"Applications: {applications}")
         
@@ -960,6 +960,9 @@ class ApplicationService:
         response_data["performanceStats"] = self.get_performance_stats(applications)
         response_data["applicationsStatusStats"] = self.count_applications_stats(applications)
         response_data["financeCompaniesStats"] = self.count_finance_companies_stats(applications)
+
+        if count is not None:
+            response_data["count"] = count
 
         response_dto = ApplicationsResponseDTO.model_validate(response_data)
         return response_dto
