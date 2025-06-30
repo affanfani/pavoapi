@@ -68,7 +68,11 @@ async def check_session(
         
         isAdmin = False
         user_role = "AGENCY_MEMBER"
-        for role_user in user.role_users:
+        active_roles = [
+            ru for ru in user.role_users 
+            if ru.deleted_at is None or str(ru.deleted_at) == '0000-00-00 00:00:00'
+        ]
+        for role_user in active_roles:
             if role_user.role.id == ADMIN:
                 isAdmin = True
                 user_role = "ADMIN"
