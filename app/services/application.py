@@ -25,7 +25,10 @@ from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
+
 from app.core.log import logger
+from app.constants import constants
+
 
 class ApplicationService:
     
@@ -343,7 +346,7 @@ class ApplicationService:
             filters["provider"] = provider
 
         auth_service = AuthService()
-        if session_data.email == "hello@pavoinsure.com" or auth_service.is_admin(session_data.email) == False:
+        if session_data.user_role == constants.ROLE_ADMIN or auth_service.is_admin(session_data.email) == False:
             filters["broker_email"] = session_data.email
 
         # set the body data
