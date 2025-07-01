@@ -14,7 +14,7 @@ async def get_ledger(
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(agency_admin_middleware),
 ):
-    ledger_service = LedgerService(agency_id,application_uid,db) 
+    ledger_service = LedgerService(agency_id,application_uid,db,session_data) 
     ledger_data = await ledger_service.get_ledger_data()
     
     return ledger_data
