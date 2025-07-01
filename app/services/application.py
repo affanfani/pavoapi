@@ -349,6 +349,8 @@ class ApplicationService:
         if session_data.user_role == constants.ROLE_ADMIN or auth_service.is_admin(session_data.email) == False:
             filters["broker_email"] = session_data.email
 
+        filters["user_role"] = session_data.user_role
+        
         # set the body data
         body_data = {
             "partnerUid": os.environ.get("PAVO_API_PARTNER"),
