@@ -118,6 +118,7 @@ class ApplicationsResponseDTO(BaseDTO):
     performance_stats: dict[str, int] = {}
     applications_status_stats: dict[str, int] = {}
     finance_companies_stats: dict[str, list] = {}
+    count: Optional[int] = None
 
 
 # ADMIN SCHEMAS
