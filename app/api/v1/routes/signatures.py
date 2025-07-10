@@ -28,4 +28,4 @@ async def add_signature(
 @router.put("/updatestatus/")
 async def update_application_status( request: UpdateStatusDTO, db: Session = Depends(session_scope)):
     application_service = ApplicationService(db)
-    return application_service.update_application_status(request.applicationUid, request.applicationStatus)
+    return await application_service.update_application_status(request.applicationUid, request.applicationStatus)
