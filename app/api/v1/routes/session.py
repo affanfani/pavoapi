@@ -16,6 +16,8 @@ from app.schemas.user import UserResponseDTO
 from app.utils.roles import (ADMIN, AGENCY_ADMIN,AGENCY_MEMBER)
 
 from app.db.database import session_scope
+from app.constants import constants
+
 
 router = APIRouter()
 
@@ -49,7 +51,7 @@ async def check_session(
         email=session_data.email,
     )
 
-    user_role = "NOT_USER"
+    user_role = constants.NO_ROLE
 
     if user:
         userDTO.userId = user.id
@@ -67,15 +69,19 @@ async def check_session(
             userDTO.agencyUid = agency.agency_uid
         
         isAdmin = False
-        user_role = "AGENCY_MEMBER"
-        for role_user in user.role_users:
+        user_role = constants.ROLE_AGENCY_MEMBER
+        active_roles = [
+            ru for ru in user.role_users 
+            if ru.deleted_at is None or str(ru.deleted_at) == '0000-00-00 00:00:00'
+        ]
+        for role_user in active_roles:            
             if role_user.role.id == ADMIN:
                 isAdmin = True
-                user_role = "ADMIN"
+                user_role = constants.ROLE_ADMIN
                 break
             if role_user.role.id == AGENCY_ADMIN:
                 isAdmin = True
-                user_role = "AGENCY_ADMIN"
+                user_role = constants.ROLE_AGENCY_ADMIN
                 break
         
         accountExists = True
