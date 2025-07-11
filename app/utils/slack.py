@@ -18,7 +18,7 @@ class Slack:
             # Log token info without exposing the actual token
             logger.info("SLACK_TOKEN found in environment", extra={
                 "token_length": len(slack_token),
-                "token_prefix": slack_token[:10] + "..." if len(slack_token) > 10 else "REDACTED"
+                "token_prefix": slack_token[:10] + "..." if len(slack_token) > 10 else "REDACTED",
             })
         
         self.client = WebClient(token=slack_token)
@@ -38,12 +38,16 @@ class Slack:
             logger.info("Slack message sent successfully", extra={
                 "slack_ts": response['ts'],
                 "channel_name": channel,
-                "log_message": message
+                "log_message": message,
+                "slack_token": os.environ.get("SLACK_TOKEN"),
+                "env": os.environ.get("ENV")
             })
         except SlackApiError as e:
             logger.error(
                 "Slack message sending failed", extra={
                 "error": e.response['error'],
                 "channel_name": channel,
-                "log_message": message
+                "log_message": message,
+                "slack_token": os.environ.get("SLACK_TOKEN"),
+                "env": os.environ.get("ENV")    
             })
