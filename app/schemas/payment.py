@@ -48,12 +48,13 @@ class BankAccountDTO(BaseDTO):
 
 class PaymentRequestDTO(BaseDTO):
     application_uid: str
+    quote_uid: Optional[str] = None
     payment_type: str
     payment_method: str
     credit_card: Optional[CreditCardDTO] = None
     bank_account: Optional[BankAccountDTO] = None
     notes: Optional[str] = None
-    custom_amount: Optional[float] = None
+    paid_amount: Optional[float] = None
     autopay: bool = False
     first_cc: Optional[bool] = None
     first_cc_recurring: Optional[bool] = None

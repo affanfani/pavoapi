@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import joinedload
+from sqlalchemy import or_
 import stytch
 import os
 
@@ -12,6 +13,8 @@ from app.models.users import User
 from app.models.user_roles import UserRole
 from app.utils.exceptions import UnauthorizedException
 from app.utils.roles import ADMIN, AGENCY_ADMIN
+from app.constants import constants
+
 
 # We use this to extract the token from the request
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
@@ -78,17 +81,28 @@ class OAuthMiddleware:
                 # Check if the user has an admin role
                 user_roles = (
                     db_session.query(UserRole)
-                    .filter(UserRole.user_id == user_token.user_id)
+                    .filter(
+                        UserRole.user_id == user_token.user_id,
+                        or_(
+                            UserRole.deleted_at == None,
+                            UserRole.deleted_at == '0000-00-00 00:00:00'
+                        )
+                    )
                     .all()
                 )
-                roles = [role.role_id for role in user_roles]
-                is_admin = self.role_to_check in roles
                 
-                if is_admin:
-                    # Include roles in the response
-                    auth_token["roles"] = roles
+                active_role_ids = [role.role_id for role in user_roles]
+                if ADMIN in active_role_ids:
+                    user_role = constants.ROLE_ADMIN
+                elif AGENCY_ADMIN in active_role_ids:
+                    user_role = constants.ROLE_AGENCY_ADMIN
+                elif active_role_ids:
+                    user_role = constants.ROLE_AGENCY_MEMBER
                 else:
-                    auth_token["roles"] = []
+                    user_role = constants.NO_ROLE
+                    
+                auth_token["roles"] = active_role_ids
+                auth_token["user_role"] = user_role
                 
             
             return SimpleNamespace(**auth_token)

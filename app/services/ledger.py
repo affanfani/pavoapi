@@ -10,18 +10,19 @@ from app.utils.pavo_api import PavoAPI
 from app.models.users import User
 
 class LedgerService:
-    def __init__(self, agency_uid: str,application_uid=None,db: Session = None):
+    def __init__(self, agency_uid: str,application_uid=None,db: Session = None,session_data=None):
         self.agency_uid=agency_uid
         self.application_uid =application_uid
         self.api = PavoAPI()
         self.db=db
+        self.session_data=session_data
         
     async def get_ledger_data(self):
         # URL for getting ledgers
         url = f"/ledger?agency_id={self.agency_uid}&application_uid={self.application_uid}"
 
         # Make the GET request
-        response = self.api.make_request("GET", url)
+        response = self.api.make_request("GET", url, extra_headers={"x-user-role": self.session_data.user_role})
         
         if response.status_code == 200:
             data = response.json()

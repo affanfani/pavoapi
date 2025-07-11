@@ -25,7 +25,10 @@ from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
+
 from app.core.log import logger
+from app.constants import constants
+
 
 class ApplicationService:
     
@@ -313,8 +316,8 @@ class ApplicationService:
     # Update Applcation Status
     # ==============================================================================
 
-    def update_application_status(self, application_uid: str, status: str):
-        url = "/applications/update_status/"
+    async def update_application_status(self, application_uid: str, status: str):
+        url = "/applications/status/"
 
         body_data = {
             "uid": application_uid,
@@ -350,9 +353,11 @@ class ApplicationService:
             filters["provider"] = provider
 
         auth_service = AuthService()
-        if session_data.email == "hello@pavoinsure.com" or auth_service.is_admin(session_data.email) == False:
+        if session_data.user_role == constants.ROLE_ADMIN or auth_service.is_admin(session_data.email) == False:
             filters["broker_email"] = session_data.email
 
+        filters["user_role"] = session_data.user_role
+        
         # set the body data
         body_data = {
             "partnerUid": os.environ.get("PAVO_API_PARTNER"),
@@ -727,7 +732,10 @@ class ApplicationService:
 
         for policy in application.policies:
             effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
-            expiration_date = effective_date.replace(year=effective_date.year + policy.policy_term // 12, month=effective_date.month + policy.policy_term % 12)
+            total_months = effective_date.month + policy.policy_term
+            year = effective_date.year + (total_months - 1) // 12
+            month = (total_months - 1) % 12 + 1
+            expiration_date = effective_date.replace(year=year, month=month)
             policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
             
             policy_data = {

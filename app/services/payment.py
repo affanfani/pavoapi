@@ -5,6 +5,7 @@ import os
 from fastapi import Request
 
 from app.schemas.payment import AccountDetailsResponseDTO, PayeeResponseDTO, PaymentRequestDTO, PaymentResponseDTO, PolicyHolderResponseDTO, makePaymentRequestDTO, postPaymentRequestDTO
+from app.services.application import ApplicationService
 from app.utils.exceptions import PassthroughException
 from app.utils.pavo_api import PavoAPI
 from app.models.accepted_quotes import AcceptedQuote
@@ -111,22 +112,22 @@ class PaymentService:
                 logo_url = None
 
             data["agency"]["logo_url"] = logo_url
-            quotes = data["payment_details"]["quotes_info"]
+            quotes = data["payment_details"]["quotes"]
             for quote in quotes:
-                if quote["endorsementUid"] is None:
-                    data["pfa_original_url"] = quote["pfa"]
+                if not quote["is_endorsement"]:
+                    data["pfa_original_url"] = quote["pfa_url"]
                     break
             
             for quote in quotes:
                 accepted_quote = db.query(AcceptedQuote).filter(
                     AcceptedQuote.application_uid == self.application_uid,
-                    AcceptedQuote.quote_uid == quote["quoteUid"],
+                    AcceptedQuote.quote_uid == quote["quote_uid"],
                     AcceptedQuote.deleted_at == None).order_by(AcceptedQuote.created_at.desc()).first()
                 
                 if accepted_quote and accepted_quote.pfa_signed == 0 and accepted_quote.insured_signature_id is None:
                     data["pfa_signed"] = False
-                    data["quote_uid_to_sign"] = quote["quoteUid"]
-                    data["pfa_url"] = quote["pfa"]
+                    data["quote_uid_to_sign"] = data["payment_details"]["quote_uid"]
+                    data["pfa_url"] = quote["pfa_url"]
                     break
 
             return data
@@ -201,6 +202,16 @@ class PaymentService:
         response = self.api.make_request("POST", url, body_data, userIp)
 
         if response.status_code == 200:
+            accepted_quote = db.query(AcceptedQuote).filter(
+                AcceptedQuote.application_uid == application_uid,
+                AcceptedQuote.deleted_at == None
+            ).order_by(AcceptedQuote.created_at.desc()).first()
+
+            if accepted_quote and (accepted_quote.pfa_signed == 1 or accepted_quote.insured_signature_id is not None):
+                applicationService = ApplicationService(db)
+
+                await applicationService.update_application_status(accepted_quote.application_uid, "pendingApproval")
+
             return response
         else:
             print(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
