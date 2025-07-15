@@ -388,7 +388,7 @@ class ApplicationService:
         
         url = "/applications/" + application_uid + "/files"
 
-        response = self.api.make_request("GET", url)
+        response = self.api.make_request("GET", url, use_auth=False)
 
         if response.status_code == 200:
             return response.json()
