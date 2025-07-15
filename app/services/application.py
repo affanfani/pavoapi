@@ -25,6 +25,7 @@ from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
+from app.repository.application_repository import ApplicationRepository
 
 from app.core.log import logger
 from app.constants import constants
@@ -35,6 +36,7 @@ class ApplicationService:
     def __init__(self, db: Session = None):
         self.db = db
         self.api = PavoAPI()
+        self.repository = ApplicationRepository(self.api)
 
     def generate_s3_key(self, quote_uid: str, application_uid: str = None, use_old_format: bool = False) -> str:
         """
@@ -1165,6 +1167,23 @@ class ApplicationService:
 
         response = self.api.make_request("DELETE", f"/applications/disbursement/{disbursement_id}", body_data )
         return
+    
+    async def get_public_file_presigned_url(self, application_uid: str, file_id: int):
+            """
+            Get a presigned URL for a file by proxying the request to phoenix.
+            
+            Args:
+                request (FilePresignedRequestDTO): DTO containing parameters such as 
+                application_uid (str): The unique identifier of the application
+                file_id (int): The ID of the file to get presigned URL for
+                
+            Returns:
+                dict: Response containing the presigned URL
+                
+            Raises:
+                PassthroughException: If the request fails or returns non-200 status
+            """                
+            return self.repository.get_public_file_presigned_url(application_uid, file_id)
 
 def get_policy_by_lob(policies, lob_uid):
         
@@ -1180,3 +1199,5 @@ def download_file(url, save_path):
         with open(save_path, "wb") as f:
             for chunk in r.iter_content(chunk_size=8192):
                 f.write(chunk)
+                
+    
