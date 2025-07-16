@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.db.database import session_scope
 
 from app.services.file import FileService
-from app.services.application import ApplicationService
+
 
 router = APIRouter()
 
