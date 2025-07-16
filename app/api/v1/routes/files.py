@@ -3,8 +3,6 @@ import json
 
 from fastapi import APIRouter, Depends, Form, UploadFile, File, Response
 from app.core.middleware.oauth import oauth_middleware
-from sqlalchemy.orm import Session
-from app.db.database import session_scope
 
 from app.services.file import FileService
 
