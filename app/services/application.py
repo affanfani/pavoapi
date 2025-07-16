@@ -36,11 +36,8 @@ class ApplicationService:
     def __init__(self, db: Session = None):
         self.db = db
         self.api = PavoAPI()
-<<<<<<< HEAD
         self.slack_channel_accepted_quotes = os.getenv("SLACK_CHANNEL_ACCEPTED_QUOTES")
-=======
         self.repository = ApplicationRepository(self.api)
->>>>>>> d22775b (PAPI-692:feat Add service to get public-files)
 
     def generate_s3_key(self, quote_uid: str, application_uid: str = None, use_old_format: bool = False) -> str:
         """
