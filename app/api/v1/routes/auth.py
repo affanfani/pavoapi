@@ -22,7 +22,6 @@ async def get_session_token(
 ):
     authService = AuthService()
     
-    #return authService.gettoken(token)
     token_response = authService.gettoken(token)
     response = JSONResponse(
         content={
