@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Response
+from fastapi.responses import JSONResponse
 
 from app.schemas.auth import LoginRequestDTO, TokenRequestDTO
 from app.services.auth import AuthService
@@ -21,4 +22,22 @@ async def get_session_token(
 ):
     authService = AuthService()
     
-    return authService.gettoken(token)
+    #return authService.gettoken(token)
+    token_response = authService.gettoken(token)
+    response = JSONResponse(
+        content={
+            "message": "Valid token, session started",
+            "session_token": token_response.session_token
+        }
+    )
+    
+    response.set_cookie(
+        key="pavo_session",
+        value=token_response.session_token,
+        httponly=True,
+        secure=False,
+        samesite="lax",
+        domain=".pavoinsure.com",
+        path="/"
+    )
+    return response
