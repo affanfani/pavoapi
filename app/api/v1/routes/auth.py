@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Response, HTTPException
 from fastapi.responses import JSONResponse
 
 from app.schemas.auth import LoginRequestDTO, TokenRequestDTO
 from app.services.auth import AuthService
+from stytch.core.response_base import StytchError
 
 router = APIRouter()
 
@@ -22,7 +23,13 @@ async def get_session_token(
 ):
     authService = AuthService()
     
-    token_response = authService.gettoken(token)
+    try:
+        token_response = authService.gettoken(token)
+    except StytchError as e:
+        if e.error_type == "unable_to_auth_magic_link":
+            raise HTTPException(status_code=401, detail="The magic link has already been used or has expired.")
+        raise HTTPException(status_code=500, detail="Error authenticating with Stytch.")    
+        
     response = JSONResponse(
         content={
             "message": "Valid token, session started",

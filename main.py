@@ -18,9 +18,8 @@ app = FastAPI(
 )
 
 origins = [
-    "*",
-    os.environ.get("PORTAL_URL"),  # The frontend's origin
-    os.environ.get("ADMIN_DASHBOARD_URL")
+    os.environ.get("PORTAL_URL").rstrip("/"),  # The frontend's origin
+    os.environ.get("ADMIN_DASHBOARD_URL").rstrip("/")
 ]
 
 app.add_middleware(
