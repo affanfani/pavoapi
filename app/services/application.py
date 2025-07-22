@@ -18,7 +18,7 @@ from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
 from app.models.users import User
 from app.models.agencies import Agency
-
+from app.templates.send_insured_link import email_body
 from app.services.auth import AuthService
 
 from app.utils.exceptions import PassthroughException, InternalException
@@ -28,6 +28,7 @@ from app.utils.aws import download_from_s3, upload_file, generate_presigned_url,
 
 from app.core.log import logger
 from app.constants import constants
+from app.utils.email import EmailQueue
 
 
 class ApplicationService:
@@ -222,7 +223,7 @@ class ApplicationService:
     # Accept a quote
     # ==============================================================================
     
-    def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace, phoenix_db:Session):
+    async def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace, phoenix_db:Session):
         url = "/quotes/" + quote_uid + "/accept/"
 
         body_data = {
@@ -283,6 +284,14 @@ class ApplicationService:
             self.db.add(accepted_quote)
             self.db.commit()
 
+            # Send Email to insured and the broker in case of success 
+            await self.send_firstlink_email_notification(
+                phoenix_db=phoenix_db,
+                application_uid=application_uid,
+                accepted_quote=accepted_quote,
+                session_data=session_data
+            )
+           
             return response
         else:
             logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
@@ -1165,6 +1174,68 @@ class ApplicationService:
 
         response = self.api.make_request("DELETE", f"/applications/disbursement/{disbursement_id}", body_data )
         return
+    
+    def get_application_status(self, application_uid: str, phoenix_db) -> str:
+        query = text("""
+            SELECT s.status
+            FROM applications a
+            JOIN application_statuses s ON s.application_id = a.id         
+            WHERE a.application_uid = :application_uid
+            ORDER BY s.created_at DESC
+            LIMIT 1
+        """)
+        
+        result = phoenix_db.execute(query, {"application_uid": application_uid}).fetchone()
+        print(result, "the result")
+        
+        if result:
+            return result[0]
+        else:
+            return {"status": None}
+        
+
+    async def send_firstlink_email_notification(
+        self,
+        phoenix_db: Session,
+        application_uid: str,
+        accepted_quote: AcceptQuoteDTO,
+        session_data: SimpleNamespace
+    ):
+        if not accepted_quote.dp_collected:
+            return  
+
+        application = await self.get_application(application_uid)
+        provider_short_name = application["quotes"][0]["providerShortName"]
+        if provider_short_name != "FIRSTLink":
+            return
+
+        email_queue = EmailQueue()
+        broker_email = session_data.email
+
+        insured = application.get("insured", {})
+        name = insured.get("name")
+        contact = insured.get("contact", {})
+        email = contact.get("email")
+        agency_uid = application.get("agencyUid")
+
+        agency = self.db.query(Agency).filter_by(agency_uid=agency_uid).first()
+        if not agency:
+            logger.warning(f"No agency found with UID: {agency_uid}")
+            return
+
+        subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
+        body = email_body.format(
+            insured_name=name,
+            agency_name=agency.name,
+            agent_email=session_data.email,
+            payment_link="https://www.firstecomplete.com/?entity=G04878",
+        )
+
+        if email:
+            email_queue.send_message(email, subject, body)
+        if broker_email:
+            email_queue.send_message(broker_email, subject, body)
+
 
 def get_policy_by_lob(policies, lob_uid):
         

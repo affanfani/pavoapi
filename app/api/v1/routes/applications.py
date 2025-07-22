@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.utils.email import EmailQueue
 from app.templates.send_insured_link import email_body
+from app.templates.send_insured_link_firstinsure import firstindure_email_body
 from app.core.middleware.oauth import oauth_middleware
 
 from app.db.database import session_scope, session_scope_phoenix
@@ -90,6 +91,7 @@ async def send_quotes(
 async def send_link(
     application_uid: str,
     db: Session = Depends(session_scope),
+    phoenix_db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     application_service = ApplicationService(db)
@@ -138,15 +140,42 @@ async def send_link(
         upload_file(attachment_path, s3_key)
         
         presigned_url = await application_service.get_application_file_url(s3_key)
-        
-        # preparing email body with all required variables
-        body = email_body.format(
-            insured_name=name,
-            agency_name=agency.name,
-            agent_email=session_data.email,
-            payment_link=payment_link,
-            finance_agreement_url=presigned_url
-        )
+
+        # making the body none for now and will get updated
+        body = None
+        status = application_service.get_application_status(application_uid,phoenix_db)
+
+        if accepted_quote.get("providerShortName") == "FIRSTLink":
+
+            if status in ["activated", "latePayment", "intentToCancel"]:
+                # Update the subject and made a new email having the different content
+                subject = "Insurance payment reminder"
+                body = firstindure_email_body.format(
+                    insured_name=name,
+                    agency_name=agency.name,
+                    agent_email=session_data.email,
+                    finance_agreement_url=presigned_url
+                )                      
+            else:
+                # preparing email body with all required variables and the updated pament_link
+                payment_link= "https://www.firstecomplete.com/?entity=G04878"  
+                body = email_body.format(
+                    insured_name=name,
+                    agency_name=agency.name,
+                    agent_email=session_data.email,
+                    payment_link=payment_link,
+                    finance_agreement_url=presigned_url
+                )
+                
+        else:
+            # preparing email body with all required variables
+            body = email_body.format(
+                insured_name=name,
+                agency_name=agency.name,
+                agent_email=session_data.email,
+                payment_link=payment_link,
+                finance_agreement_url=presigned_url
+            )
 
         response = email_queue.send_message(email, subject, body)
         return JSONResponse(status_code=200, content={"message": response})
@@ -167,7 +196,7 @@ async def accept_quote(
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
-    return applicationService.accept_quote(
+    return await applicationService.accept_quote(
         application_uid, quote_uid, data, session_data, phoenix_db
     )
 
