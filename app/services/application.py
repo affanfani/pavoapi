@@ -501,7 +501,9 @@ class ApplicationService:
             "latePayment": 0,
             "intentToCancel": 0,
             "canceled": 0,
-            "voided": 0
+            "voided": 0,
+            "completed": 0,
+            "flat_cancelled": 0
         }
         for application in applications:
             status = application.get("status")
