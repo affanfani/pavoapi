@@ -105,3 +105,29 @@ class ApplicationRepository:
         response = self.api.make_request("POST", url, quote_info)
 
         return self.__handle_response(response)
+    
+    def get_public_file_presigned_url(self, application_uid: str, file_id: int):
+        try:          
+            url = f"/public-files/applications/{application_uid}/files/{file_id}/presigned-url"
+            
+            response = self.api.make_request("GET", url)
+            
+            if response.status_code != 200:
+                logger.error("Error in Phoenix call", extra={
+                    "status_code": response.status_code,
+                    "response_json": response.json() if response.headers.get("Content-Type") == "application/json" else response.text
+                })
+                
+            return self.__handle_response(response)
+
+        except Exception as e:
+            logging.error("Error during database operation: %s", e)
+            traceback.print_exc()
+            raise HTTPException(
+                status_code=500,
+                detail={
+                    "message": "Error calling Phoenix",
+                    "status_code": getattr(e.response, 'status_code', 500) if hasattr(e, 'response') else 500,
+                    "response_text": str(e)
+                }
+            )        

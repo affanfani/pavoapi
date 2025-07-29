@@ -15,7 +15,15 @@ class PavoAPI:
         if not self.api_token:
             logger.error("PAVO_API_TOKEN environment variable is not set")
 
-    def make_request(self, method: str, endpoint: str, body_data: dict = None, ip_address: str = None, extra_headers: dict = None):
+    def make_request(
+        self, 
+        method: str, 
+        endpoint: str, 
+        body_data: dict = None, 
+        ip_address: str = None, 
+        extra_headers: dict = None,
+        use_auth: bool = True
+    ):
         """
         Make a request to the Phoenix API.
         
@@ -34,10 +42,12 @@ class PavoAPI:
             
         url = f"{self.base_url}/api/v1{endpoint}"
         
-        headers = {
-            'Authorization': f'Bearer {self.api_token}',
-            'X-User-IP': ip_address
-        }
+        headers = {}
+        
+        if use_auth:
+            headers['Authorization'] = f'Bearer {self.api_token}'
+        if ip_address:    
+            headers['X-User-IP'] = ip_address
         if extra_headers:
             headers.update(extra_headers)
             
