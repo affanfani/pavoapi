@@ -39,7 +39,6 @@ class ApplicationService:
         self.slack_channel_accepted_quotes = os.getenv("SLACK_CHANNEL_ACCEPTED_QUOTES")
         self.repository = ApplicationRepository(self.api)
 
-
     def generate_s3_key(self, quote_uid: str, application_uid: str = None, use_old_format: bool = False) -> str:
         """
         Generate an S3 key for storing a finance agreement file.
@@ -242,11 +241,13 @@ class ApplicationService:
             query: str = """
             SELECT 
                 p.short_name AS provider_short_name,
-                i.name AS insured_name
+                i.name AS insured_name,
+                g.name AS agency_name
             FROM quotes q
             JOIN applications a ON q.application_id = a.id
             JOIN insureds i ON a.insured_uid = i.insured_uid
-            JOIN providers p ON q.provider_uid = p.provider_uid
+            JOIN providers p ON q.provider_uid = p.provider_uid 
+            JOIN agencies g ON a.agency_uid = g.agency_uid 
             WHERE q.quote_uid = :quote_uid
             AND a.application_uid = :application_uid;
 """
@@ -255,23 +256,27 @@ class ApplicationService:
                 {"quote_uid": quote_uid, "application_uid": application_uid},
             ).fetchone()
 
-            provider_short_name, insured_name = result
+            provider_short_name, insured_name, agency_name = result
 
             # slack message
             slack_util = Slack()
-            if accepted_quote.application_status == "quoteAccepted" and not accepted_quote.pfa_signed:
+            if accepted_quote.application_status == "quoteAccepted" and not accepted_quote.pfa_signed and not accepted_quote.dp_collected:
                 slack_message = (
-                    f"Quote Accepted PAVO process: {provider_short_name} ({quote_uid} - {insured_name})"
+                    f"Quote Accepted - PAVO process: {agency_name} - {provider_short_name.title()} - ({quote_uid}) - {insured_name}"
                 )
-                slack_util.send_message(slack_message, "#portal-accepted-quotes")
+                slack_util.send_message(slack_message, self.slack_channel_accepted_quotes)
+            
+            elif accepted_quote.application_status == "quoteAccepted" and not accepted_quote.pfa_signed and accepted_quote.dp_collected:
+                slack_message = f"Quote Accepted - Down payment collected by agency, PAVO to process signature: {agency_name} - {provider_short_name.title()} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, self.slack_channel_accepted_quotes)    
 
-            elif accepted_quote.application_status == "quoteAccepted" and accepted_quote.pfa_signed:
-                slack_message = f"Quote Accepted PFA uploaded - no down payment: {provider_short_name} ({quote_uid}) - {insured_name}"
-                slack_util.send_message(slack_message, "#portal-accepted-quotes")
-
-            elif accepted_quote.application_status == "pendingApproval" and accepted_quote.pfa_signed:
-                slack_message = f"Quote Accepted PFA uploaded - down payment collected: {provider_short_name} ({quote_uid}) - {insured_name}"
-                slack_util.send_message(slack_message, "#portal-accepted-quotes")
+            elif accepted_quote.application_status == "quoteAccepted" and accepted_quote.pfa_signed and not accepted_quote.dp_collected:
+                slack_message = f"Quote Accepted PFA uploaded - PAVO to collect down payment: {agency_name} - {provider_short_name.title()} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, self.slack_channel_accepted_quotes)
+            
+            elif accepted_quote.application_status == "pendingApproval" and accepted_quote.pfa_signed and accepted_quote.dp_collected:
+                slack_message = f"Quote Accepted PFA uploaded - Down payment collected by agency: {agency_name} - {provider_short_name.title()} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, self.slack_channel_accepted_quotes)
 
             signature = self.db.query(Signature).filter(Signature.email == session_data.email).first()
             
