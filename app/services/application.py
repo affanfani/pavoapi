@@ -1,4 +1,4 @@
-import requests, os, json, fitz
+import requests, os, json, fitz, ast
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from PIL import Image
@@ -25,6 +25,7 @@ from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
+from app.templates.send_attachments import generate_firstlink_email_body
 
 from app.core.log import logger
 from app.constants import constants
@@ -1186,7 +1187,6 @@ class ApplicationService:
         """)
         
         result = phoenix_db.execute(query, {"application_uid": application_uid}).fetchone()
-        print(result, "the result")
         
         if result:
             return result[0]
@@ -1201,8 +1201,34 @@ class ApplicationService:
         accepted_quote: AcceptQuoteDTO,
         session_data: SimpleNamespace
     ):
-        if not accepted_quote.dp_collected:
+        # dont send the email if the down payment collected
+        if accepted_quote.dp_collected:
             return  
+        
+        # Code to fetch the quote_numer related to the latest qupte accepted
+        latest_quote_query = self.db.query(AcceptedQuote.quote_uid) \
+            .filter(AcceptedQuote.application_uid == application_uid, AcceptedQuote.deleted_at == None) \
+            .order_by(AcceptedQuote.created_at.desc()) \
+            .first()
+        
+
+        latest_quote_uid = latest_quote_query[0]
+
+        query = text("""
+            SELECT q.external_identifiers AS QuoteNumber
+            FROM phoenix.quotes q
+            WHERE q.quote_uid = :quote_uid
+        """)
+
+        result = phoenix_db.execute(query, {"quote_uid": latest_quote_uid}).fetchone()
+
+        quote_number= ""
+        if result:
+            # Convert the string representation of the dictionary into an actual dictionary
+            result_dict = ast.literal_eval(result[0]) if result[0] else {}  # Safely evaluate the string to a dict
+            
+            quote_number = result_dict.get('QuoteNumber', '')
+
 
         application = await self.get_application(application_uid)
         provider_short_name = application["quotes"][0]["providerShortName"]
@@ -1224,7 +1250,8 @@ class ApplicationService:
             return
 
         subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
-        body = email_body.format(
+        body = generate_firstlink_email_body(
+            quote_number=quote_number,
             insured_name=name,
             agency_name=agency.name,
             agent_email=session_data.email,
@@ -1235,6 +1262,7 @@ class ApplicationService:
             email_queue.send_message(email, subject, body)
         if broker_email:
             email_queue.send_message(broker_email, subject, body)
+
 
 
 def get_policy_by_lob(policies, lob_uid):

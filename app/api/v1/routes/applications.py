@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.utils.email import EmailQueue
 from app.templates.send_insured_link import email_body
+from app.templates.send_attachments import generate_firstlink_email_body
 from app.templates.send_insured_link_firstinsure import firstindure_email_body
 from app.core.middleware.oauth import oauth_middleware
 
@@ -117,6 +118,10 @@ async def send_link(
 
     # Extract the quote uid
     accepted_quote = application.get("quotes", {})[0]
+
+    quote_accepted = application.get("quotes", [])[-1]
+    quote_number = quote_accepted.get("quoteId")
+    print (quote_number, "the quote_id ")
     
     # Fetching the Agency Name
     if not agencyUid:
@@ -159,7 +164,8 @@ async def send_link(
             else:
                 # preparing email body with all required variables and the updated pament_link
                 payment_link= "https://www.firstecomplete.com/?entity=G04878"  
-                body = email_body.format(
+                body = generate_firstlink_email_body(
+                    quote_number=quote_number,
                     insured_name=name,
                     agency_name=agency.name,
                     agent_email=session_data.email,
@@ -169,7 +175,7 @@ async def send_link(
                 
         else:
             # preparing email body with all required variables
-            body = email_body.format(
+            body = generate_firstlink_email_body(
                 insured_name=name,
                 agency_name=agency.name,
                 agent_email=session_data.email,
