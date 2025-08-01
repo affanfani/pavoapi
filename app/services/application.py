@@ -26,6 +26,7 @@ from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
+from app.repository.application_repository import ApplicationRepository
 from app.templates.send_attachments import generate_firstlink_email_body
 
 from app.core.log import logger
@@ -38,6 +39,8 @@ class ApplicationService:
     def __init__(self, db: Session = None):
         self.db = db
         self.api = PavoAPI()
+        self.slack_channel_accepted_quotes = os.getenv("SLACK_CHANNEL_ACCEPTED_QUOTES")
+        self.repository = ApplicationRepository(self.api)
 
     def generate_s3_key(self, quote_uid: str, application_uid: str = None, use_old_format: bool = False) -> str:
         """
@@ -241,11 +244,13 @@ class ApplicationService:
             query: str = """
             SELECT 
                 p.short_name AS provider_short_name,
-                i.name AS insured_name
+                i.name AS insured_name,
+                g.name AS agency_name
             FROM quotes q
             JOIN applications a ON q.application_id = a.id
             JOIN insureds i ON a.insured_uid = i.insured_uid
-            JOIN providers p ON q.provider_uid = p.provider_uid
+            JOIN providers p ON q.provider_uid = p.provider_uid 
+            JOIN agencies g ON a.agency_uid = g.agency_uid 
             WHERE q.quote_uid = :quote_uid
             AND a.application_uid = :application_uid;
 """
@@ -254,23 +259,27 @@ class ApplicationService:
                 {"quote_uid": quote_uid, "application_uid": application_uid},
             ).fetchone()
 
-            provider_short_name, insured_name = result
+            provider_short_name, insured_name, agency_name = result
 
             # slack message
             slack_util = Slack()
-            if accepted_quote.application_status == "quoteAccepted" and not accepted_quote.pfa_signed:
+            if accepted_quote.application_status == "quoteAccepted" and not accepted_quote.pfa_signed and not accepted_quote.dp_collected:
                 slack_message = (
-                    f"Quote Accepted PAVO process: {provider_short_name} ({quote_uid} - {insured_name})"
+                    f"Quote Accepted - PAVO process: {agency_name} - {provider_short_name.title()} - ({quote_uid}) - {insured_name}"
                 )
-                slack_util.send_message(slack_message, "#portal-accepted-quotes")
+                slack_util.send_message(slack_message, self.slack_channel_accepted_quotes)
+            
+            elif accepted_quote.application_status == "quoteAccepted" and not accepted_quote.pfa_signed and accepted_quote.dp_collected:
+                slack_message = f"Quote Accepted - Down payment collected by agency, PAVO to process signature: {agency_name} - {provider_short_name.title()} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, self.slack_channel_accepted_quotes)    
 
-            elif accepted_quote.application_status == "quoteAccepted" and accepted_quote.pfa_signed:
-                slack_message = f"Quote Accepted PFA uploaded - no down payment: {provider_short_name} ({quote_uid}) - {insured_name}"
-                slack_util.send_message(slack_message, "#portal-accepted-quotes")
-
-            elif accepted_quote.application_status == "pendingApproval" and accepted_quote.pfa_signed:
-                slack_message = f"Quote Accepted PFA uploaded - down payment collected: {provider_short_name} ({quote_uid}) - {insured_name}"
-                slack_util.send_message(slack_message, "#portal-accepted-quotes")
+            elif accepted_quote.application_status == "quoteAccepted" and accepted_quote.pfa_signed and not accepted_quote.dp_collected:
+                slack_message = f"Quote Accepted PFA uploaded - PAVO to collect down payment: {agency_name} - {provider_short_name.title()} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, self.slack_channel_accepted_quotes)
+            
+            elif accepted_quote.application_status == "pendingApproval" and accepted_quote.pfa_signed and accepted_quote.dp_collected:
+                slack_message = f"Quote Accepted PFA uploaded - Down payment collected by agency: {agency_name} - {provider_short_name.title()} ({quote_uid}) - {insured_name}"
+                slack_util.send_message(slack_message, self.slack_channel_accepted_quotes)
 
             signature = self.db.query(Signature).filter(Signature.email == session_data.email).first()
             
@@ -390,7 +399,7 @@ class ApplicationService:
         
         url = "/applications/" + application_uid + "/files"
 
-        response = self.api.make_request("GET", url)
+        response = self.api.make_request("GET", url, use_auth=False)
 
         if response.status_code == 200:
             return response.json()
@@ -1177,6 +1186,23 @@ class ApplicationService:
         response = self.api.make_request("DELETE", f"/applications/disbursement/{disbursement_id}", body_data )
         return
     
+    async def get_public_file_presigned_url(self, application_uid: str, file_id: int):
+            """
+            Get a presigned URL for a file by proxying the request to phoenix.
+            
+            Args:
+                request (FilePresignedRequestDTO): DTO containing parameters such as 
+                application_uid (str): The unique identifier of the application
+                file_id (int): The ID of the file to get presigned URL for
+                
+            Returns:
+                dict: Response containing the presigned URL
+                
+            Raises:
+                PassthroughException: If the request fails or returns non-200 status
+            """                
+            return self.repository.get_public_file_presigned_url(application_uid, file_id)
+    
     def get_application_status(self, application_uid: str, phoenix_db) -> str:
         query = text("""
             SELECT s.status
@@ -1324,3 +1350,5 @@ def download_file(url, save_path):
         with open(save_path, "wb") as f:
             for chunk in r.iter_content(chunk_size=8192):
                 f.write(chunk)
+                
+    
