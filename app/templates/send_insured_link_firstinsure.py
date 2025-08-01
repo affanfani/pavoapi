@@ -1,4 +1,4 @@
-firstindure_email_body = """
+firstinsure_email_body = """
 <!DOCTYPE html>
 <html lang="en" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:v="urn:schemas-microsoft-com:vml">
 <head>
@@ -86,6 +86,7 @@ firstindure_email_body = """
 
 	<!-- Button -->
 	<div align="center" style="margin: 20px 0;">
+		{account_number_block}
 		<a href="https://pbs.first-quotes.com/customerlogin.aspx?portfolio=900" style="background-color:#006269;color:#ffffff;font-family:Arial, sans-serif;font-size:16px;border-radius:4px;padding:10px 20px;text-decoration:none;display:inline-block;">Customer Portal</a>
 	</div>
 

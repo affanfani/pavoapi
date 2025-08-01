@@ -8,8 +8,6 @@ from sqlalchemy.orm import Session
 
 from app.utils.email import EmailQueue
 from app.templates.send_insured_link import email_body
-from app.templates.send_attachments import generate_firstlink_email_body
-from app.templates.send_insured_link_firstinsure import firstindure_email_body
 from app.core.middleware.oauth import oauth_middleware
 
 from app.db.database import session_scope, session_scope_phoenix
@@ -121,7 +119,6 @@ async def send_link(
 
     quote_accepted = application.get("quotes", [])[-1]
     quote_number = quote_accepted.get("quoteId")
-    print (quote_number, "the quote_id ")
     
     # Fetching the Agency Name
     if not agencyUid:
@@ -132,7 +129,6 @@ async def send_link(
             status_code=404, content={"message": "Agency does not exist"}
         )
     
-    subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
     # Send email if both name and email are available
     if name and email:
         attachment_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote["uid"]+".pdf"
@@ -146,42 +142,8 @@ async def send_link(
         
         presigned_url = await application_service.get_application_file_url(s3_key)
 
-        # making the body none for now and will get updated
-        body = None
-        status = application_service.get_application_status(application_uid,phoenix_db)
-
-        if accepted_quote.get("providerShortName") == "FIRSTLink":
-
-            if status in ["activated", "latePayment", "intentToCancel"]:
-                # Update the subject and made a new email having the different content
-                subject = "Insurance payment reminder"
-                body = firstindure_email_body.format(
-                    insured_name=name,
-                    agency_name=agency.name,
-                    agent_email=session_data.email,
-                    finance_agreement_url=presigned_url
-                )                      
-            else:
-                # preparing email body with all required variables and the updated pament_link
-                payment_link= "https://www.firstecomplete.com/?entity=G04878"  
-                body = generate_firstlink_email_body(
-                    quote_number=quote_number,
-                    insured_name=name,
-                    agency_name=agency.name,
-                    agent_email=session_data.email,
-                    payment_link=payment_link,
-                    finance_agreement_url=presigned_url
-                )
-                
-        else:
-            # preparing email body with all required variables
-            body = generate_firstlink_email_body(
-                insured_name=name,
-                agency_name=agency.name,
-                agent_email=session_data.email,
-                payment_link=payment_link,
-                finance_agreement_url=presigned_url
-            )
+        # getting the subject and the body for email
+        subject,body= await application_service.generate_body(application_uid,phoenix_db,accepted_quote,agency,session_data,name,presigned_url,quote_number,payment_link)
 
         response = email_queue.send_message(email, subject, body)
         return JSONResponse(status_code=200, content={"message": response})

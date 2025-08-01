@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from PIL import Image
 from decimal import Decimal
 from app.core.log import logger
+from app.templates.send_insured_link_firstinsure import firstinsure_email_body
 
 
 
@@ -1262,6 +1263,50 @@ class ApplicationService:
             email_queue.send_message(email, subject, body)
         if broker_email:
             email_queue.send_message(broker_email, subject, body)
+
+    async def generate_body(self,application_uid,phoenix_db,accepted_quote,agency,session_data,name,presigned_url,quote_number,payment_link):
+
+        subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
+
+        body = None
+        status = self.get_application_status(application_uid,phoenix_db)
+
+        if accepted_quote.get("providerShortName") == "FIRSTLink":
+
+            if status in ["activated", "latePayment", "intentToCancel"]:
+                # Update the subject and made a new email having the different content
+                account_number = accepted_quote.get('accountNumber', '')
+                account_number_block = f"<p><strong>Account Number:</strong> {account_number}</p>" if account_number else ""
+                subject = "Insurance payment reminder"
+                body = firstinsure_email_body.format(
+                    account_number_block= account_number_block,
+                    insured_name=name,
+                    agency_name=agency.name,
+                    agent_email=session_data.email,
+                    finance_agreement_url=presigned_url
+                )                    
+            else:
+                # preparing email body with all required variables and the updated pament_link
+                payment_link= "https://www.firstecomplete.com/?entity=G04878"  
+                body = generate_firstlink_email_body(
+                    quote_number=quote_number,
+                    insured_name=name,
+                    agency_name=agency.name,
+                    agent_email=session_data.email,
+                    payment_link=payment_link,
+                    finance_agreement_url=presigned_url
+                )
+        else:
+            # preparing email body with all required variables
+            body = generate_firstlink_email_body(
+                insured_name=name,
+                agency_name=agency.name,
+                agent_email=session_data.email,
+                payment_link=payment_link,
+                finance_agreement_url=presigned_url
+            )
+
+        return subject,body
 
 
 
