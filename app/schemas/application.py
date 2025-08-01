@@ -94,6 +94,7 @@ class PolicyEndorsementDTO(BaseDTO):
 class EndorsementRequestDTO(BaseDTO):
     agency_uid: str = Field(..., alias="agencyUid")
     is_cancelation: Optional[bool] = False
+    lobUid: str = Field(..., alias="lobUid")
     policies: list[PolicyEndorsementDTO]
 
 

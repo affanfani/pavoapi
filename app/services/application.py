@@ -805,6 +805,7 @@ class ApplicationService:
         
         body_data = {
             "agencyUid": endorsement.agency_uid,
+            "lobUid": endorsement.lobUid,
             "policies": []
         }
 
