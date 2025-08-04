@@ -1,3 +1,5 @@
+from app.templates.send_insured_link import email_body as email_body_quotes
+
 email_body = """
 <!DOCTYPE html>
 
@@ -217,4 +219,19 @@ def generate_email_body(agency_name, sign_up_pdf, eo_file=None, broker_guarantee
         sign_up_pdf=sign_up_pdf,
         eo_file_section=eo_file_section,
         broker_guarantee_capital_file_section=broker_guarantee_capital_file_section
+    )
+
+
+def generate_firstlink_email_body(quote_number=None, insured_name=None, agency_name=None, agent_email=None, payment_link=None, finance_agreement_url=None):
+    # Conditional content for quote_number block
+    quote_number_block = f"<p><strong>Quote Number:</strong> {quote_number}</p>" if quote_number else ""
+   
+    # Return the formatted email body
+    return email_body_quotes.format(
+        quote_number_block=quote_number_block,
+        insured_name=insured_name,
+        agency_name=agency_name,
+        agent_email=agent_email,
+        payment_link=payment_link,
+        finance_agreement_url=finance_agreement_url
     )
