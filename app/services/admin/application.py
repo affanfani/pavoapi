@@ -1109,6 +1109,7 @@ class ApplicationService:
 
         final_payload = EndorsementRequestDTO(
             agencyUid=agency_uid,
+            lobUid=endorsement.lob_uid,
             policies=[endorsement],
         )
         from app.services.application import ApplicationService
