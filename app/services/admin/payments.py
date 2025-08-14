@@ -208,7 +208,8 @@ class PaymentService:
                     updated_at = :payment_date,
                     updated_by = :updated_by,
                     endorsement_uid = :endorsement_uid,
-                    quote_uid = :quote_uid
+                    quote_uid = :quote_uid,
+                    payment_status = :payment_status
                 WHERE id = :payment_id;
             """)
 
@@ -223,7 +224,8 @@ class PaymentService:
                     "payment_date": payment_datetime,
                     "updated_by": user_id,
                     "endorsement_uid": endorsement_uid,
-                    "quote_uid": current_quote_uid
+                    "quote_uid": current_quote_uid,
+                    "payment_status": payment_data.payment_status
                 },
             )
             self.db.commit()
