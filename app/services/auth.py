@@ -1,8 +1,11 @@
 import stytch
 import os
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+
 from sqlalchemy import text
+from fastapi import Response
+
 
 from app.schemas.auth import LoginRequestDTO, TokenRequestDTO, TokenResponseDTO
 from app.utils.exceptions import BadRequestException
@@ -11,17 +14,51 @@ from app.models.referrals import Referral
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
+from app.core.log import logger
+
+
+
+COOKIE_DOMAIN = os.getenv("COOKIE_DOMAIN", ".pavoinsure.com") 
+IS_PROD = os.getenv("ENV") == "prod"
 
 class AuthService:
     
     def __init__(self):
-        print("AuthService initialized")
+        """Initialize the AuthService with Stytch client."""
         
         self.client = stytch.Client(
             project_id=os.environ.get("STYTCH_PROJECT_ID"),
             secret=os.environ.get("STYTCH_SECRET"),
             environment="live" if os.getenv("ENV") == "prod" else "test",
         )
+    def set_cookie(self, response: Response, name: str, value: str, hours: int = 4):
+        """Set a cookie in the response with secure attributes.
+        Args:
+            response (Response): The FastAPI response object.
+            name (str): The name of the cookie.
+            value (str): The value of the cookie.
+            hours (int, optional): The number of hours until the cookie expires. Defaults to 4 hours.
+        """
+        if not value:
+            return
+        response.set_cookie(
+            key=name,
+            value=value,
+            domain=(COOKIE_DOMAIN if IS_PROD else None),  
+            httponly=True,
+            secure=(True if IS_PROD else False),      
+            samesite="Lax",
+            path="/",
+            max_age=int(timedelta(hours=hours).total_seconds()),
+        )
+
+    def clear_sso_cookies(self, response: Response):
+        """Clear SSO-related cookies from the response.
+        Args:
+            response (Response): The FastAPI response object.
+        """
+        for k in ("pavo_sso_jwt", "pavo_sso_tok"):
+            response.delete_cookie(key=k, domain=COOKIE_DOMAIN, path="/")
 
     def login(self, login: LoginRequestDTO = None):
         if login.email is None:
@@ -39,16 +76,13 @@ class AuthService:
             
             # check if referral is part of the login request
             if login.referral is not None:
-                print(f"Referral: {login.referral}")
                 # If referral is provided, add it to the database
-                print(f"In session")
                 
                 sql_text = text("SELECT referral_id, email, referral_code FROM portal.referrals WHERE email = :email AND referral_code = :referral")
                 existing_referral = db_session.execute(sql_text, {"email": login.email, "referral": login.referral}).fetchone()
 
                 #existing_referral = db_session.query(Referral).filter(Referral.email == login.email, Referral.referral_code == login.referral).first()
 
-                print(f"Existing Referral: {existing_referral}")
 
                 if existing_referral:
                     update_text = text("UPDATE portal.referrals SET updated_at = :updated_at WHERE referral_id = :referral_id")
@@ -69,14 +103,16 @@ class AuthService:
                 signup_magic_link_url=os.environ.get("PORTAL_URL")+"auth/magiclink",
             )
 
-    def gettoken(self, token: TokenRequestDTO = None):
+    def gettoken(self, token: TokenRequestDTO, response: Response):
+
+        ### hace el login con magic link y google auth 
         
         if token.token is None:
             # If token is not provided, raise BadRequestException
             raise BadRequestException("Token is required")
         else:
             # If token is provided, retrieve session token through Stytch
-            
+            logger.info(f"google auth")
             # If tokenType is google
             if token.tokenType == "oauth":
                 resp = self.client.oauth.authenticate(
@@ -92,10 +128,11 @@ class AuthService:
                     token=token.token,
                     session_duration_minutes=240
                 )
-        
-        return TokenResponseDTO(
-            session_token=resp.session_token
-        )
+        if response is not None:
+            self.set_cookie(response, "pavo_sso_jwt", resp.session_jwt)   # default 4h
+            self.set_cookie(response, "pavo_sso_tok", resp.session_token) # opcional
+
+        return TokenResponseDTO(session_token=resp.session_token)
     
     def is_admin(self, broker_email: str):
         # Check if the user is an admin
