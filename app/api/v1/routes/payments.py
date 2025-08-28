@@ -7,6 +7,8 @@ from app.schemas.payment import PaymentRequestDTO, makePaymentRequestDTO, create
 from app.services.payment import PaymentService
 from app.db.database import session_scope, session_scope_phoenix
 from sqlalchemy.orm import Session
+from app.core.log import logger
+
 
 router = APIRouter()
 
@@ -90,5 +92,6 @@ async def get_payment_information(
     paymentService = PaymentService(application_uid)
 
     response = await paymentService.get_payment_information(custom_amount, db)
+    logger.info("Retrieved payment information", extra={"application_uid": application_uid, "custom_amount": custom_amount, "response": response})
     
     return response
