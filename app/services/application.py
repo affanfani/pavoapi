@@ -143,6 +143,43 @@ class ApplicationService:
         else:
             logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
             raise PassthroughException(response.status_code, response.text)
+    
+    # ==============================================================================
+    # Update an endorsement
+    # ==============================================================================
+
+    def update_endorsement(self, application_uid: str, endorsement_uid: str, endorsement: EndorsementRequestDTO, session_data = None):
+
+        recordData = {
+            "applicationUID": "",
+            "endorsementUID": "",
+            "response": ""
+        }
+
+        body_data = self.create_endorsement_body_data(endorsement, application_uid)
+        body_data_json = json.dumps(body_data)
+        recordData["endorsement"] = body_data_json
+        recordData["applicationUID"] = application_uid
+        recordData["endorsementUID"] = endorsement_uid
+        print("\n\n\n\n\n", endorsement_uid, "\n\n\n\n\n")
+        # Make the POST request
+        response = self.api.make_request("PUT", f"/applications/{application_uid}/endorsement/{endorsement_uid}", body_data)
+        
+        if response.status_code == 200:
+            data = response.json()
+
+            recordData["applicationUID"] = application_uid
+            recordData["response"] = response.text
+
+            slack_util = Slack()
+            slack_message = f"Endorsement Updated: {endorsement_uid}"
+            slack_util.send_message(slack_message, "#portal-new-applications")
+            
+            return response
+            
+        else:
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
         
     # ==============================================================================
     # Update an application

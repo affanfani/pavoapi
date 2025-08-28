@@ -74,6 +74,22 @@ async def create_endorsement(
         status_code=200, content=response.json()
     )
 
+@router.put("/{application_uid}/endorsement/{endorsement_uid}")
+async def update_endorsement(
+    application_uid: str, 
+    endorsement_uid: str, 
+    endorsement: EndorsementRequestDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    applicationService = ApplicationService()
+
+    response = applicationService.update_endorsement(application_uid, endorsement_uid, endorsement, session_data)
+
+    return JSONResponse(
+        status_code=200, content=response.json()
+    )
+
 @router.post("/{application_uid}/quotes/send")
 async def send_quotes(
     application_uid: str,
