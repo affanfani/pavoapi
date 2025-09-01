@@ -471,8 +471,8 @@ class ApplicationService:
         url = "/applications/files"
 
         try:
-            upload_response = await upload_to_s3(file)
-            file_key = upload_response["fileName"]
+            upload_response = await upload_to_s3(file, entity_type="application", entity_id=application_uid, file_type="document")
+            file_key = upload_response.get("s3_key", upload_response["fileName"])  # Use s3_key if available, fallback to fileName
             file_url = await generate_presigned_url(file_key)
         except Exception as e:
             logger.error(f"Failed to upload file to S3 or generate presigned URL: {str(e)}")
