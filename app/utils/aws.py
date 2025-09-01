@@ -22,19 +22,25 @@ LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH", "/tmp/")
 logger.info(f"BUCKET_NAME: {BUCKET_NAME}")
 logger.info(f"LOCAL_FILE_PATH: {LOCAL_FILE_PATH}")
 
-async def upload_to_s3(file: UploadFile = File(...)):
+async def upload_to_s3(file: UploadFile = File(...), entity_type: str = None, entity_id: str = None, file_type: str = None):
     file_name = file.filename
     contents = await file.read()
 
     extension = file_name.split('.')[-1]
     file_name_array = file_name.split('.')[:-1]
-    file_name = '.'.join(file_name_array)
+    base_file_name = '.'.join(file_name_array)
     file_key = KsuidMs()
  
-    if file_name.startswith("signature"):
-        put_key = file_name+"_"+str(file_key)+"."+extension
+    if base_file_name.startswith("signature"):
+        final_file_name = base_file_name+"_"+str(file_key)+"."+extension
     else:
-        put_key = file_name+"."+extension
+        final_file_name = base_file_name+"."+extension
+    
+    # Always use organized S3 paths
+    # Default to 'document' file type if not specified
+    s3_file_type = file_type or 'document'
+    # Use generate_s3_key for all uploads to ensure organization
+    put_key = generate_s3_key(s3_file_type, final_file_name, entity_id)
     
     file_obj = BytesIO(contents)
     try:
@@ -49,8 +55,9 @@ async def upload_to_s3(file: UploadFile = File(...)):
         raise
 
     return {
-        "message": f"Successfully uploaded {file_name} to {BUCKET_NAME}.",
-        "fileName": f"{put_key}"
+        "message": f"Successfully uploaded {final_file_name} to {BUCKET_NAME}.",
+        "fileName": f"{final_file_name}",
+        "s3_key": f"{put_key}"
     }
 
 def upload_file(file_path, s3_key=None):
@@ -90,6 +97,9 @@ def generate_s3_key(file_type: str, file_name: str, entity_id: str = None,
         return f"{date_prefix}SIGNED_PFA/{entity_id}/{file_name}"
     elif file_type == 'document' and entity_id:
         return f"{date_prefix}DOCUMENTS/{entity_id}/{file_name}"
+    elif file_type == 'document':
+        # General document upload without specific entity
+        return f"{date_prefix}DOCUMENTS/general/{file_name}"
     else:
         return f"{date_prefix}{file_name}" if date_prefix else file_name
 
