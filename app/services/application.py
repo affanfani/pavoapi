@@ -47,10 +47,10 @@ class ApplicationService:
         Generate an S3 key for storing a finance agreement file.
 
         This function creates a unique S3 key based on the application UID and quote UID.
-        It can generate keys in two formats: old and new.
+        Now includes date-based organization for better S3 structure.
 
         old format: 'FinanceAgreement_{quote_uid}_signed.pdf'
-        new format: 'SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf'
+        new format: 'YYYY/MM/SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf'
 
         Args:
             quote_uid (str): The unique identifier for the quote.
@@ -62,7 +62,7 @@ class ApplicationService:
 
         Examples:
             >>> generate_s3_key("ABC123", "APP789")
-            'SIGNED_PFA/APP789/FinanceAgreement_ABC123_signed.pdf'
+            '2024/01/SIGNED_PFA/APP789/FinanceAgreement_ABC123_signed.pdf'
 
             >>> generate_s3_key("XYZ789", use_old_format=True)
             'FinanceAgreement_XYZ789_signed.pdf'
@@ -72,7 +72,12 @@ class ApplicationService:
         else:
             if not application_uid:
                 raise ValueError("application_uid is required for the new format")
-            return f"SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf"
+            
+            from datetime import datetime, timezone
+            now = datetime.now(timezone.utc)
+            date_prefix = f"{now.year}/{now.month:02d}/"
+            
+            return f"{date_prefix}SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf"
     # ==============================================================================
     # Create an application
     # ==============================================================================
@@ -710,6 +715,25 @@ class ApplicationService:
 
         # upload merged file to S3 bucket
         upload_file(merged_pdf_path, s3_key)
+        
+        # Store S3 path for future reference
+        # Update accepted_quote to mark PFA as signed and store metadata
+        try:
+            accepted_quote.pfa_signed = True
+            accepted_quote.updated_at = datetime.now(timezone.utc)
+            
+            # If broker signature has meta_data field, update it with S3 path
+            if broker_signature:
+                if not broker_signature.meta_data:
+                    broker_signature.meta_data = {}
+                broker_signature.meta_data['signed_pfa_s3_key'] = s3_key
+                broker_signature.updated_at = datetime.now(timezone.utc)
+            
+            self.db.commit()
+            logger.info(f"Stored S3 key in signature metadata: {s3_key}")
+        except Exception as e:
+            logger.error(f"Failed to update database with S3 key: {e}")
+            self.db.rollback()
 
         # remove local files
         os.remove(pfa_file_path)
