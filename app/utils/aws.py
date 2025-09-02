@@ -144,8 +144,68 @@ async def get_from_s3(file_name):
     return FileResponse(local_file, media_type=extension_type)
 
 async def generate_presigned_url(object_name, expiration=604800): # 7 days
-    """Generate a presigned URL with backward compatibility for multiple file locations"""    
+    """Generate a presigned URL using hybrid approach: Phoenix API first, then legacy fallback"""    
     logger.info(f"Generating presigned URL for {object_name} in {BUCKET_NAME}")
+    
+    # Get retrieval mode from environment
+    retrieval_mode = os.environ.get('FILE_RETRIEVAL_MODE', 'hybrid')
+    
+    # Try Phoenix API first if not in legacy_only mode
+    if retrieval_mode in ['hybrid', 'api_only']:
+        presigned_url = await _get_presigned_url_from_phoenix(object_name, expiration)
+        if presigned_url:
+            logger.info(f"Successfully retrieved URL from Phoenix API for {object_name}")
+            return presigned_url
+        elif retrieval_mode == 'api_only':
+            logger.error(f"Failed to get URL from Phoenix API for {object_name} (api_only mode)")
+            return None
+    
+    # Fallback to legacy path guessing if in hybrid or legacy_only mode
+    if retrieval_mode in ['hybrid', 'legacy_only']:
+        logger.info(f"Using legacy path resolution for {object_name}")
+        return await _generate_presigned_url_legacy(object_name, expiration)
+    
+    return None
+
+async def _get_presigned_url_from_phoenix(object_name, expiration=604800):
+    """Get presigned URL from Phoenix API"""
+    try:
+        from app.utils.pavo_api import PavoAPI
+        
+        pavo_api = PavoAPI()
+        
+        # First try to get the file path
+        response = pavo_api.make_request(
+            method='GET',
+            endpoint=f'/files/path/{object_name}'
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            s3_path = data.get('s3_path')
+            
+            if s3_path:
+                # Generate presigned URL with the known path
+                try:
+                    url = s3.generate_presigned_url(
+                        'get_object',
+                        Params={'Bucket': BUCKET_NAME, 'Key': s3_path},
+                        ExpiresIn=expiration
+                    )
+                    return url
+                except Exception as e:
+                    logger.error(f"Error generating presigned URL from Phoenix path: {str(e)}")
+        else:
+            logger.warning(f"Phoenix API returned {response.status_code} for file {object_name}")
+    
+    except Exception as e:
+        logger.error(f"Error calling Phoenix API for file {object_name}: {str(e)}")
+    
+    return None
+
+async def _generate_presigned_url_legacy(object_name, expiration=604800):
+    """Legacy function to generate presigned URL with path guessing"""
+    logger.info(f"Legacy: Generating presigned URL for {object_name} in {BUCKET_NAME}")
     
     # List of paths to check for backward compatibility
     paths_to_check = []
