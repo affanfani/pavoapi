@@ -70,15 +70,19 @@ class AuthService:
             )
 
     def gettoken(self, token: TokenRequestDTO = None):
+        print(f"gettoken called with token: {token}")
         
-        if token.token is None:
+        if token is None or token.token is None:
             # If token is not provided, raise BadRequestException
+            print("Token is missing in request")
             raise BadRequestException("Token is required")
-        else:
-            # If token is provided, retrieve session token through Stytch
+        
+        try:
+            print(f"Token type: {token.tokenType}, Token value: {token.token[:20] if token.token else 'None'}...")
             
             # If tokenType is google
             if token.tokenType == "oauth":
+                print("Authenticating with OAuth")
                 resp = self.client.oauth.authenticate(
                     token=token.token,
                     session_duration_minutes=240
@@ -88,14 +92,22 @@ class AuthService:
                 slack_util.send_message(slack_message, "#portal-login")
             # Else do magic link
             else:
+                print("Authenticating with Magic Link")
                 resp = self.client.magic_links.authenticate(
                     token=token.token,
                     session_duration_minutes=240
                 )
-        
-        return TokenResponseDTO(
-            session_token=resp.session_token
-        )
+            
+            print(f"Authentication successful, returning session token")
+            return TokenResponseDTO(
+                session_token=resp.session_token
+            )
+        except Exception as e:
+            print(f"Error in gettoken: {str(e)}")
+            print(f"Error type: {type(e).__name__}")
+            import traceback
+            traceback.print_exc()
+            raise
     
     def is_admin(self, broker_email: str):
         # Check if the user is an admin
