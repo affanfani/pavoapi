@@ -130,14 +130,7 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
-            sql = text("""
-                SELECT provider_uid
-                FROM phoenix.quotes 
-                WHERE endorsement_uid = :endorsement_uid
-                AND deleted_at IS NULL
-                LIMIT 1
-            """)
-            provider_uid = self.db.execute(sql, {"endorsement_uid": data['uid']}).mappings().first()
+            provider_uid = data.get("quotes", [{}])[0].get("provider")
             
             recordData["applicationUID"] = application_uid
             recordData["response"] = response.text
@@ -149,7 +142,7 @@ class ApplicationService:
                     has_broker_fee = True
                     break
 
-            if(provider_uid["provider_uid"] == 'prov_2oCrYhrD7UEqKb5DfYWFwXpchqJ' and has_broker_fee):
+            if(provider_uid == 'prov_2oCrYhrD7UEqKb5DfYWFwXpchqJ' and has_broker_fee):
                 slack_util = Slack()
                 slack_message = f"New FIRST Endorsement with Broker Fees Created for application: {application_uid}"
                 slack_util.send_message(slack_message, "#portal-new-applications")
