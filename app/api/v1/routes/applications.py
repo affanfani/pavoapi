@@ -64,10 +64,9 @@ async def create_endorsement(
     application_uid: str,
     endorsement: EndorsementRequestDTO,
     db: Session = Depends(session_scope),
-    phoenix_db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    applicationService = ApplicationService(phoenix_db)
+    applicationService = ApplicationService()
 
     response = applicationService.create_endorsement(application_uid, endorsement, session_data)
 
