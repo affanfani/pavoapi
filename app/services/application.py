@@ -25,7 +25,7 @@ from app.services.auth import AuthService
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
-from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
+from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3, download_from_s3_with_tracking
 from app.repository.application_repository import ApplicationRepository
 from app.templates.send_attachments import generate_firstlink_email_body
 
@@ -640,8 +640,22 @@ class ApplicationService:
         broker_signature_file_name = broker_signature.signature_file
         insured_signature_file_name = insured_signature.signature_file
 
-        broker_file_path = download_from_s3(broker_signature_file_name)
-        insured_file_path = download_from_s3(insured_signature_file_name)
+        # Use enhanced download that checks Phoenix for tracked paths
+        try:
+            broker_file_path = await download_from_s3_with_tracking(broker_signature_file_name)
+            insured_file_path = await download_from_s3_with_tracking(insured_signature_file_name)
+        except Exception as e:
+            logger.error(f"Failed to download signatures: {e}")
+            # Try fallback without tracking as last resort
+            try:
+                broker_file_path = download_from_s3(broker_signature_file_name)
+                insured_file_path = download_from_s3(insured_signature_file_name)
+            except Exception as fallback_error:
+                logger.error(f"Fallback download also failed: {fallback_error}")
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Signature files not found. Please re-upload signatures."
+                )
 
         today = datetime.today()
         day = today.day
@@ -715,6 +729,23 @@ class ApplicationService:
 
         # upload merged file to S3 bucket
         upload_file(merged_pdf_path, s3_key)
+        
+        # Optional S3 upload tracking in Phoenix
+        if os.environ.get("ENABLE_PHOENIX_FILE_REGISTRATION", "false").lower() == "true":
+            try:
+                from app.services.file_registration import get_file_registration_service
+                reg_service = get_file_registration_service()
+                reg_service.register_signed_pfa(
+                    filename=s3_key.split('/')[-1],
+                    s3_path=s3_key,
+                    application_id=application_uid,
+                    quote_id=quote_uid,
+                    broker_signature_id=broker_signature.id if broker_signature else None,
+                    insured_signature_id=insured_signature.id if insured_signature else None
+                )
+            except Exception as e:
+                # Log but don't fail the operation
+                logger.debug(f"S3 tracking skipped: {str(e)}")
         
         # Store S3 path for future reference
         # Update accepted_quote to mark PFA as signed and store metadata

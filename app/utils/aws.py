@@ -1,6 +1,7 @@
 import boto3
 import os
 import re
+import asyncio
 from datetime import datetime, timezone
 from dateutil.relativedelta import relativedelta
 from dotenv import load_dotenv
@@ -50,6 +51,25 @@ async def upload_to_s3(file: UploadFile = File(...), entity_type: str = None, en
             Key=put_key
         )
         logger.info(f"Successfully uploaded {put_key} to {BUCKET_NAME}")
+        
+        # Optional S3 upload tracking in Phoenix
+        if os.environ.get("ENABLE_PHOENIX_FILE_REGISTRATION", "false").lower() == "true":
+            try:
+                from app.services.file_registration import get_file_registration_service
+                reg_service = get_file_registration_service()
+                
+                # Track all uploads with available metadata
+                reg_service.track_upload(
+                    filename=final_file_name,
+                    s3_path=put_key,
+                    file_type=file_type or ("signature" if base_file_name.startswith("signature") else "document"),
+                    entity_type=entity_type,
+                    entity_id=entity_id
+                )
+            except Exception as e:
+                # Log but don't fail the upload
+                logger.debug(f"S3 tracking skipped: {str(e)}")
+                
     except Exception as e:
         logger.error(f"Error uploading file to S3: {str(e)}")
         raise
@@ -115,6 +135,67 @@ def download_from_s3(file_name):
         raise HTTPException(status_code=404, detail=f"File {file_name} not found in {BUCKET_NAME}.")
     return local_file
 
+async def download_from_s3_async(file_name):
+    """Async wrapper for backward compatibility"""
+    loop = asyncio.get_event_loop()
+    return await loop.run_in_executor(None, download_from_s3, file_name)
+
+async def download_from_s3_with_tracking(file_name):
+    """
+    Enhanced download that checks Phoenix for correct S3 path.
+    Follows the same hybrid pattern as generate_presigned_url.
+    
+    Args:
+        file_name: The name of the file to download
+        
+    Returns:
+        str: Path to the downloaded local file
+        
+    Raises:
+        HTTPException: If file cannot be found or downloaded
+    """
+    logger.info(f"Attempting to download {file_name} with tracking support")
+    
+    # Try Phoenix first if tracking is enabled
+    if os.environ.get("ENABLE_PHOENIX_FILE_REGISTRATION", "false").lower() == "true":
+        try:
+            from app.utils.pavo_api import PavoAPI
+            pavo_api = PavoAPI()
+            
+            # Get the tracked S3 path from Phoenix
+            response = pavo_api.make_request(
+                method='GET',
+                endpoint=f'/files/find/{file_name}'
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                s3_path = data.get('s3_path')
+                
+                if s3_path:
+                    logger.info(f"Found tracked path: {s3_path}")
+                    # Download using the full path
+                    local_file = os.path.join(LOCAL_FILE_PATH, file_name)
+                    try:
+                        s3.download_file(BUCKET_NAME, s3_path, local_file)
+                        logger.info(f"Successfully downloaded from tracked path: {s3_path}")
+                        return local_file
+                    except ClientError as e:
+                        if e.response['Error']['Code'] == '404':
+                            logger.warning(f"File not found at tracked path {s3_path}, trying fallback")
+                        else:
+                            logger.error(f"Error downloading from tracked path: {e}")
+                    except Exception as e:
+                        logger.warning(f"Error downloading from tracked path: {e}, trying fallback")
+            else:
+                logger.debug(f"File {file_name} not found in Phoenix tracking")
+        except Exception as e:
+            logger.debug(f"Phoenix lookup failed, falling back: {e}")
+    
+    # Fallback to direct download with filename only (for backward compatibility)
+    logger.info(f"Falling back to direct download for {file_name}")
+    return await download_from_s3_async(file_name)
+
 async def get_from_s3(file_name):
     local_file = os.path.join(LOCAL_FILE_PATH, file_name)
     try:
@@ -173,10 +254,13 @@ async def _get_presigned_url_from_phoenix(object_name, expiration=604800):
         
         pavo_api = PavoAPI()
         
-        # First try to get the file path
+        # Extract filename from path (handle both full paths and filenames)
+        filename_only = object_name.split('/')[-1]
+        
+        # First try to get the file path using filename only
         response = pavo_api.make_request(
             method='GET',
-            endpoint=f'/files/path/{object_name}'
+            endpoint=f'/files/path/{filename_only}'  # Use filename only, not full path
         )
         
         if response.status_code == 200:
@@ -195,7 +279,7 @@ async def _get_presigned_url_from_phoenix(object_name, expiration=604800):
                 except Exception as e:
                     logger.error(f"Error generating presigned URL from Phoenix path: {str(e)}")
         else:
-            logger.warning(f"Phoenix API returned {response.status_code} for file {object_name}")
+            logger.warning(f"Phoenix API returned {response.status_code} for file {filename_only}")
     
     except Exception as e:
         logger.error(f"Error calling Phoenix API for file {object_name}: {str(e)}")
@@ -214,12 +298,20 @@ async def _generate_presigned_url_legacy(object_name, expiration=604800):
     
     # 2. If it's a signed PFA, check organized paths
     if "FinanceAgreement" in object_name and "signed" in object_name:
-        # Check non-dated SIGNED_PFA path first (intermediate format)
-        match = re.search(r'qt_([a-zA-Z0-9]+)', object_name)
-        if match:
-            quote_id = match.group()
-            # Check non-dated organized path
+        # Extract both quote and app IDs from filename
+        quote_match = re.search(r'qt_([a-zA-Z0-9]+)', object_name)
+        app_match = re.search(r'app_([a-zA-Z0-9]+)', object_name)
+        
+        # Check non-dated paths first
+        if quote_match:
+            quote_id = quote_match.group()
+            # Check non-dated organized path with quote ID
             paths_to_check.append(f"SIGNED_PFA/{quote_id}/{object_name}")
+        
+        if app_match:
+            app_id = app_match.group()
+            # Check non-dated organized path with app ID
+            paths_to_check.append(f"SIGNED_PFA/{app_id}/{object_name}")
         
         # Check date-based paths for last 3 months
         now = datetime.now(timezone.utc)
@@ -233,16 +325,15 @@ async def _generate_presigned_url_legacy(object_name, expiration=604800):
                 paths_to_check.append(f"{date_prefix}{object_name}")
             else:
                 # Old format - just filename
-                # Try to extract any ID from filename for organization
-                if match:
-                    # Extract application UID if it's in the format
-                    app_match = re.search(r'app_([a-zA-Z0-9]+)', object_name)
-                    if app_match:
-                        app_id = app_match.group()
-                        paths_to_check.append(f"{date_prefix}SIGNED_PFA/{app_id}/{object_name}")
-                    else:
-                        # Use quote ID as fallback
-                        paths_to_check.append(f"{date_prefix}SIGNED_PFA/{quote_id}/{object_name}")
+                # Try with quote ID path
+                if quote_match:
+                    paths_to_check.append(f"{date_prefix}SIGNED_PFA/{quote_id}/{object_name}")
+                
+                # Try with app ID path (this is often the actual storage path)
+                if app_match:
+                    paths_to_check.append(f"{date_prefix}SIGNED_PFA/{app_id}/{object_name}")
+                
+                # Try without any ID subfolder
                 paths_to_check.append(f"{date_prefix}SIGNED_PFA/{object_name}")
     
     # Check each path until we find the file
