@@ -52,23 +52,34 @@ async def upload_to_s3(file: UploadFile = File(...), entity_type: str = None, en
         )
         logger.info(f"Successfully uploaded {put_key} to {BUCKET_NAME}")
         
-        # Optional S3 upload tracking in Phoenix
+        # Selective S3 upload tracking in Phoenix
         if os.environ.get("ENABLE_PHOENIX_FILE_REGISTRATION", "false").lower() == "true":
             try:
                 from app.services.file_registration import get_file_registration_service
                 reg_service = get_file_registration_service()
                 
-                # Track all uploads with available metadata
-                reg_service.track_upload(
-                    filename=final_file_name,
-                    s3_path=put_key,
+                # Determine if this file should be tracked in s3_uploads
+                # Regular documents with entity_id will go through existing application_files flow
+                if reg_service.should_track_in_s3_uploads(
                     file_type=file_type or ("signature" if base_file_name.startswith("signature") else "document"),
-                    entity_type=entity_type,
-                    entity_id=entity_id
-                )
+                    entity_id=entity_id,
+                    filename=final_file_name
+                ):
+                    # Track in s3_uploads table (signatures, signed PFAs, files without entity)
+                    reg_service.track_upload(
+                        filename=final_file_name,
+                        s3_path=put_key,
+                        file_type=file_type or ("signature" if base_file_name.startswith("signature") else "document"),
+                        entity_type=entity_type,
+                        entity_id=entity_id
+                    )
+                    logger.debug(f"Tracked in s3_uploads: {final_file_name}")
+                else:
+                    # Regular files with entity_id continue through existing flow (application_files)
+                    logger.debug(f"File {final_file_name} will be registered via application_files flow")
             except Exception as e:
                 # Log but don't fail the upload
-                logger.debug(f"S3 tracking skipped: {str(e)}")
+                logger.debug(f"S3 tracking check skipped: {str(e)}")
                 
     except Exception as e:
         logger.error(f"Error uploading file to S3: {str(e)}")
@@ -143,7 +154,7 @@ async def download_from_s3_async(file_name):
 async def download_from_s3_with_tracking(file_name):
     """
     Enhanced download that checks Phoenix for correct S3 path.
-    Follows the same hybrid pattern as generate_presigned_url.
+    Checks both s3_uploads and application_files tables.
     
     Args:
         file_name: The name of the file to download
@@ -162,33 +173,48 @@ async def download_from_s3_with_tracking(file_name):
             from app.utils.pavo_api import PavoAPI
             pavo_api = PavoAPI()
             
-            # Get the tracked S3 path from Phoenix
+            # First check s3_uploads table (for signatures, signed PFAs)
             response = pavo_api.make_request(
                 method='GET',
                 endpoint=f'/files/find/{file_name}'
             )
             
+            s3_path = None
             if response.status_code == 200:
                 data = response.json()
                 s3_path = data.get('s3_path')
-                
                 if s3_path:
-                    logger.info(f"Found tracked path: {s3_path}")
-                    # Download using the full path
-                    local_file = os.path.join(LOCAL_FILE_PATH, file_name)
-                    try:
-                        s3.download_file(BUCKET_NAME, s3_path, local_file)
-                        logger.info(f"Successfully downloaded from tracked path: {s3_path}")
-                        return local_file
-                    except ClientError as e:
-                        if e.response['Error']['Code'] == '404':
-                            logger.warning(f"File not found at tracked path {s3_path}, trying fallback")
-                        else:
-                            logger.error(f"Error downloading from tracked path: {e}")
-                    except Exception as e:
-                        logger.warning(f"Error downloading from tracked path: {e}, trying fallback")
+                    logger.info(f"Found in s3_uploads table: {s3_path}")
+            
+            # If not found in s3_uploads, check application_files table
+            if not s3_path:
+                response = pavo_api.make_request(
+                    method='GET',
+                    endpoint=f'/files/path/{file_name}'
+                )
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    s3_path = data.get('s3_path') or data.get('url')
+                    if s3_path:
+                        logger.info(f"Found in application_files table: {s3_path}")
+            
+            # If we found a path in either table, try to download
+            if s3_path:
+                local_file = os.path.join(LOCAL_FILE_PATH, file_name)
+                try:
+                    s3.download_file(BUCKET_NAME, s3_path, local_file)
+                    logger.info(f"Successfully downloaded from tracked path: {s3_path}")
+                    return local_file
+                except ClientError as e:
+                    if e.response['Error']['Code'] == '404':
+                        logger.warning(f"File not found at tracked path {s3_path}, trying fallback")
+                    else:
+                        logger.error(f"Error downloading from tracked path: {e}")
+                except Exception as e:
+                    logger.warning(f"Error downloading from tracked path: {e}, trying fallback")
             else:
-                logger.debug(f"File {file_name} not found in Phoenix tracking")
+                logger.debug(f"File {file_name} not found in either Phoenix table")
         except Exception as e:
             logger.debug(f"Phoenix lookup failed, falling back: {e}")
     

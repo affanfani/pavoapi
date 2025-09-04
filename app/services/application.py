@@ -529,11 +529,15 @@ class ApplicationService:
             PassthroughException: If the request fails or returns non-200 status
         """
         url = f"/applications/{application_uid}/files/{file_id}/presigned-url"
+        logger.info(f"Getting presigned URL for file {file_id} in application {application_uid}")
 
         response = self.api.make_request("GET", url)
+        logger.info(f"Phoenix response status: {response.status_code}")
 
         if response.status_code == 200:
-            return response.json()
+            data = response.json()
+            logger.info(f"Phoenix presigned URL response: {data}")
+            return data
         else:
             logger.error(f"Failed to get presigned URL. Status code: {response.status_code}, Response: {response.text}")
             try:
