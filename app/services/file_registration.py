@@ -157,6 +157,51 @@ class FileRegistrationService:
             entity_type=entity_type,
             entity_id=entity_id
         )
+    
+    def should_track_in_s3_uploads(
+        self,
+        file_type: Optional[str] = None,
+        entity_id: Optional[str] = None,
+        filename: Optional[str] = None
+    ) -> bool:
+        """
+        Determine if a file should be tracked in s3_uploads vs application_files table.
+        
+        Files that should go to s3_uploads:
+        - Signatures (no application context initially)
+        - Signed PFAs (generated files)
+        - Any file without entity_id (no application context)
+        
+        Files that should go to application_files:
+        - Regular documents with application context (have entity_id)
+        
+        Args:
+            file_type: Type of the file
+            entity_id: Entity ID (application_id, quote_id, etc.)
+            filename: Optional filename to check patterns
+            
+        Returns:
+            bool: True if should track in s3_uploads, False for application_files
+        """
+        # Signatures and signed PFAs always go to s3_uploads
+        if file_type in ["signature", "signed_pfa", "SIGNED_PFA"]:
+            return True
+        
+        # Check filename patterns
+        if filename:
+            # Signature files go to s3_uploads
+            if filename.startswith("signature"):
+                return True
+            # Signed PFA files go to s3_uploads  
+            if "FinanceAgreement" in filename and "signed" in filename:
+                return True
+        
+        # Files without entity_id go to s3_uploads
+        if not entity_id:
+            return True
+        
+        # Everything else (regular documents with entity_id) goes to application_files
+        return False
 
 # Create a singleton instance
 _file_registration_service = None
