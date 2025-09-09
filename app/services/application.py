@@ -130,13 +130,26 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
-
+            provider_uid = data.get("quotes", [{}])[0].get("provider")
+            
             recordData["applicationUID"] = application_uid
             recordData["response"] = response.text
 
-            slack_util = Slack()
-            slack_message = f"New Endorsement Created for application: {application_uid}"
-            slack_util.send_message(slack_message, "#portal-new-applications")
+            has_broker_fee = False
+            for policy in data.get("policies", []):
+                broker_fee = policy.get("fees", {}).get("brokerFee", {}).get("amount", 0)
+                if broker_fee > 0:
+                    has_broker_fee = True
+                    break
+
+            if(provider_uid == 'prov_2oCrYhrD7UEqKb5DfYWFwXpchqJ' and has_broker_fee):
+                slack_util = Slack()
+                slack_message = f"New FIRST Endorsement with Broker Fees Created for application: {application_uid}"
+                slack_util.send_message(slack_message, "#portal-new-applications")
+            else:
+                slack_util = Slack()
+                slack_message = f"New Endorsement Created for application: {application_uid}"
+                slack_util.send_message(slack_message, "#portal-new-applications")
             
             return response
             
