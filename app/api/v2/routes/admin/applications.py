@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.db.database import session_scope
 from types import SimpleNamespace
 
-from app.schemas.application import ApplicationDTORefreshQuote
+from app.schemas.application import ApplicationDTORefreshQuote, ApplicationRequestDTO
 from app.core.middleware.oauth import oauth_middleware
 from app.core.log import logger
 
@@ -60,3 +60,14 @@ def validate_roles(session_data: SimpleNamespace):
             extra={"email": session_data.email, "roles": roles}
         )
         raise UnauthorizedException(detail="Access denied. Admins only.")
+
+@router.put("/{application_uid}")
+async def update_application(
+    application_uid: str,
+    application: ApplicationRequestDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):    
+    application.uid = application_uid
+    response = service.update_application(application_uid=application_uid, application=application)
+    return response

@@ -130,4 +130,8 @@ class ApplicationRepository:
                     "status_code": getattr(e.response, 'status_code', 500) if hasattr(e, 'response') else 500,
                     "response_text": str(e)
                 }
-            )        
+            )             
+    
+    def update_application(self, body_data, extra_headers=None):
+        response = self.api.make_request("PUT", "/applications", body_data=body_data, extra_headers=extra_headers)
+        return self.__handle_response(response)

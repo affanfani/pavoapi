@@ -1,5 +1,7 @@
 from app.repository.application_repository import ApplicationRepository
-from app.schemas.application import ApplicationDTORefreshQuote
+from app.schemas.application import ApplicationDTORefreshQuote, ApplicationRequestDTO, ApplicationResponseDTO
+import uuid
+from app.core.log import logger
 
 
 class ApplicationAdminService:
@@ -30,4 +32,12 @@ class ApplicationAdminService:
 
 
         return self.repository.refrest_application_quote(quote_uid, quote_info)
+    
+    def update_application(self, application_uid, application: ApplicationRequestDTO):
+        application.uid = application_uid
 
+        body_data = self.create_application_body_data(application, application_uid)
+        
+        extra_headers = {"Idempotency-Key": str(uuid.uuid4())}
+
+        return self.repository.update_application(body_data, extra_headers=extra_headers)
