@@ -18,10 +18,16 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # TODO: Implement table creation in Task 2
-    pass
+    # Create valid_referral_codes table with ultra-simple structure
+    op.create_table('valid_referral_codes',
+        sa.Column('referral_code', sa.String(128), nullable=False),
+        sa.Column('is_active', sa.Boolean(), nullable=False, server_default=sa.text('true')),
+        sa.Column('created_at', sa.DateTime(), nullable=False, server_default=sa.func.now()),
+        sa.PrimaryKeyConstraint('referral_code'),
+        schema='portal'
+    )
 
 
 def downgrade() -> None:
-    # TODO: Implement table drop in Task 2
-    pass
+    # Drop the valid_referral_codes table
+    op.drop_table('valid_referral_codes', schema='portal')
