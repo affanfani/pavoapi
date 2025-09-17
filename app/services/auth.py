@@ -40,9 +40,18 @@ class AuthService:
             # check if referral is part of the login request
             if login.referral is not None:
                 print(f"Referral: {login.referral}")
-                # If referral is provided, add it to the database
+
+                # Validate referral code against valid_referral_codes table
+                valid_check = text("SELECT 1 FROM portal.valid_referral_codes WHERE referral_code = :referral AND is_active = true")
+                valid_referral = db_session.execute(valid_check, {"referral": login.referral}).fetchone()
+
+                if not valid_referral:
+                    db_session.close()
+                    raise BadRequestException("Invalid referral code")
+
+                # If referral is valid, proceed with existing logic
                 print(f"In session")
-                
+
                 sql_text = text("SELECT referral_id, email, referral_code FROM portal.referrals WHERE email = :email AND referral_code = :referral")
                 existing_referral = db_session.execute(sql_text, {"email": login.email, "referral": login.referral}).fetchone()
 
