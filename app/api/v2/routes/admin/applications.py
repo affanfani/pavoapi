@@ -71,3 +71,4 @@ async def update_application(
     application.uid = application_uid
     response = service.update_application(application_uid=application_uid, application=application)
     return response
+
