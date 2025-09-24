@@ -4,6 +4,7 @@ from app.repository.application_repository import ApplicationRepository
 from app.schemas.application import ApplicationDTORefreshQuote, ApplicationRequestDTO, ApplicationResponseDTO
 import uuid
 from app.core.log import logger
+from app.constants import constants
 
 
 class ApplicationAdminService:
@@ -36,7 +37,40 @@ class ApplicationAdminService:
         return self.repository.refrest_application_quote(quote_uid, quote_info)
     
     def create_application_body_data(self, application: ApplicationRequestDTO, application_uid: str = None):
-        
+        """
+        Generates a structured dictionary representing the body data for an application request,
+        suitable for submission to an external API.
+
+        Args:
+            application (ApplicationRequestDTO): The application data transfer object containing 
+                all relevant information about the insured, policies, and agency.
+            application_uid (str, optional): The unique identifier of the application. If provided, 
+                it will be included in the generated body data. Defaults to None.
+
+        Returns:
+            dict: A dictionary containing the application data in the format required by the API, 
+                including:
+                - partnerUid: Retrieved from environment variables.
+                - agencyUid: UID of the agency submitting the application.
+                - type: Type of the application.
+                - insured: Details of the insured, including name, addresses, and contact information.
+                - policies: A list of policy objects, each including:
+                    - carrier and intermediary information
+                    - policy number, term, effective and expiration dates
+                    - premium, fees (taxStampFee, policyFee, brokerFee)
+                    - minimum earned percent, cancellation days
+                    - audit and filing information
+                    - direct appointment and custom GUID
+                - confirmationDate (if provided)
+                - isEndorsement (if provided)
+
+        Notes:
+            - The function calculates the expiration date for each policy based on the effective date 
+            and policy term.
+            - Fees for each policy are grouped into taxStampFee, policyFee, and brokerFee.
+            - Carrier and intermediary information includes addresses and placement order.
+            - Optional fields are only added if they exist in the input DTO.
+        """
         body_data = {
             "partnerUid": os.environ.get("PAVO_API_PARTNER"),
             "agencyUid": application.agency_uid,
@@ -150,6 +184,28 @@ class ApplicationAdminService:
         return body_data
     
     def update_application(self, application_uid, application: ApplicationRequestDTO):
+        """
+        Updates an existing application in the external system.
+
+        Args:
+            application_uid (str): The unique identifier of the application to be updated.
+            application (ApplicationRequestDTO): The application data transfer object containing 
+                updated information for the application, including insured details, policies, and agency.
+
+        Returns:
+            Response: The response returned by the repository's `update_application` method 
+                after submitting the updated application data.
+
+        Description:
+            - Sets the `uid` of the application DTO to the provided `application_uid`.
+            - Generates the request body by calling `create_application_body_data`.
+            - Adds an "Idempotency-Key" header with a unique UUID to ensure idempotent updates.
+            - Calls the repository method `update_application` with the prepared body and headers.
+        """
+        logger.info(
+            constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
+            extra={"application_uid": application_uid}
+        )
         application.uid = application_uid
 
         body_data = self.create_application_body_data(application, application_uid)
