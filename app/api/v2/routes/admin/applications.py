@@ -68,7 +68,6 @@ async def update_application(
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):    
-    application.uid = application_uid
     response = service.update_application(application_uid=application_uid, application=application)
     return response
 

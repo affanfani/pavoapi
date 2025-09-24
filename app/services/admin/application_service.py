@@ -1,3 +1,5 @@
+import os
+from datetime import datetime
 from app.repository.application_repository import ApplicationRepository
 from app.schemas.application import ApplicationDTORefreshQuote, ApplicationRequestDTO, ApplicationResponseDTO
 import uuid
@@ -32,6 +34,120 @@ class ApplicationAdminService:
 
 
         return self.repository.refrest_application_quote(quote_uid, quote_info)
+    
+    def create_application_body_data(self, application: ApplicationRequestDTO, application_uid: str = None):
+        
+        body_data = {
+            "partnerUid": os.environ.get("PAVO_API_PARTNER"),
+            "agencyUid": application.agency_uid,
+            "type": application.type,
+            "insured": {
+                "name": application.insured.name,
+                "addresses": {
+                    "business": {
+                        "address1": application.insured.address.address1,
+                        "city": application.insured.address.city,
+                        "state": application.insured.address.state,
+                        "zip": application.insured.address.zip
+                    },
+                    "riskMatchesBusinessAddress": True
+                },
+                "contact": {
+                    "name": application.insured.contact.name,
+                    "phone": application.insured.contact.phone,
+                    "email": application.insured.contact.email
+                }
+            },
+            "policies": []
+        }
+
+        if application_uid is not None:
+            body_data["uid"] = application_uid
+        
+        if application.is_endorsement is not None:
+            body_data["isEndorsement"] = application.is_endorsement
+        
+        # Add confirmationDate if present
+        if application.confirmation_date:
+            body_data["confirmationDate"] = application.confirmation_date.isoformat()
+
+        for policy in application.policies:
+            effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
+            total_months = effective_date.month + policy.policy_term
+            year = effective_date.year + (total_months - 1) // 12
+            month = (total_months - 1) % 12 + 1
+            expiration_date = effective_date.replace(year=year, month=month)
+            policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
+            
+            policy_data = {
+                "carrier": [],
+                "intermediaries": [],
+                "policyNumber": policy.policy_number,
+                "lobUid": policy.lob_uid,
+                "policyTerm": policy.policy_term,
+                "effectiveDate": policy.effective_date,
+                "expirationDate": policy.expiration_date,
+                "premium": policy.premium,
+                "fees": [],
+                "minimumEarnedPercent": policy.minimum_earned_percent,
+                "daysToCancel": policy.days_to_cancel,
+                "hasShortRateTerms": policy.has_short_rate_terms,
+                "hasFilings": policy.has_filings,
+                "directAppointment": policy.direct_appointment,
+                "auditablePolicy": policy.auditable_policy,
+                "customGuid": policy.custom_guid
+            }
+
+            policy_data["fees"] = {
+                "taxStampFee": {
+                    "amount": policy.fees.taxStampFee
+                },
+                "policyFee": {
+                    "amount": policy.fees.policyFee
+                },
+                "brokerFee": {
+                    "amount": policy.fees.brokerFee
+                }
+            }
+
+            policy_data["intermediaries"].append(
+                {
+                    "uid": policy.intermediary_uid,
+                    "name": policy.intermediary.name if policy.intermediary else None,
+                    "address": (
+                        {
+                            "address1": policy.intermediary.address.address1,
+                            "city": policy.intermediary.address.city,
+                            "state": policy.intermediary.address.state,
+                            "zip": policy.intermediary.address.zip,
+                        }
+                        if policy.intermediary
+                        else None
+                    ),
+                    "placement": 1,
+                }
+            )
+
+            policy_data["carrier"].append(
+                {
+                    "uid": policy.carrier_uid,
+                    "name": policy.carrier.name if policy.carrier else None,
+                    "address": (
+                        {
+                            "address1": policy.carrier.address.address1,
+                            "city": policy.carrier.address.city,
+                            "state": policy.carrier.address.state,
+                            "zip": policy.carrier.address.zip,
+                        }
+                        if policy.carrier
+                        else None
+                    ),
+                    "placement": 1,
+                }
+            )
+            body_data["policies"].append(policy_data)
+
+        return body_data
     
     def update_application(self, application_uid, application: ApplicationRequestDTO):
         application.uid = application_uid
