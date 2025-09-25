@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Body
+
 from sqlalchemy.orm import Session
 from app.db.database import session_scope
 from types import SimpleNamespace
 
-from app.schemas.application import ApplicationDTORefreshQuote
+from app.schemas.application import ApplicationDTORefreshQuote, ApplicationRequestDTO
 from app.core.middleware.oauth import oauth_middleware
 from app.core.log import logger
 
@@ -48,6 +49,25 @@ async def refrest_application_quote(
     )
 
     return response 
+
+
+
+@router.post("/requote")
+@router.post("/requote/")
+async def update_application_for_create_new_quote(
+    application: ApplicationRequestDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    logger.info(
+        "Requoting application",
+        extra={"email": session_data.email, "application": application}
+    )
+    validate_roles(session_data)
+    
+    return  service.create_new_application_for_requote(application)
+
+
 
 def validate_roles(session_data: SimpleNamespace):
     """
