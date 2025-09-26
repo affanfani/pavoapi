@@ -36,8 +36,33 @@ class ApplicationAdminService:
 
         return self.repository.refrest_application_quote(quote_uid, quote_info)
     
+
+    def create_new_application_for_requote(self, application: ApplicationRequestDTO):
+        """
+        Create a new application for requote.
+        This endpoint allows an admin to create a new application for requote.
+        It requires the application data and a flag indicating if the provider is Firstlink.
+        :param application: The application data for the new application.   
+        :param
+        firstlink_provider: A boolean flag indicating if the provider is Firstlink.
+        :return: The response from the API call.
+        :raises HTTPException: If the API call fails or returns an error.
+        """
+        application_uid = application.uid
+
+        body_data = self.create_application_body_data(application, application_uid)
+        body_data["firstlink_provider"] = application.firstlink_provider
+
+        logger.info("Creating new application for requote", extra={"application_uid": application_uid, "body_data": body_data})
+
+        return self.repository.update_application_for_create_new_quote(body_data)
+
+
     def create_application_body_data(self, application: ApplicationRequestDTO, application_uid: str = None):
         """
+        Generates a structured dictionary representing the body data for an application request,
+        suitable for submission to an external API.
+
         Generates a structured dictionary representing the body data for an application request,
         suitable for submission to an external API.
 
@@ -46,7 +71,6 @@ class ApplicationAdminService:
                 all relevant information about the insured, policies, and agency.
             application_uid (str, optional): The unique identifier of the application. If provided, 
                 it will be included in the generated body data. Defaults to None.
-
         Returns:
             dict: A dictionary containing the application data in the format required by the API, 
                 including:
@@ -63,7 +87,6 @@ class ApplicationAdminService:
                     - direct appointment and custom GUID
                 - confirmationDate (if provided)
                 - isEndorsement (if provided)
-
         Notes:
             - The function calculates the expiration date for each policy based on the effective date 
             and policy term.
