@@ -1,11 +1,10 @@
 import os
 from datetime import datetime
-
-
 from app.repository.application_repository import ApplicationRepository
-from app.schemas.application import ApplicationDTORefreshQuote, ApplicationRequestDTO
+from app.schemas.application import ApplicationDTORefreshQuote, ApplicationRequestDTO, ApplicationResponseDTO
+import uuid
 from app.core.log import logger
-
+from app.constants import constants
 
 
 class ApplicationAdminService:
@@ -63,6 +62,10 @@ class ApplicationAdminService:
         """
         Generates a structured dictionary representing the body data for an application request,
         suitable for submission to an external API.
+
+        Generates a structured dictionary representing the body data for an application request,
+        suitable for submission to an external API.
+
         Args:
             application (ApplicationRequestDTO): The application data transfer object containing 
                 all relevant information about the insured, policies, and agency.
@@ -117,10 +120,10 @@ class ApplicationAdminService:
 
         if application_uid is not None:
             body_data["uid"] = application_uid
-
+        
         if application.is_endorsement is not None:
             body_data["isEndorsement"] = application.is_endorsement
-
+        
         # Add confirmationDate if present
         if application.confirmation_date:
             body_data["confirmationDate"] = application.confirmation_date.isoformat()
@@ -132,7 +135,7 @@ class ApplicationAdminService:
             month = (total_months - 1) % 12 + 1
             expiration_date = effective_date.replace(year=year, month=month)
             policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
-
+            
             policy_data = {
                 "carrier": [],
                 "intermediaries": [],
@@ -203,3 +206,33 @@ class ApplicationAdminService:
 
         return body_data
     
+    def update_application(self, application_uid, application: ApplicationRequestDTO):
+        """
+        Updates an existing application in the external system.
+
+        Args:
+            application_uid (str): The unique identifier of the application to be updated.
+            application (ApplicationRequestDTO): The application data transfer object containing 
+                updated information for the application, including insured details, policies, and agency.
+
+        Returns:
+            Response: The response returned by the repository's `update_application` method 
+                after submitting the updated application data.
+
+        Description:
+            - Sets the `uid` of the application DTO to the provided `application_uid`.
+            - Generates the request body by calling `create_application_body_data`.
+            - Adds an "Idempotency-Key" header with a unique UUID to ensure idempotent updates.
+            - Calls the repository method `update_application` with the prepared body and headers.
+        """
+        logger.info(
+            constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
+            extra={"application_uid": application_uid}
+        )
+        application.uid = application_uid
+
+        body_data = self.create_application_body_data(application, application_uid)
+        
+        extra_headers = {"Idempotency-Key": str(uuid.uuid4())}
+
+        return self.repository.update_application(body_data, extra_headers=extra_headers)

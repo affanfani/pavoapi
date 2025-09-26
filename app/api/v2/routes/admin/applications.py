@@ -80,3 +80,14 @@ def validate_roles(session_data: SimpleNamespace):
             extra={"email": session_data.email, "roles": roles}
         )
         raise UnauthorizedException(detail="Access denied. Admins only.")
+
+@router.put("/{application_uid}")
+async def update_application(
+    application_uid: str,
+    application: ApplicationRequestDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):    
+    response = service.update_application(application_uid=application_uid, application=application)
+    return response
+
