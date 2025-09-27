@@ -5,6 +5,7 @@ from fastapi import HTTPException
 
 from app.core.log import logger
 from app.utils.pavo_api import PavoAPI
+from app.constants import constants
 
 
 class ApplicationFileRepository:
@@ -42,4 +43,31 @@ class ApplicationFileRepository:
                 }
             )
 
+    def update_application_file(self, file_id, requestData):
+        payload = requestData.dict(exclude_unset=True)
+        
+        logger.info(
+            constants.LOGGER_INFO_UPDATE_APPLICATION_FILE,
+            extra={
+                "file_id": file_id,
+                "payload": payload
+            }
+        )
+               
+        response = self.api.make_request(
+            "PATCH", 
+            f"/application-files/{file_id}", 
+            body_data=payload
+        )
+        
+        return self.__handle_response(response)
     
+    def delete_application_file(self, file_id):
+        
+        logger.info(
+            constants.LOGGER_INFO_DELETE_APPLICATION_FILE,
+            extra={"file_id": file_id}
+        )
+              
+        response = self.api.make_request("DELETE", f"/application-files/{file_id}")
+        return self.__handle_response(response)
