@@ -37,7 +37,7 @@ from .v1.routes.admin import(
 
 from .v2.routes.admin import( 
     applications as admin_applications_v2,
-
+    application_file as admin_applications_file_v2
 )
 
 from .v1.routes.claims import( 
@@ -104,3 +104,4 @@ router_v2_secured = APIRouter( dependencies=[Depends(is_authenticated)])
 # Admin Routes V2
 # =============================================================================
 router_v2_secured.include_router(admin_applications_v2.router, prefix="/admin/applications", tags=["applications", "admin", "v2"])
+router_v2_secured.include_router(admin_applications_file_v2.router, prefix="/admin/application_files", tags=["application-files", "admin", "v2"])
