@@ -18,7 +18,7 @@ router = APIRouter(prefix="/application-files", tags=["application-files"])
 repository = ApplicationFileRepository(pavo_api=PavoAPI())
 service = ApplicationFileService(repository=repository)
 
-@router.patch("/files/{file_id}")
+@router.patch("{file_id}")
 async def update_file(
     file_id: int,
     request: AdminUpdateApplicationFileRequestDTO,
@@ -29,7 +29,7 @@ async def update_file(
     return response
 
 
-@router.delete("/files/{file_id}")
+@router.delete("{file_id}")
 async def delete_file(
     file_id: int,
     db: Session = Depends(session_scope),
