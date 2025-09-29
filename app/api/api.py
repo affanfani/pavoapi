@@ -104,4 +104,4 @@ router_v2_secured = APIRouter( dependencies=[Depends(is_authenticated)])
 # Admin Routes V2
 # =============================================================================
 router_v2_secured.include_router(admin_applications_v2.router, prefix="/admin/applications", tags=["applications", "admin", "v2"])
-router_v2_secured.include_router(admin_applications_file_v2.router, prefix="/admin/application_files", tags=["application-files", "admin", "v2"])
+router_v2_secured.include_router(admin_applications_file_v2.router, prefix="/admin/application-files", tags=["application-files", "admin", "v2"])
