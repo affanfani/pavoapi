@@ -74,6 +74,22 @@ async def create_endorsement(
         status_code=200, content=response.json()
     )
 
+@router.put("/{application_uid}/endorsement/{endorsement_uid}")
+async def update_endorsement(
+    application_uid: str, 
+    endorsement_uid: str, 
+    endorsement: EndorsementRequestDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    applicationService = ApplicationService()
+
+    response = applicationService.update_endorsement(application_uid, endorsement_uid, endorsement, session_data)
+
+    return JSONResponse(
+        status_code=200, content=response.json()
+    )
+
 @router.post("/{application_uid}/quotes/send")
 async def send_quotes(
     application_uid: str,
@@ -90,6 +106,7 @@ async def send_quotes(
 async def send_link(
     application_uid: str,
     db: Session = Depends(session_scope),
+    phoenix_db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     application_service = ApplicationService(db)
@@ -115,6 +132,9 @@ async def send_link(
 
     # Extract the quote uid
     accepted_quote = application.get("quotes", {})[0]
+
+    quote_accepted = application.get("quotes", [])[-1]
+    quote_number = quote_accepted.get("quoteId")
     
     # Fetching the Agency Name
     if not agencyUid:
@@ -125,7 +145,6 @@ async def send_link(
             status_code=404, content={"message": "Agency does not exist"}
         )
     
-    subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
     # Send email if both name and email are available
     if name and email:
         attachment_path = os.environ.get("LOCAL_FILE_PATH", "/tmp/")+"FinanceAgreement_"+accepted_quote["uid"]+".pdf"
@@ -138,15 +157,9 @@ async def send_link(
         upload_file(attachment_path, s3_key)
         
         presigned_url = await application_service.get_application_file_url(s3_key)
-        
-        # preparing email body with all required variables
-        body = email_body.format(
-            insured_name=name,
-            agency_name=agency.name,
-            agent_email=session_data.email,
-            payment_link=payment_link,
-            finance_agreement_url=presigned_url
-        )
+
+        # getting the subject and the body for email
+        subject,body= await application_service.generate_body(application_uid,phoenix_db,accepted_quote,agency,session_data,name,presigned_url,quote_number,payment_link)
 
         response = email_queue.send_message(email, subject, body)
         return JSONResponse(status_code=200, content={"message": response})
@@ -167,7 +180,7 @@ async def accept_quote(
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     applicationService = ApplicationService(db)
-    return applicationService.accept_quote(
+    return await applicationService.accept_quote(
         application_uid, quote_uid, data, session_data, phoenix_db
     )
 

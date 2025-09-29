@@ -1,9 +1,10 @@
-import requests, os, json, fitz
+import requests, os, json, fitz, ast
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from PIL import Image
 from decimal import Decimal
 from app.core.log import logger
+from app.templates.send_insured_link_firstinsure import firstinsure_email_body
 
 
 
@@ -18,16 +19,19 @@ from app.models.accepted_quotes import AcceptedQuote
 from app.models.signatures import Signature
 from app.models.users import User
 from app.models.agencies import Agency
-
+from app.templates.send_insured_link import email_body
 from app.services.auth import AuthService
 
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
 from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
+from app.repository.application_repository import ApplicationRepository
+from app.templates.send_attachments import generate_firstlink_email_body
 
 from app.core.log import logger
 from app.constants import constants
+from app.utils.email import EmailQueue
 
 
 class ApplicationService:
@@ -36,6 +40,7 @@ class ApplicationService:
         self.db = db
         self.api = PavoAPI()
         self.slack_channel_accepted_quotes = os.getenv("SLACK_CHANNEL_ACCEPTED_QUOTES")
+        self.repository = ApplicationRepository(self.api)
 
     def generate_s3_key(self, quote_uid: str, application_uid: str = None, use_old_format: bool = False) -> str:
         """
@@ -125,12 +130,62 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
+            provider_uid = data.get("quotes", [{}])[0].get("provider")
+            
+            recordData["applicationUID"] = application_uid
+            recordData["response"] = response.text
+
+            has_broker_fee = False
+            for policy in data.get("policies", []):
+                broker_fee = policy.get("fees", {}).get("brokerFee", {}).get("amount", 0)
+                if broker_fee > 0:
+                    has_broker_fee = True
+                    break
+
+            if(provider_uid == 'prov_2oCrYhrD7UEqKb5DfYWFwXpchqJ' and has_broker_fee):
+                slack_util = Slack()
+                slack_message = f"New FIRST Endorsement with Broker Fees Created for application: {application_uid}"
+                slack_util.send_message(slack_message, "#portal-new-applications")
+            else:
+                slack_util = Slack()
+                slack_message = f"New Endorsement Created for application: {application_uid}"
+                slack_util.send_message(slack_message, "#portal-new-applications")
+            
+            return response
+            
+        else:
+            logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
+            raise PassthroughException(response.status_code, response.text)
+    
+    # ==============================================================================
+    # Update an endorsement
+    # ==============================================================================
+
+    def update_endorsement(self, application_uid: str, endorsement_uid: str, endorsement: EndorsementRequestDTO, session_data = None):
+
+        recordData = {
+            "applicationUID": "",
+            "endorsementUID": "",
+            "response": ""
+        }
+
+        body_data = self.create_endorsement_body_data(endorsement, application_uid)
+        body_data_json = json.dumps(body_data)
+        recordData["endorsement"] = body_data_json
+        recordData["applicationUID"] = application_uid
+        recordData["endorsementUID"] = endorsement_uid
+        print("\n\n\n\n\n", endorsement_uid, "\n\n\n\n\n")
+        # Make the POST request
+        response = self.api.make_request("PUT", f"/applications/{application_uid}/endorsement/{endorsement_uid}", body_data)
+        
+        if response.status_code == 200:
+            data = response.json()
 
             recordData["applicationUID"] = application_uid
             recordData["response"] = response.text
 
             slack_util = Slack()
-            slack_message = f"New Endorsement Created for application: {application_uid}"
+            slack_message = f"Endorsement Updated: {endorsement_uid}"
             slack_util.send_message(slack_message, "#portal-new-applications")
             
             return response
@@ -223,7 +278,7 @@ class ApplicationService:
     # Accept a quote
     # ==============================================================================
     
-    def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace, phoenix_db:Session):
+    async def accept_quote(self, application_uid: str, quote_uid: str, accepted_quote: AcceptQuoteDTO, session_data: SimpleNamespace, phoenix_db:Session):
         url = "/quotes/" + quote_uid + "/accept/"
 
         body_data = {
@@ -290,6 +345,14 @@ class ApplicationService:
             self.db.add(accepted_quote)
             self.db.commit()
 
+            # Send Email to insured and the broker in case of success 
+            await self.send_firstlink_email_notification(
+                phoenix_db=phoenix_db,
+                application_uid=application_uid,
+                accepted_quote=accepted_quote,
+                session_data=session_data
+            )
+           
             return response
         else:
             logger.error(f"Failed to get data. Status code: {response.status_code}, Response: {response.text}")
@@ -386,7 +449,7 @@ class ApplicationService:
         
         url = "/applications/" + application_uid + "/files"
 
-        response = self.api.make_request("GET", url)
+        response = self.api.make_request("GET", url, use_auth=False)
 
         if response.status_code == 200:
             return response.json()
@@ -499,7 +562,9 @@ class ApplicationService:
             "latePayment": 0,
             "intentToCancel": 0,
             "canceled": 0,
-            "voided": 0
+            "voided": 0,
+            "completed": 0,
+            "flat_cancelled": 0
         }
         for application in applications:
             status = application.get("status")
@@ -1225,6 +1290,129 @@ class ApplicationService:
 
         response = self.api.make_request("DELETE", f"/applications/disbursement/{disbursement_id}", body_data )
         return
+    
+    async def get_public_file_presigned_url(self, application_uid: str, file_id: int):
+            """
+            Get a presigned URL for a file by proxying the request to phoenix.
+            
+            Args:
+                request (FilePresignedRequestDTO): DTO containing parameters such as 
+                application_uid (str): The unique identifier of the application
+                file_id (int): The ID of the file to get presigned URL for
+                
+            Returns:
+                dict: Response containing the presigned URL
+                
+            Raises:
+                PassthroughException: If the request fails or returns non-200 status
+            """                
+            return self.repository.get_public_file_presigned_url(application_uid, file_id)
+    
+    def get_application_status(self, application_uid: str, phoenix_db) -> str:
+        query = text("""
+            SELECT s.status
+            FROM applications a
+            JOIN application_statuses s ON s.application_id = a.id         
+            WHERE a.application_uid = :application_uid
+            ORDER BY s.created_at DESC
+            LIMIT 1
+        """)
+        
+        result = phoenix_db.execute(query, {"application_uid": application_uid}).fetchone()
+        
+        if result:
+            return result[0]
+        else:
+            return {"status": None}
+        
+
+    async def send_firstlink_email_notification(
+        self,
+        phoenix_db: Session,
+        application_uid: str,
+        accepted_quote: AcceptQuoteDTO,
+        session_data: SimpleNamespace
+    ):
+        # dont send the email if the down payment collected
+        if accepted_quote.dp_collected:
+            return  
+        
+        # Code to fetch the quote_numer related to the latest qupte accepted
+        latest_quote_query = self.db.query(AcceptedQuote.quote_uid) \
+            .filter(AcceptedQuote.application_uid == application_uid, AcceptedQuote.deleted_at == None) \
+            .order_by(AcceptedQuote.created_at.desc()) \
+            .first()
+        
+
+        latest_quote_uid = latest_quote_query[0]
+
+        query = text("""
+            SELECT q.external_identifiers AS QuoteNumber
+            FROM phoenix.quotes q
+            WHERE q.quote_uid = :quote_uid
+        """)
+
+        result = phoenix_db.execute(query, {"quote_uid": latest_quote_uid}).fetchone()
+
+        quote_number= ""
+        if result:
+            # Convert the string representation of the dictionary into an actual dictionary
+            result_dict = ast.literal_eval(result[0]) if result[0] else {}  # Safely evaluate the string to a dict
+            
+            quote_number = result_dict.get('QuoteNumber', '')
+
+
+        application = await self.get_application(application_uid)
+        provider_short_name = application["quotes"][0]["providerShortName"]
+        if provider_short_name != "FIRSTLink":
+            return
+
+        email_queue = EmailQueue()
+        broker_email = session_data.email
+
+        insured = application.get("insured", {})
+        name = insured.get("name")
+        contact = insured.get("contact", {})
+        email = contact.get("email")
+        agency_uid = application.get("agencyUid")
+
+        agency = self.db.query(Agency).filter_by(agency_uid=agency_uid).first()
+        if not agency:
+            logger.warning(f"No agency found with UID: {agency_uid}")
+            return
+
+        subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
+        body = generate_firstlink_email_body(
+            quote_number=quote_number,
+            insured_name=name,
+            agency_name=agency.name,
+            agent_email=session_data.email,
+            payment_link="https://www.firstecomplete.com/?entity=G04878",
+        )
+
+        if email:
+            email_queue.send_message(email, subject, body)
+        if broker_email:
+            email_queue.send_message(broker_email, subject, body)
+
+    async def generate_body(self,application_uid,phoenix_db,accepted_quote,agency,session_data,name,presigned_url,quote_number,payment_link):
+
+        subject = f"{agency.name} Requests Your Approval to Activate Your Loan"
+
+        body = None
+        status = self.get_application_status(application_uid,phoenix_db)
+
+        body = generate_firstlink_email_body(
+            insured_name=name,
+            agency_name=agency.name,
+            agent_email=session_data.email,
+            payment_link=payment_link,
+            finance_agreement_url=presigned_url
+        )
+
+        return subject,body
+
+
 
 def get_policy_by_lob(policies, lob_uid):
         
@@ -1240,3 +1428,5 @@ def download_file(url, save_path):
         with open(save_path, "wb") as f:
             for chunk in r.iter_content(chunk_size=8192):
                 f.write(chunk)
+                
+    

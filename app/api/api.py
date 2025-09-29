@@ -19,6 +19,9 @@ from .v1.routes import (
     notifications
 )
 
+from app.api.v1.routes.public_files import router as public_files_router
+
+
 from .v1.routes.admin import( 
     auth as admin_auth,
     session as admin_session, 
@@ -72,6 +75,7 @@ router_v1_public.include_router(payments.router, prefix="/payments", tags=["paym
 router_v1_public.include_router(files.router, prefix="/files", tags=["files"])
 router_v1_public.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
 router_v1_public.include_router(unsubscribe_mail.router, prefix="/unsubscribe", tags=["unsubscribe"])
+router_v1_public.include_router(public_files_router, prefix="/public-files", tags=["public-files"])
 
 # Admin Routes
 # =============================================================================

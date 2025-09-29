@@ -60,9 +60,6 @@ class AgencyService:
         if eoFile:
             approved = validate_file_content(eoFile.path)
 
-        if referral_code == "hello":
-            approved = True
-        
         body_data = {
             "name": agency.name,
             "addresses": {
