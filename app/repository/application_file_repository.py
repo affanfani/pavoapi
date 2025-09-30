@@ -40,7 +40,7 @@ class ApplicationFileRepository:
                 }
             )
 
-    def update_replace_file(self, file_id: int, file: UploadFile, type: str, name: str):
+    def update_replace_file(self, file_id: int, application_uid: str, file: UploadFile, type: str, name: str):
         """
         Replaces a file in the application.
 
@@ -66,7 +66,7 @@ class ApplicationFileRepository:
           
         response = self.api.make_request(
             "PATCH", 
-            f"/application-files/replace-file/{file_id}", 
+            f"/application-files/replace-file/{file_id}/applicationUid/{application_uid}", 
             body_data=payload,
             files = files
         )
