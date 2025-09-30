@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, UploadFile, Form, File
 from sqlalchemy.orm import Session
 from app.db.database import session_scope
 from types import SimpleNamespace
@@ -18,14 +18,27 @@ router = APIRouter()
 repository = ApplicationFileRepository(pavo_api=PavoAPI())
 service = ApplicationFileService(repository=repository)
 
-@router.patch("/{file_id}")
-async def update_file(
+@router.patch("/replace-file/{file_id}")
+async def replace_file(
     file_id: int,
-    request: AdminUpdateApplicationFileRequestDTO,
+    file: UploadFile = File(...), 
+    type: str = Form(...), 
+    name: str = Form(...),
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    response = service.update_application_file(file_id, request)
+    response = service.update_replace_file(file_id, file, type, name)
+    return response
+
+
+@router.put("/replace-file-pfa")
+async def replace_file_pfa(
+    name: str = Form(...),
+    newfile: UploadFile = File(...),
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    response = service.update_replace_file_pfa(name, newfile)
     return response
 
 
