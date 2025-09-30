@@ -18,27 +18,29 @@ router = APIRouter()
 repository = ApplicationFileRepository(pavo_api=PavoAPI())
 service = ApplicationFileService(repository=repository)
 
-@router.patch("/replace-file/{file_id}")
+@router.patch("/replace-file/{file_id}/applicationUid/{application_uid}")
 async def replace_file(
     file_id: int,
+    application_uid: str,
     file: UploadFile = File(...), 
     type: str = Form(...), 
     name: str = Form(...),
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    response = service.update_replace_file(file_id, file, type, name)
+    response = service.update_replace_file(file_id, application_uid, file, type, name)
     return response
 
 
-@router.put("/replace-file-pfa")
+@router.put("/replace-file-pfa/applicationUid/{application_uid}")
 async def replace_file_pfa(
+    application_uid: str,
     name: str = Form(...),
     newfile: UploadFile = File(...),
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    response = service.update_replace_file_pfa(name, newfile)
+    response = service.update_replace_file_pfa(application_uid, name, newfile)
     return response
 
 

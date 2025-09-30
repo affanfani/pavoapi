@@ -17,23 +17,23 @@ class ApplicationFileService:
         """
         self.repository = repository
     
-    def update_replace_file(self, file_id, file, type, name):
+    def update_replace_file(self, file_id, application_uid, file, type, name):
         
         logger.info(
             constants.LOGGER_INFO_UPDATE_APPLICATION_FILE_SERVICE,
             extra={"file_id": file_id}
         )
                
-        return self.repository.update_replace_file(file_id, file, type, name)
+        return self.repository.update_replace_file(file_id, application_uid, file, type, name)
     
-    def update_replace_file_pfa(self, name, newfile):
+    def update_replace_file_pfa(self, name, application_uid, newfile):
         
         logger.info(
             constants.LOGGER_INFO_UPDATE_APPLICATION_FILE_SERVICE,
             extra={"name": name}
         )
                
-        return self.repository.update_replace_file_pfa(name, newfile)
+        return self.repository.update_replace_file_pfa(name, application_uid, newfile)
     
     def delete_application_file(self, file_id):
         
