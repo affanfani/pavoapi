@@ -1,7 +1,4 @@
-import logging
-import traceback
-
-from fastapi import HTTPException
+from fastapi import HTTPException, UploadFile
 
 from app.core.log import logger
 from app.utils.pavo_api import PavoAPI
@@ -43,21 +40,57 @@ class ApplicationFileRepository:
                 }
             )
 
-    def update_application_file(self, file_id, requestData):
-        payload = requestData.dict(exclude_unset=True)
+    def update_replace_file(self, file_id: int, file: UploadFile, type: str, name: str):
+        """
+        Replaces a file in the application.
+
+        Args:
+            file_id (int): The ID of the file to replace.
+            file (UploadFile): The new file to upload.
+            type (str): The file type.
+            name (str): The name of the file.
+        """        
+        payload = {
+            "name": name,
+            "type": type            
+        }
         
         logger.info(
-            constants.LOGGER_INFO_UPDATE_APPLICATION_FILE,
-            extra={
-                "file_id": file_id,
-                "payload": payload
-            }
+            "Updating application file",
+            extra={"file_id": file_id, "payload": payload}
         )
-               
+        
+        files = {
+            "file": (file.filename, file.file, file.content_type)
+        }
+          
         response = self.api.make_request(
             "PATCH", 
-            f"/application-files/{file_id}", 
-            body_data=payload
+            f"/application-files/replace-file/{file_id}", 
+            body_data=payload,
+            files = files
+        )
+        
+        return self.__handle_response(response)
+    
+    def update_replace_file_pfa(self, name: str, newfile: UploadFile):   
+        logger.info(
+            constants.LOGGER_INFO_UPDATE_APPLICATION_FILE,
+            extra={"name": name}
+        )
+        
+        file_content = newfile.file.read() 
+        
+        files = {
+            "newfile": (newfile.filename, file_content, newfile.content_type)
+        }
+        data = {"name": name}
+          
+        response = self.api.make_request(
+            "PUT", 
+            f"/application-files/replace-file-pfa", 
+            data=data,
+            files=files
         )
         
         return self.__handle_response(response)

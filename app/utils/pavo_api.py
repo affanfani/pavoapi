@@ -20,6 +20,7 @@ class PavoAPI:
         method: str, 
         endpoint: str, 
         body_data: dict = None, 
+        files: dict = None, 
         ip_address: str = None, 
         extra_headers: dict = None,
         use_auth: bool = True
@@ -54,6 +55,14 @@ class PavoAPI:
         logger.info(f"Making {method} request to {url}")
         
         try:
+            if files:                
+                response = requests.request(method, url, headers=headers, data=body_data, files=files)
+                logger.info(f"Response status code: {response.status_code}")
+                if response.status_code >= 400:
+                    logger.error(f"Error response: {response.text}")
+                return response
+            
+            
             if method == "POST":
                 response = requests.post(url, headers=headers, json=body_data)
             elif method == "GET":
