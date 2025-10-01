@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.db.database import session_scope
 from types import SimpleNamespace
 
-from app.schemas.application_file import AdminUpdateApplicationFileRequestDTO
+from app.schemas.application_file import AdminReplaceFileRequestDTO, AdminUpdateApplicationFileRequestDTO
 from app.core.middleware.oauth import oauth_middleware
 
 from app.services.admin.application_file_service import ApplicationFileService
@@ -18,18 +18,28 @@ router = APIRouter()
 repository = ApplicationFileRepository(pavo_api=PavoAPI())
 service = ApplicationFileService(repository=repository)
 
-@router.patch("/replace-file/{file_id}/applicationUid/{application_uid}")
-async def replace_file(
-    file_id: int,
-    application_uid: str,
-    file: UploadFile = File(...), 
-    type: str = Form(...), 
-    name: str = Form(...),
+
+@router.post("/generate-presigned-replace")
+async def generate_presigned_replace(    
+    payload: AdminReplaceFileRequestDTO,
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
-    response = service.update_replace_file(file_id, application_uid, file, type, name)
+    response = service.generate_presigned_replace(payload)
     return response
+
+
+@router.post("/replace-file")
+async def replace_file(
+    file: UploadFile = File(...), 
+    payload: AdminReplaceFileRequestDTO = Depends(),
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    """
+    Replaces an existing file in S3.
+    """
+    return service.replace_and_update_file(file, payload)    
 
 
 @router.put("/replace-file-pfa/applicationUid/{application_uid}")

@@ -1,5 +1,4 @@
 from fastapi import HTTPException, UploadFile
-
 from app.core.log import logger
 from app.utils.pavo_api import PavoAPI
 from app.constants import constants
@@ -40,38 +39,40 @@ class ApplicationFileRepository:
                 }
             )
 
-    def update_replace_file(self, file_id: int, application_uid: str, file: UploadFile, type: str, name: str):
+    def update_replace_file(self, file_id: int, payload_data: dict):
         """
-        Replaces a file in the application.
+        Call the Phoenix API to update the file info in DB
 
         Args:
             file_id (int): The ID of the file to replace.
-            file (UploadFile): The new file to upload.
-            type (str): The file type.
-            name (str): The name of the file.
-        """        
-        payload = {
-            "name": name,
-            "type": type            
-        }
-        
+            payload_data (dicta): 
+        """ 
         logger.info(
             "Updating application file",
-            extra={"file_id": file_id, "payload": payload}
+            extra={
+                "file_id": file_id, 
+                "payload": payload_data
+            }
         )
+         
+        try:  
+            response = self.api.make_request(
+                "PATCH", 
+                f"/application-files/update-file/{file_id}", 
+                body_data=payload_data,
+            )
+            logger.info(
+                "Response from Phoenix API", 
+                extra={
+                    "response": response
+                }
+            )
+            
+            return self.__handle_response(response)
         
-        files = {
-            "file": (file.filename, file.file, file.content_type)
-        }
-          
-        response = self.api.make_request(
-            "PATCH", 
-            f"/application-files/replace-file/{file_id}/applicationUid/{application_uid}", 
-            body_data=payload,
-            files = files
-        )
-        
-        return self.__handle_response(response)
+        except Exception as e:
+            logger.error(f"Error in request to Phoenix API: {str(e)}")
+            raise
     
     def update_replace_file_pfa(self, name: str, newfile: UploadFile):   
         logger.info(
