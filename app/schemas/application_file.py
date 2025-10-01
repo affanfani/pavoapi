@@ -1,19 +1,35 @@
-from typing import Optional, List, Union
-from datetime import datetime
-from decimal import Decimal
-
-from pydantic import Field
+from typing import Optional
+from fastapi import Form
 from .base import BaseDTO
 
 # ========================================================
 # REQUEST SCHEMAS ADMIN
 # ========================================================
 class AdminReplaceFileRequestDTO(BaseDTO):
-    filename: str
-    content_type: str
+    file_id: Optional[int] = None 
     application_uid: str
-    file_category: Optional[str] = None  # "PFA", "SignedPFA", "Other"
-    file_id: Optional[str] = None        # ID del archivo en DB si aplica
+    filename: str
+    content_type: str    
+    file_category: str  # "PFA", "SignedPFA", "Other"
+    
+    
+    @classmethod
+    def as_form(
+        cls,
+        file_id: Optional[int] = Form(None),
+        application_uid: str = Form(...),
+        filename: str = Form(...),
+        content_type: str = Form(...),        
+        file_category: str = Form(...),
+        
+    ):
+        return cls(
+            file_id=file_id,
+            application_uid=application_uid,
+            filename=filename,
+            content_type=content_type,            
+            file_category=file_category
+        )
     
     
 class AdminUpdateApplicationFileRequestDTO(BaseDTO):

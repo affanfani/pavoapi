@@ -48,7 +48,13 @@ class ApplicationFileService:
         )
         return response
     
-    def replace_file(self, file: UploadFile, payload: AdminReplaceFileRequestDTO):
+    def replace_file(
+        self, 
+        file: UploadFile, 
+        application_uid: str,
+        file_category: str,
+        filename: str
+    ):
         """
         Upload the file to S3 in the correct location according to file_category
         """
@@ -57,10 +63,11 @@ class ApplicationFileService:
             now = datetime.now()
             year_month = now.strftime("%Y/%m")
 
-            if payload.file_category in ("PFA", "Signed PFA", "SIGNEDPFA"):
-                s3_key = f"{year_month}SIGNED_PFA/{payload.application_uid}/{filename}"
+            if file_category in ("PFA", "Signed PFA", "SIGNEDPFA"):
+                s3_key = f"{year_month}/SIGNED_PFA/{application_uid}/{filename}"
             else:
-                s3_key = f"{year_month}DOCUMENTS/{payload.application_uid}/{filename}"
+                #s3_key = f"{year_month}/DOCUMENTS/{application_uid}/{filename}"
+                s3_key = filename
 
             file_obj = BytesIO(file.file.read()) 
             s3.upload_fileobj(file_obj, BUCKET_NAME, s3_key)
@@ -86,22 +93,35 @@ class ApplicationFileService:
                
         return self.repository.update_replace_file(file_id, payload_data)
     
-    def replace_and_update_file(self, file: UploadFile, payload: AdminReplaceFileRequestDTO):
+    def replace_and_update_file(
+        self,
+        file: UploadFile,
+        file_id: str,
+        application_uid: str,
+        file_category: str,
+        filename: str,
+        content_type: str
+    ):
         """
         Replaces the file in S3 and updates the application file record in DB.
         """       
-        s3_result = self.replace_file(file, payload)
+        s3_result = self.replace_file(
+            file=file,
+            application_uid=application_uid,
+            file_category=file_category,
+            filename=filename
+        )
 
         if "error" in s3_result:           
             return {"error": s3_result["error"]}
         
         payload_data = {
             "name": s3_result["filename"],
-            "type": payload.file_category,
+            "type": file_category,
             "url": s3_result["s3_key"], 
         }
         
-        update_result = self.update_replace_file(payload.file_id, payload_data)
+        update_result = self.update_replace_file(file_id, payload_data)
 
         return update_result
     
