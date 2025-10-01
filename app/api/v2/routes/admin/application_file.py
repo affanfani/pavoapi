@@ -32,14 +32,20 @@ async def generate_presigned_replace(
 @router.post("/replace-file")
 async def replace_file(
     file: UploadFile = File(...), 
-    payload: AdminReplaceFileRequestDTO = Depends(),
-    db: Session = Depends(session_scope),
-    session_data: SimpleNamespace = Depends(oauth_middleware),
-):
-    """
-    Replaces an existing file in S3.
-    """
-    return service.replace_and_update_file(file, payload)    
+    file_id: str = Form(...),
+    application_uid: str = Form(...),
+    file_category: str = Form(...),
+    filename: str = Form(...),
+    content_type: str = Form(...),
+):    
+    return service.replace_and_update_file(
+        file=file,
+        file_id=file_id,
+        application_uid=application_uid,
+        file_category=file_category,
+        filename=filename,
+        content_type=content_type
+    )    
 
 
 @router.put("/replace-file-pfa/applicationUid/{application_uid}")
