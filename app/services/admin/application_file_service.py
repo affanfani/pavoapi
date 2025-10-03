@@ -1,6 +1,7 @@
 import os
 from io import BytesIO
 from datetime import datetime
+from urllib.parse import urlparse
 from fastapi import UploadFile
 from app.repository.application_file_repository import ApplicationFileRepository
 from app.schemas.application_file import AdminReplaceFileRequestDTO, AdminUpdateApplicationFileRequestDTO
@@ -21,32 +22,38 @@ class ApplicationFileService:
                 with the line of business data.
         """
         self.repository = repository
+            
+    
+    def get_s3_key_from_url(original_url_or_key: str) -> str:
+        if not original_url_or_key.startswith("http"):
+            return original_url_or_key
         
-    def generate_presigned_replace(self, payload: AdminReplaceFileRequestDTO):  
-        logger.info(
-            "Generate presigned replace",
-            extra={
-                "filename": payload.filename, 
-                "application_uid": payload.application_uid, 
-                "file_category": payload.file_category, 
-                "content_type": payload.content_type
+        parsed = urlparse(original_url_or_key)
+        return parsed.path.lstrip("/")
+
+    def replace_pfa_file(self, file: UploadFile, application_uid: str, original_url: str):
+        """
+        Replaces a PFA/Signed PFA file in S3 without touching the database.
+        """
+        try:            
+            s3_key = self.get_s3_key_from_url(original_url)
+            logger.info(f"Uploading PFA to S3 key: {s3_key}")
+            file.file.seek(0)
+            file_obj = BytesIO(file.file.read())
+            
+            s3.upload_fileobj(file_obj, BUCKET_NAME, s3_key)
+
+            logger.info(f"PFA file replaced in S3 at key: {s3_key}")
+
+            file_url = f"https://{BUCKET_NAME}.s3.amazonaws.com/{s3_key}"
+            return {
+                "message": "PFA file replaced successfully",
+                "url": file_url
             }
-        )
-        
-        response = generate_replace_presigned_url(
-            filename = payload.filename, 
-            application_uid = payload.application_uid, 
-            file_category = payload.file_category, 
-            content_type = payload.content_type
-        )
-        
-        logger.info(
-            "Respopnse generate_replace_presigned_url: ",
-            extra={
-                "response": response
-            }
-        )
-        return response
+
+        except Exception as e:
+            logger.error(f"Error replacing PFA file in S3: {e}")
+            return {"error": str(e)}
     
     def replace_file(
         self, 
@@ -61,13 +68,13 @@ class ApplicationFileService:
         try:
             filename = os.path.basename(file.filename)
             now = datetime.now()
-            year_month = now.strftime("%Y/%m")
+            year_month_day = now.strftime("%Y/%m/%d")
 
             if file_category in ("PFA", "Signed PFA", "SIGNEDPFA"):
-                s3_key = f"{year_month}/SIGNED_PFA/{application_uid}/{filename}"
+                s3_key = f"/SIGNED_PFA/{year_month_day}/{application_uid}/{filename}"
             else:
-                #s3_key = f"{year_month}/DOCUMENTS/{application_uid}/{filename}"
-                s3_key = filename
+                s3_key = f"DOCUMENTS/{year_month_day}/{application_uid}/{filename}"
+                #s3_key = filename
 
             file_obj = BytesIO(file.file.read()) 
             s3.upload_fileobj(file_obj, BUCKET_NAME, s3_key)
@@ -126,7 +133,6 @@ class ApplicationFileService:
         return update_result
     
     def delete_application_file(self, file_id):
-        
         logger.info(
             constants.LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE,
             extra={"file_id": file_id}
