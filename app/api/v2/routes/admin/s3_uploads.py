@@ -20,7 +20,7 @@ repository = ApplicationRepository(pavo_api=PavoAPI())
 service = ApplicationAdminService(repository=repository)
 
 @router.get("/{application_uid}")
-async def refrest_application_quote(
+async def get_s3_uploads_by_applicationuid(
     application_uid: str, 
 ):
     """
