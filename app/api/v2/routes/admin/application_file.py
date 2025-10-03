@@ -19,16 +19,6 @@ repository = ApplicationFileRepository(pavo_api=PavoAPI())
 service = ApplicationFileService(repository=repository)
 
 
-@router.post("/generate-presigned-replace")
-async def generate_presigned_replace(    
-    payload: AdminReplaceFileRequestDTO,
-    db: Session = Depends(session_scope),
-    session_data: SimpleNamespace = Depends(oauth_middleware),
-):
-    response = service.generate_presigned_replace(payload)
-    return response
-
-
 @router.post("/replace-file")
 async def replace_file(
     file: UploadFile = File(...), 
@@ -37,27 +27,19 @@ async def replace_file(
     file_category: str = Form(...),
     filename: str = Form(...),
     content_type: str = Form(...),
-):    
-    return service.replace_and_update_file(
-        file=file,
-        file_id=file_id,
-        application_uid=application_uid,
-        file_category=file_category,
-        filename=filename,
-        content_type=content_type
-    )    
-
-
-@router.put("/replace-file-pfa/applicationUid/{application_uid}")
-async def replace_file_pfa(
-    application_uid: str,
-    name: str = Form(...),
-    newfile: UploadFile = File(...),
-    db: Session = Depends(session_scope),
-    session_data: SimpleNamespace = Depends(oauth_middleware),
-):
-    response = service.update_replace_file_pfa(application_uid, name, newfile)
-    return response
+    original_url: str = Form(...),
+):  
+    if file_category in ("PFA", "Signed PFA", "SIGNED_PFA"):
+        return service.replace_pfa_file(file, application_uid, original_url)
+    else:
+        return service.replace_and_update_file(
+            file=file,
+            file_id=file_id,
+            application_uid=application_uid,
+            file_category=file_category,
+            filename=filename,
+            content_type=content_type,
+        )    
 
 
 @router.delete("/{file_id}")
