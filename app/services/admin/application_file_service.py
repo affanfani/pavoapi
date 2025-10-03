@@ -24,7 +24,7 @@ class ApplicationFileService:
         self.repository = repository
             
     
-    def get_s3_key_from_url(original_url_or_key: str) -> str:
+    def get_s3_key_from_url(self, original_url_or_key: str) -> str:
         if not original_url_or_key.startswith("http"):
             return original_url_or_key
         
@@ -37,13 +37,28 @@ class ApplicationFileService:
         """
         try:            
             s3_key = self.get_s3_key_from_url(original_url)
-            logger.info(f"Uploading PFA to S3 key: {s3_key}")
-            file.file.seek(0)
-            file_obj = BytesIO(file.file.read())
-            
-            s3.upload_fileobj(file_obj, BUCKET_NAME, s3_key)
+            # separate extension
+            replaced_key = s3_key.rsplit('.', 1)  
+            replaced_key = f"{replaced_key[0]}_replaced.{replaced_key[1]}"
+            s3.copy_object(Bucket=BUCKET_NAME, CopySource={'Bucket': BUCKET_NAME, 'Key': s3_key}, Key=replaced_key)
+            # delete the original temporary file before uploading the new one
+            s3.delete_object(Bucket=BUCKET_NAME, Key=s3_key) 
 
-            logger.info(f"PFA file replaced in S3 at key: {s3_key}")
+            logger.info(f"Uploading PFA to S3 key: {s3_key}")
+            
+            file.file.seek(0)
+            file_obj = BytesIO(file.file.read())            
+            s3.upload_fileobj(
+                file_obj, 
+                BUCKET_NAME, 
+                s3_key,
+                ExtraArgs={
+                    "ContentType": file.content_type,
+                    "CacheControl": "no-cache, no-store, must-revalidate"
+                }
+            )
+
+            logger.info(f"PFA file replaced in S3 at key: {s3_key}, original renamed to: {replaced_key}")
 
             file_url = f"https://{BUCKET_NAME}.s3.amazonaws.com/{s3_key}"
             return {
