@@ -7,8 +7,8 @@ from app.schemas.application import ApplicationDTORefreshQuote
 from app.core.middleware.oauth import oauth_middleware
 from app.core.log import logger
 
-from app.services.admin.application_service import ApplicationAdminService
-from app.repository.application_repository import ApplicationRepository
+from app.services.admin.s3_uploads_service import S3UploadsService
+from app.repository.s3_uploads_repository import S3UploadsRepository
 
 from app.utils.pavo_api import PavoAPI
 
@@ -16,8 +16,8 @@ from app.utils.pavo_api import PavoAPI
 
 router = APIRouter()
 
-repository = ApplicationRepository(pavo_api=PavoAPI())
-service = ApplicationAdminService(repository=repository)
+repository = S3UploadsRepository(pavo_api=PavoAPI())
+service = S3UploadsService(repository=repository)
 
 @router.get("/{application_uid}")
 async def get_s3_uploads_by_applicationuid(
