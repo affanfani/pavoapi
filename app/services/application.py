@@ -22,6 +22,8 @@ from app.models.agencies import Agency
 from app.templates.send_insured_link import email_body
 from app.services.auth import AuthService
 
+from fastapi import HTTPException
+
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
