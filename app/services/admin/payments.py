@@ -128,7 +128,7 @@ class PaymentService:
                     "created_at": payment_datetime,
                     "created_by": user_id,
                     "payment_method": payment_data.payment_method,
-                    "fees": 0.00,
+                    "fees": payment_data.payment_fee_amount,
                 },
             )
             self.db.commit()
@@ -204,6 +204,7 @@ class PaymentService:
                     payment_amount = :payment_amount,
                     payment_type = :payment_type,
                     payment_method = :payment_method,
+                    fees = :fees,
                     created_at = :payment_date,
                     updated_at = :payment_date,
                     updated_by = :updated_by,
@@ -225,7 +226,8 @@ class PaymentService:
                     "updated_by": user_id,
                     "endorsement_uid": endorsement_uid,
                     "quote_uid": current_quote_uid,
-                    "payment_status": payment_data.payment_status
+                    "payment_status": payment_data.payment_status,
+                    "fees": payment_data.payment_fee_amount,
                 },
             )
             self.db.commit()
