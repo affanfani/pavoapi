@@ -171,6 +171,7 @@ class PaymentResponseDTO(BaseDTO):
 # admin paymentDTO
 class AdminPaymentDTO(BaseDTO):
     payment_amount: float = Field(..., alias="amount")
+    payment_fee_amount: float = Field(0.0, alias="fee_amount")
     payment_type: str = Field(..., alias="type")
     payment_date: datetime = Field(..., alias="date")
     payment_status: Optional[str] = Field(None, alias="paymentStatus")
