@@ -20,6 +20,7 @@ class PavoAPI:
         method: str, 
         endpoint: str, 
         body_data: dict = None, 
+        files: dict = None, 
         ip_address: str = None, 
         extra_headers: dict = None,
         use_auth: bool = True
