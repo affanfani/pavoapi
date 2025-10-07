@@ -81,6 +81,7 @@ class ApplicationRequestDTO(BaseDTO):
     confirmation_date: Optional[datetime] = None
     policies: list[PolicyDTO]
     custom_guid: Optional[str] = Field(default=None, alias="customGuid")
+    firstlink_provider: Optional[bool] = None
 
 
 class PolicyEndorsementDTO(BaseDTO):
