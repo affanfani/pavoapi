@@ -29,8 +29,6 @@ async def get_s3_uploads_by_applicationuid(
     It requires the application_uid.
     The session data is used to validate the user's roles.
     """
-
-
     response =  service.get_s3_uploads_by_applicationuid(
         application_uid=application_uid
     )

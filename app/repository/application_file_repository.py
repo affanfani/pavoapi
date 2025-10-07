@@ -74,7 +74,26 @@ class ApplicationFileRepository:
             logger.error(f"Error in request to Phoenix API: {str(e)}")
             raise
     
-    def update_replace_file_pfa(self, name: str, newfile: UploadFile):   
+    def update_replace_file_pfa(self, name: str, newfile: UploadFile):
+        """
+        Updates and replaces a PFA (Signed PFA) file through the API.
+
+        This method sends a PUT request to the API endpoint `/application-files/replace-file-pfa`
+        to replace an existing PFA file with a new uploaded file. It reads the file content,
+        prepares the multipart/form-data payload, and handles the API response.
+
+        Args:
+            name (str):
+                The name of the existing PFA file to be replaced.
+            newfile (UploadFile):
+                The new file object to replace the existing PFA file. Should include
+                filename, content type, and file content.
+
+        Returns:
+            dict or Any:
+                The parsed response returned by the API after handling the PUT request.
+                Typically includes a success message or status information about the update.
+        """
         logger.info(
             constants.LOGGER_INFO_UPDATE_APPLICATION_FILE,
             extra={"name": name}
@@ -97,7 +116,23 @@ class ApplicationFileRepository:
         return self.__handle_response(response)
     
     def delete_application_file(self, file_id):
-        
+        """
+        Sends a DELETE request to remove an application file record from the API.
+
+        This method communicates with the external API to delete a specific 
+        application file by its ID. It logs the operation for traceability and 
+        delegates the HTTP request to the internal API client.
+
+        Args:
+            file_id (int):
+                The unique identifier of the application file to be deleted.
+
+        Returns:
+            dict or Any:
+                The parsed response returned by the API after handling the DELETE request.
+                This typically includes a success message or status information.
+        """
+
         logger.info(
             constants.LOGGER_INFO_DELETE_APPLICATION_FILE,
             extra={"file_id": file_id}
