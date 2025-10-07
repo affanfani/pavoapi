@@ -1,5 +1,5 @@
 import requests, os, json, fitz, ast
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from PIL import Image
 from decimal import Decimal
