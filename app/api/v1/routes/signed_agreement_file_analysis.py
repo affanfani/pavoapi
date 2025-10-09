@@ -22,7 +22,7 @@ async def upload_file(
 ):
     service = SignedAgreementFileAnalysisService(db)
     try:
-        file_uuid = service.upload_file(application_id, file)
+        file_uuid = await service.upload_file(application_id, file)
         
         return {
             "uuid": file_uuid, 

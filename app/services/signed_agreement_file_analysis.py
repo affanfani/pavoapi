@@ -19,7 +19,7 @@ class SignedAgreementFileAnalysisService:
     def __init__(self, db: Session):
         self.db = db
         self.api = PavoAPI()
-        self.repo = SignedAgreementFileAnalysisRepository(self.api)
+        self.repo = SignedAgreementFileAnalysisRepository(self.db, self.api)
 
         
     async def upload_file(self, application_id: str, file) -> str:
