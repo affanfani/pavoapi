@@ -8,6 +8,7 @@ from app.core.log import logger
 from fastapi import File, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from botocore.exceptions import ClientError
+from app.constants import constants
 
 load_dotenv()
 
@@ -16,7 +17,7 @@ s3 = boto3.client('s3', region_name=os.environ.get("AWS_REGION", "us-east-1"))
 
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH", "/tmp/")
-TEMP_BUCKET_NAME = "pavo-textract-test"
+
 
 logger.info(f"BUCKET_NAME: {BUCKET_NAME}")
 logger.info(f"LOCAL_FILE_PATH: {LOCAL_FILE_PATH}")
@@ -162,15 +163,15 @@ async def upload_to_temp_bucket(file_uuid: str, file: UploadFile = File(...)):
     try:
         s3.upload_fileobj(
             Fileobj=file_obj,
-            Bucket=TEMP_BUCKET_NAME,
+            Bucket=constants.TEMP_BUCKET_NAME,
             Key=put_key
         )
-        logger.info(f"Successfully uploaded {put_key} to {TEMP_BUCKET_NAME}")
+        logger.info(f"Successfully uploaded {put_key} to {constants.TEMP_BUCKET_NAME}")
     except Exception as e:
         logger.error(f"Error uploading file to S3: {str(e)}")
         raise
 
     return {
-        "message": f"Successfully uploaded {file_name} to {TEMP_BUCKET_NAME}.",
+        "message": f"Successfully uploaded {file_name} to {constants.TEMP_BUCKET_NAME}.",
         "fileName": f"{put_key}"
     }
