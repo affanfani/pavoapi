@@ -187,10 +187,10 @@ async def generate_replace_presigned_url(
         logger.error(f"Error generating presigned URL: {e}")
         return None        
 
-async def upload_to_temp_bucket(file: UploadFile = File(...)):
+async def upload_to_temp_bucket(file_uuid: str, file: UploadFile = File(...)):
     """
     Upload a file to the S3 temporary bucket at the path:
-    YYYY/MM/DD/<file_name>.<ext>
+    YYYY/MM/DD/uuid/<file_name>.<ext>
     """
     file_name = file.filename
     contents = await file.read()
@@ -209,7 +209,7 @@ async def upload_to_temp_bucket(file: UploadFile = File(...)):
     # Create route in UTC format
     utc_now = datetime.now(timezone.utc)
     date_path = utc_now.strftime("%Y/%m/%d")
-    put_key = f"{date_path}/{final_name}"
+    put_key = f"{date_path}/{file_uuid}/{final_name}"
 
     # Upload to S3
     file_obj = BytesIO(contents)

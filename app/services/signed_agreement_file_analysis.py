@@ -22,24 +22,24 @@ class SignedAgreementFileAnalysisService:
         self.repo = SignedAgreementFileAnalysisRepository(self.db, self.api)
 
         
-    async def upload_file(self, application_id: str, file) -> str:
+    async def upload_file(self, application_uid: str, file) -> str:
         logger.info(
            "Service: upload_file",
-           extra={"application_id": application_id}
+           extra={"application_id": application_uid}
         )
-        
-        upload_result = await upload_to_temp_bucket(file)
-        s3_key = upload_result["fileName"]
-        
         file_uuid = str(uuid.uuid4())
+        
+        upload_result = await upload_to_temp_bucket(file_uuid, file)
+        s3_key = upload_result["fileName"]
+                
         # Save record to DB
-        self.repo.create(file_uuid, s3_key, application_id)
+        self.repo.create(file_uuid, s3_key, application_uid)
 
         # Send message to SQS
         message = {
             "uuid": file_uuid,
             "s3_key": s3_key,
-            "application_id": application_id
+            "application_uid": application_uid
         }
         try:
             sqs_client.send_message(

@@ -42,11 +42,11 @@ class SignedAgreementFileAnalysisRepository:
                 }
             )
 
-    def create(self, uuid: str, s3_key: str, application_id: str) -> SignedAgreementFileAnalysis:
+    def create(self, uuid: str, s3_key: str, application_uid: str) -> SignedAgreementFileAnalysis:
         record = SignedAgreementFileAnalysis(
             uuid=uuid,
             s3_key=s3_key,
-            application_id=application_id,
+            application_uid=application_uid,
             status=AnalysisStatus.PENDING
         )
         
