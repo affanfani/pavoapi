@@ -7,7 +7,8 @@ from app.constants import constants
 
 
 class SignedAgreementFileAnalysisRepository:
-    def __init__(self, pavo_api: PavoAPI):
+    def __init__(self, db, pavo_api: PavoAPI):
+        self.db = db
         self.api = pavo_api
 
     def __handle_response(self, response):
@@ -53,13 +54,11 @@ class SignedAgreementFileAnalysisRepository:
         self.db.commit()
         self.db.refresh(record)
         
-        return self.__handle_response(record)
+        return record
 
     def get_by_uuid(self, uuid: str) -> Optional[SignedAgreementFileAnalysis]:
-        response =  self.db.query(SignedAgreementFileAnalysis).filter_by(uuid=uuid).first()
+        return self.db.query(SignedAgreementFileAnalysis).filter_by(uuid=uuid).first()
         
-        return self.__handle_response(response)
-
     def update_status(self, uuid: str, status: AnalysisStatus, result: dict = None) -> SignedAgreementFileAnalysis:
         record = self.get_by_uuid(uuid)
         
@@ -71,4 +70,4 @@ class SignedAgreementFileAnalysisRepository:
         self.db.commit()
         self.db.refresh(record)
         
-        return self.__handle_response(record)
+        return record
