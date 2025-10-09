@@ -1,6 +1,6 @@
 import os
 from types import SimpleNamespace
-from fastapi import APIRouter, UploadFile, Depends, File, HTTPException
+from fastapi import APIRouter, UploadFile, Depends, File, Form, HTTPException
 from sqlalchemy.orm import Session
 from app.services.signed_agreement_file_analysis import SignedAgreementFileAnalysisService
 
@@ -15,14 +15,14 @@ router = APIRouter()
 
 @router.post("/files/upload")
 async def upload_file(
-    application_id: str, 
+    application_uid: str = Form(...),
     file: UploadFile = File(...),
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware)
 ):
     service = SignedAgreementFileAnalysisService(db)
     try:
-        file_uuid = await service.upload_file(application_id, file)
+        file_uuid = await service.upload_file(application_uid, file)
         
         return {
             "uuid": file_uuid, 

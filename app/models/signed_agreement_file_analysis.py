@@ -19,7 +19,15 @@ class SignedAgreementFileAnalysis(Base):
     sqs_message_id = Column(String(100), nullable=True)
     textract_quote_id = Column(String(50), nullable=True)
     matched_quote_uid = Column(String(36), nullable=True)
-    status = Column(Enum(AnalysisStatus), default=AnalysisStatus.PENDING)
+    status = Column(
+        Enum(
+            AnalysisStatus,
+            name="analysisstatus",
+            values_callable=lambda obj: [e.value for e in obj]
+        ), 
+        default=AnalysisStatus.PENDING,
+        nullable=False
+    )
     result = Column(JSON, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
