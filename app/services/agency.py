@@ -10,7 +10,7 @@ from app.utils.signatures import ESignature
 from app.utils.email import EmailQueue
 from app.utils.slack import Slack
 from app.utils.pdf_form_filler import PDFFormFiller
-from app.utils.aws import generate_presigned_url, get_from_s3
+from app.utils.aws import generate_presigned_url, get_from_s3, download_from_s3_with_tracking
 from app.services.file import FileService
 from app.utils.validate_file import validate_file_content
 from app.utils.roles import (ADMIN, AGENCY_ADMIN, AGENCY_MEMBER)
@@ -294,7 +294,12 @@ class AgencyService:
             raise HTTPException(status_code=404, detail="Signature file not found")
         
         # get signature file from S3 to merge onto pdf
-        signature_image = await get_from_s3(signature_file)
+        # Use tracking-aware download to support both organized and legacy S3 paths
+        signature_local_path = await download_from_s3_with_tracking(signature_file)
+
+        # Return FileResponse similar to get_from_s3
+        from fastapi.responses import FileResponse
+        signature_image = FileResponse(signature_local_path, media_type="image/png")
         if signature_image.status_code != 200:
             raise HTTPException(status_code=404, detail="Signature image not found")
         
