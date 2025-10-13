@@ -9,9 +9,9 @@ class FileService:
     def __init__(self):
         self = self
 
-    async def upload_file(self, file: UploadFile, entity_type: str = None, entity_id: str = None, file_type: str = None):
+    async def upload_file(self, file: UploadFile):
         
-        response_upload = await upload_to_s3(file, entity_type, entity_id, file_type)
+        response_upload = await upload_to_s3(file)
 
         return response_upload
     

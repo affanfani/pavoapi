@@ -1,5 +1,5 @@
 import requests, os, json, fitz, ast
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from PIL import Image
 from decimal import Decimal
@@ -22,12 +22,10 @@ from app.models.agencies import Agency
 from app.templates.send_insured_link import email_body
 from app.services.auth import AuthService
 
-from fastapi import HTTPException
-
 from app.utils.exceptions import PassthroughException, InternalException
 from app.utils.pavo_api import PavoAPI
 from app.utils.slack import Slack
-from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3, download_from_s3_with_tracking
+from app.utils.aws import download_from_s3, upload_file, generate_presigned_url, upload_to_s3
 from app.repository.application_repository import ApplicationRepository
 from app.templates.send_attachments import generate_firstlink_email_body
 
@@ -49,10 +47,10 @@ class ApplicationService:
         Generate an S3 key for storing a finance agreement file.
 
         This function creates a unique S3 key based on the application UID and quote UID.
-        Now includes date-based organization for better S3 structure.
+        It can generate keys in two formats: old and new.
 
         old format: 'FinanceAgreement_{quote_uid}_signed.pdf'
-        new format: 'YYYY/MM/SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf'
+        new format: 'SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf'
 
         Args:
             quote_uid (str): The unique identifier for the quote.
@@ -64,7 +62,7 @@ class ApplicationService:
 
         Examples:
             >>> generate_s3_key("ABC123", "APP789")
-            '2024/01/SIGNED_PFA/APP789/FinanceAgreement_ABC123_signed.pdf'
+            'SIGNED_PFA/APP789/FinanceAgreement_ABC123_signed.pdf'
 
             >>> generate_s3_key("XYZ789", use_old_format=True)
             'FinanceAgreement_XYZ789_signed.pdf'
@@ -74,12 +72,7 @@ class ApplicationService:
         else:
             if not application_uid:
                 raise ValueError("application_uid is required for the new format")
-            
-            from datetime import datetime, timezone
-            now = datetime.now(timezone.utc)
-            date_prefix = f"{now.year}/{now.month:02d}/"
-            
-            return f"{date_prefix}SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf"
+            return f"SIGNED_PFA/{application_uid}/FinanceAgreement_{quote_uid}_signed.pdf"
     # ==============================================================================
     # Create an application
     # ==============================================================================
@@ -473,8 +466,8 @@ class ApplicationService:
         url = "/applications/files"
 
         try:
-            upload_response = await upload_to_s3(file, entity_type="application", entity_id=application_uid, file_type="document")
-            file_key = upload_response.get("s3_key", upload_response["fileName"])  # Use s3_key if available, fallback to fileName
+            upload_response = await upload_to_s3(file)
+            file_key = upload_response["fileName"]
             file_url = await generate_presigned_url(file_key)
         except Exception as e:
             logger.error(f"Failed to upload file to S3 or generate presigned URL: {str(e)}")
@@ -544,15 +537,11 @@ class ApplicationService:
             PassthroughException: If the request fails or returns non-200 status
         """
         url = f"/applications/{application_uid}/files/{file_id}/presigned-url"
-        logger.info(f"Getting presigned URL for file {file_id} in application {application_uid}")
 
         response = self.api.make_request("GET", url)
-        logger.info(f"Phoenix response status: {response.status_code}")
 
         if response.status_code == 200:
-            data = response.json()
-            logger.info(f"Phoenix presigned URL response: {data}")
-            return data
+            return response.json()
         else:
             logger.error(f"Failed to get presigned URL. Status code: {response.status_code}, Response: {response.text}")
             try:
@@ -659,22 +648,8 @@ class ApplicationService:
         broker_signature_file_name = broker_signature.signature_file
         insured_signature_file_name = insured_signature.signature_file
 
-        # Use enhanced download that checks Phoenix for tracked paths
-        try:
-            broker_file_path = await download_from_s3_with_tracking(broker_signature_file_name)
-            insured_file_path = await download_from_s3_with_tracking(insured_signature_file_name)
-        except Exception as e:
-            logger.error(f"Failed to download signatures: {e}")
-            # Try fallback without tracking as last resort
-            try:
-                broker_file_path = download_from_s3(broker_signature_file_name)
-                insured_file_path = download_from_s3(insured_signature_file_name)
-            except Exception as fallback_error:
-                logger.error(f"Fallback download also failed: {fallback_error}")
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"Signature files not found. Please re-upload signatures."
-                )
+        broker_file_path = download_from_s3(broker_signature_file_name)
+        insured_file_path = download_from_s3(insured_signature_file_name)
 
         today = datetime.today()
         day = today.day
@@ -748,42 +723,6 @@ class ApplicationService:
 
         # upload merged file to S3 bucket
         upload_file(merged_pdf_path, s3_key)
-        
-        # Optional S3 upload tracking in Phoenix
-        if os.environ.get("ENABLE_PHOENIX_FILE_REGISTRATION", "false").lower() == "true":
-            try:
-                from app.services.file_registration import get_file_registration_service
-                reg_service = get_file_registration_service()
-                reg_service.register_signed_pfa(
-                    filename=s3_key.split('/')[-1],
-                    s3_path=s3_key,
-                    application_id=application_uid,
-                    quote_id=quote_uid,
-                    broker_signature_id=broker_signature.id if broker_signature else None,
-                    insured_signature_id=insured_signature.id if insured_signature else None
-                )
-            except Exception as e:
-                # Log but don't fail the operation
-                logger.debug(f"S3 tracking skipped: {str(e)}")
-        
-        # Store S3 path for future reference
-        # Update accepted_quote to mark PFA as signed and store metadata
-        try:
-            accepted_quote.pfa_signed = True
-            accepted_quote.updated_at = datetime.now(timezone.utc)
-            
-            # If broker signature has meta_data field, update it with S3 path
-            if broker_signature:
-                if not broker_signature.meta_data:
-                    broker_signature.meta_data = {}
-                broker_signature.meta_data['signed_pfa_s3_key'] = s3_key
-                broker_signature.updated_at = datetime.now(timezone.utc)
-            
-            self.db.commit()
-            logger.info(f"Stored S3 key in signature metadata: {s3_key}")
-        except Exception as e:
-            logger.error(f"Failed to update database with S3 key: {e}")
-            self.db.rollback()
 
         # remove local files
         os.remove(pfa_file_path)
