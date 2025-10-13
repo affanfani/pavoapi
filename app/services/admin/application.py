@@ -821,7 +821,14 @@ class ApplicationService:
     async def upload_file(self, application_id, file):
         url = "/applications/files"
 
-        # Get application_uid first for organized uploads
+        try:
+            upload_response = await upload_to_s3(file)
+            file_url = await generate_presigned_url(upload_response["fileName"])
+        except Exception:
+            print("Failed to upload file to S3")
+            raise InternalException()
+
+
         uid_query = '''
         SELECT application_uid 
         FROM applications
@@ -835,19 +842,10 @@ class ApplicationService:
 
         application_uid = result.application_uid
 
-        try:
-            upload_response = await upload_to_s3(file, entity_type="application", entity_id=application_uid, file_type="document")
-            file_key = upload_response.get("s3_key", upload_response["fileName"])  # Use s3_key if available, fallback to fileName
-            file_url = await generate_presigned_url(file_key)
-        except Exception:
-            print("Failed to upload file to S3")
-            raise InternalException()
-
         body = {
             "application_uid": application_uid,
             "name": file.filename,
             "type": "Signed PFA",
-            "file_key": file_key,
             "url": file_url,
         }
 
