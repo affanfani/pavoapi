@@ -24,19 +24,21 @@ service = ApplicationFileService(repository=repository)
 @router.post("/replace-file")
 async def replace_file(
     file: UploadFile = File(...), 
-    file_id: Optional[int] = Form(None),
+    file_id: Optional[str] = Form(None),
     application_uid: str = Form(...),
     file_category: str = Form(...),
     filename: str = Form(...),
     content_type: str = Form(...),
     original_url: str = Form(...),
 ):      
+    file_id_int = int(file_id) if file_id and file_id.isdigit() else None
+    
     if isinstance(file_category, str) and file_category in (constants.TYPE_PFA_FILE, constants.TYPE_SIGNED_PFA_FILE, constants.TYPE_SIGNED_PFA_2_FILE):
         return service.replace_pfa_file(file, application_uid, original_url)
     else:        
         return service.replace_and_update_file(
             file=file,
-            file_id=file_id,
+            file_id=file_id_int,
             application_uid=application_uid,
             file_category=file_category,
             filename=filename,
