@@ -296,12 +296,7 @@ class AgencyService:
         # get signature file from S3 to merge onto pdf
         # Use tracking-aware download to support both organized and legacy S3 paths
         signature_local_path = await download_from_s3_with_tracking(signature_file)
-
-        # Return FileResponse similar to get_from_s3
-        from fastapi.responses import FileResponse
-        signature_image = FileResponse(signature_local_path, media_type="image/png")
-        if signature_image.status_code != 200:
-            raise HTTPException(status_code=404, detail="Signature image not found")
+        # signature_local_path is the local file path that PDF filler needs
         
         input_pdf_url = os.environ.get("UTILITIES_SIGNNOW_AGENCYFILE")
         output_pdf_path = f'/tmp/{agency_uid}_new_agency.pdf'
@@ -330,7 +325,7 @@ class AgencyService:
             "Check Box20": "1",
         }
         image_data = {
-            "Text19": signature_image
+            "Text19": signature_local_path
         }
 
         print(f"PDF Form Inputs: {pdf_form_inputs}")

@@ -275,42 +275,64 @@ async def generate_presigned_url(object_name, expiration=604800): # 7 days
     return None
 
 async def _get_presigned_url_from_phoenix(object_name, expiration=604800):
-    """Get presigned URL from Phoenix API"""
+    """
+    Get presigned URL from Phoenix API.
+    Checks both s3_uploads and application_files tables.
+    """
     try:
         from app.utils.pavo_api import PavoAPI
-        
+
         pavo_api = PavoAPI()
-        
+
         # Extract filename from path (handle both full paths and filenames)
         filename_only = object_name.split('/')[-1]
-        
-        # First try to get the file path using filename only
+
+        # First check s3_uploads table (for signatures, signed PFAs)
         response = pavo_api.make_request(
             method='GET',
-            endpoint=f'/files/path/{filename_only}'  # Use filename only, not full path
+            endpoint=f'/files/find/{filename_only}'
         )
-        
+
+        s3_path = None
         if response.status_code == 200:
             data = response.json()
             s3_path = data.get('s3_path')
-            
             if s3_path:
-                # Generate presigned URL with the known path
-                try:
-                    url = s3.generate_presigned_url(
-                        'get_object',
-                        Params={'Bucket': BUCKET_NAME, 'Key': s3_path},
-                        ExpiresIn=expiration
-                    )
-                    return url
-                except Exception as e:
-                    logger.error(f"Error generating presigned URL from Phoenix path: {str(e)}")
+                logger.info(f"Found in s3_uploads table: {s3_path}")
+
+        # If not found in s3_uploads, check application_files table
+        if not s3_path:
+            response = pavo_api.make_request(
+                method='GET',
+                endpoint=f'/files/path/{filename_only}'
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                s3_path = data.get('s3_path')
+                if s3_path:
+                    logger.info(f"Found in application_files table: {s3_path}")
+            else:
+                logger.warning(f"Phoenix API returned {response.status_code} for file {filename_only}")
+
+        # Generate presigned URL if we found the path
+        if s3_path:
+            try:
+                url = s3.generate_presigned_url(
+                    'get_object',
+                    Params={'Bucket': BUCKET_NAME, 'Key': s3_path},
+                    ExpiresIn=expiration
+                )
+                logger.info(f"Generated presigned URL for {s3_path}")
+                return url
+            except Exception as e:
+                logger.error(f"Error generating presigned URL from Phoenix path: {str(e)}")
         else:
-            logger.warning(f"Phoenix API returned {response.status_code} for file {filename_only}")
-    
+            logger.debug(f"File {filename_only} not found in either Phoenix table")
+
     except Exception as e:
         logger.error(f"Error calling Phoenix API for file {object_name}: {str(e)}")
-    
+
     return None
 
 async def _generate_presigned_url_legacy(object_name, expiration=604800):
