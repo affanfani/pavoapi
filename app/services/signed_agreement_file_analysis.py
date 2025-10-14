@@ -63,5 +63,5 @@ class SignedAgreementFileAnalysisService:
         record = self.repo.get_by_uuid(uuid)
         if not record:
             return None
-        return {"status": record.status.value, "result": record.result}
+        return {"status": record.status, "result": record.result}
     

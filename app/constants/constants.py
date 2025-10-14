@@ -7,4 +7,4 @@ LOGGER_INFO_GENERATE_NEW_CUOTE = "Generating new quote"
 LOGGER_INFO_UPDATE_APPLICATION_SERVICE = "Service: Update application"
 
 TEMP_BUCKET_NAME = "pavo-textract-test"
-SQS_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/318108814388/pavo-textract-sqs-test"
+SQS_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/318108814388/dev-signed-agreement-processing"
