@@ -62,10 +62,6 @@ class ApplicationAdminService:
         """
         Generates a structured dictionary representing the body data for an application request,
         suitable for submission to an external API.
-
-        Generates a structured dictionary representing the body data for an application request,
-        suitable for submission to an external API.
-
         Args:
             application (ApplicationRequestDTO): The application data transfer object containing 
                 all relevant information about the insured, policies, and agency.
@@ -120,10 +116,10 @@ class ApplicationAdminService:
 
         if application_uid is not None:
             body_data["uid"] = application_uid
-        
+
         if application.is_endorsement is not None:
             body_data["isEndorsement"] = application.is_endorsement
-        
+
         # Add confirmationDate if present
         if application.confirmation_date:
             body_data["confirmationDate"] = application.confirmation_date.isoformat()
@@ -135,7 +131,6 @@ class ApplicationAdminService:
             month = (total_months - 1) % 12 + 1
             expiration_date = effective_date.replace(year=year, month=month)
             policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
-            
             policy_data = {
                 "carrier": [],
                 "intermediaries": [],
