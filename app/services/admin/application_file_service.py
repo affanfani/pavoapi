@@ -222,7 +222,7 @@ class ApplicationFileService:
     def replace_and_update_file(
         self,
         file: UploadFile,
-        file_id: str,
+        file_id: int,
         application_uid: str,
         file_category: str,
         filename: str,

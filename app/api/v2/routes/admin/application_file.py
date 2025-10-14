@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, UploadFile, Form, File
 from sqlalchemy.orm import Session
 from app.db.database import session_scope
@@ -23,16 +24,16 @@ service = ApplicationFileService(repository=repository)
 @router.post("/replace-file")
 async def replace_file(
     file: UploadFile = File(...), 
-    file_id: str = Form(...),
+    file_id: Optional[str] = Form(None),
     application_uid: str = Form(...),
     file_category: str = Form(...),
     filename: str = Form(...),
     content_type: str = Form(...),
     original_url: str = Form(...),
-):  
-    if file_category in (constants.TYPE_PFA_FILE, constants.TYPE_SIGNED_PFA_FILE, constants.TYPE_SIGNED_PFA_2_FILE):
+):      
+    if isinstance(file_category, str) and file_category in (constants.TYPE_PFA_FILE, constants.TYPE_SIGNED_PFA_FILE, constants.TYPE_SIGNED_PFA_2_FILE):
         return service.replace_pfa_file(file, application_uid, original_url)
-    else:
+    else:        
         return service.replace_and_update_file(
             file=file,
             file_id=file_id,
