@@ -24,7 +24,7 @@ service = ApplicationFileService(repository=repository)
 @router.post("/replace-file")
 async def replace_file(
     file: UploadFile = File(...), 
-    file_id: Optional[str] = Form(None),
+    file_id: Optional[int] = Form(None),
     application_uid: str = Form(...),
     file_category: str = Form(...),
     filename: str = Form(...),
