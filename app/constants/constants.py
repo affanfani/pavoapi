@@ -8,3 +8,7 @@ LOGGER_INFO_UPDATE_APPLICATION_SERVICE = "Service: Update application"
 
 TEMP_BUCKET_NAME = "pavo-textract-test"
 SQS_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/318108814388/dev-signed-agreement-processing"
+
+# File upload validation
+MAX_UPLOAD_FILE_SIZE_MB = 50
+ALLOWED_MIME_TYPES = ["application/pdf"]
