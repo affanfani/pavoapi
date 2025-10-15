@@ -18,6 +18,7 @@ from app.core.log import logger
 
 sqs_client = boto3.client("sqs", region_name="us-east-1")
 logger.info("SQS client initialized")
+logger.info(f"PFA Analysis Temp Bucket: {constants.TEMP_BUCKET_NAME}")
 
 
 class SignedAgreementFileAnalysisService:
