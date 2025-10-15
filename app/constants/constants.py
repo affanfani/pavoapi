@@ -14,3 +14,9 @@ LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE = "Service: Delete application file"
 
 LOGGER_INFO_GENERATE_NEW_CUOTE = "Generating new quote"
 LOGGER_INFO_UPDATE_APPLICATION_SERVICE = "Service: Update application"
+
+TEMP_BUCKET_NAME = "pavo-textract-test"
+
+# File upload validation
+MAX_UPLOAD_FILE_SIZE_MB = 50
+ALLOWED_MIME_TYPES = ["application/pdf"]
