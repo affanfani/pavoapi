@@ -20,7 +20,23 @@ async def upload_file(
     file: UploadFile = File(...),
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware)
-):
+):  
+    """
+    Uploads a file for the specified application and provider, and queues it for analysis.
+
+    Args:
+        provider (str): The name of the provider (e.g., insurance company, service provider).
+        application_uid (str): The unique identifier of the application to which the file is linked.
+        file (UploadFile): The file to be uploaded for processing and analysis.
+        db (Session): The database session used to interact with the database.
+        session_data (SimpleNamespace): User session data for authentication and authorization.
+
+    Returns:
+        dict: A dictionary containing the `uuid` of the uploaded file and a success message.
+
+    Raises:
+        HTTPException: If an error occurs during file upload or processing, a 500 status code is returned with the error message.
+    """
     service = SignedAgreementFileAnalysisService(db)
     try:
         file_uuid = await service.upload_file(application_uid, provider, file)
@@ -40,6 +56,20 @@ def get_file_status(
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware)
 ):
+    """
+    Retrieves the status of a file using its unique identifier (UUID).
+
+    Args:
+        uuid (str): The unique identifier of the file whose status is being queried.
+        db (Session): The database session used to interact with the database.
+        session_data (SimpleNamespace): User session data for authentication and authorization.
+
+    Returns:
+        dict: The status of the file, containing details about its analysis process.
+
+    Raises:
+        HTTPException: If the file with the given UUID is not found, a 404 status code is returned with an error message.
+    """
     service = SignedAgreementFileAnalysisService(db)
     status = service.get_status(uuid)
     if not status:
