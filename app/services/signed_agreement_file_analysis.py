@@ -25,7 +25,7 @@ class SignedAgreementFileAnalysisService:
         self.db = db
         self.api = PavoAPI()
         self.repo = SignedAgreementFileAnalysisRepository(self.db, self.api)
-        self.sqs_queue_url = os.getenv("SQS_QUEUE_URL")
+        self.sqs_queue_url = os.getenv("PFA_UPLOAD_SQS_QUEUE_URL")
 
     async def upload_file(self, application_uid: str, provider: str, file) -> str:
         """
