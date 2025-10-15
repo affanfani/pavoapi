@@ -22,10 +22,13 @@ class SignedAgreementFileAnalysisService:
         self.repo = SignedAgreementFileAnalysisRepository(self.db, self.api)
 
         
-    async def upload_file(self, application_uid: str, file) -> str:
+    async def upload_file(self, application_uid: str, provider:str, file) -> str:
         logger.info(
            "Service: upload_file",
-           extra={"application_id": application_uid}
+           extra={
+               "application_id": application_uid,
+               "provider": provider
+            }
         )
         file_uuid = str(uuid.uuid4())
         
@@ -40,10 +43,12 @@ class SignedAgreementFileAnalysisService:
             "uuid": file_uuid,
             "s3_key": s3_key,
             "application_uid": application_uid,
+            "provider": provider,
             "s3_bucket": constants.TEMP_BUCKET_NAME
         }
+                
         try:
-            sqs_client.send_message(
+            response = sqs_client.send_message(
                 QueueUrl= constants.SQS_QUEUE_URL,
                 MessageBody=json.dumps(message)
             )
@@ -52,7 +57,10 @@ class SignedAgreementFileAnalysisService:
             logger.error(f"Error sending SQS message: {str(e)}")
             raise
 
-        return file_uuid
+        return {
+            "file_uuid": file_uuid, 
+            "response": response
+        }
 
     def get_status(self, uuid: str):
         logger.info(
