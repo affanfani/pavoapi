@@ -15,6 +15,7 @@ router = APIRouter()
 
 @router.post("/files/upload")
 async def upload_file(
+    provider: str = Form(...),
     application_uid: str = Form(...),
     file: UploadFile = File(...),
     db: Session = Depends(session_scope),
@@ -22,7 +23,7 @@ async def upload_file(
 ):
     service = SignedAgreementFileAnalysisService(db)
     try:
-        file_uuid = await service.upload_file(application_uid, file)
+        file_uuid = await service.upload_file(application_uid, provider, file)
         
         return {
             "uuid": file_uuid, 
