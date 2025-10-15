@@ -1,6 +1,7 @@
-import fitz 
-from docx import Document  
-from app.utils.exceptions import InternalException
+import fitz
+from docx import Document
+from fastapi import UploadFile
+from app.utils.exceptions import InternalException, BadRequestException
 import os
 
 def extract_text_from_pdf(pdf_path: str) -> str:
@@ -52,3 +53,38 @@ def validate_file_content(file_path: str) -> bool:
     except Exception as e:
         print(f"An error occurred: {e}")
         raise InternalException(detail=str(e))
+
+async def validate_upload_file(file: UploadFile, max_size_mb: int, allowed_mime_types: list) -> None:
+    """
+    Validates an uploaded file for MIME type and size constraints.
+
+    Args:
+        file: The uploaded file to validate
+        max_size_mb: Maximum allowed file size in megabytes
+        allowed_mime_types: List of allowed MIME types
+
+    Raises:
+        BadRequestException: If file validation fails
+    """
+    # Validate MIME type
+    if file.content_type not in allowed_mime_types:
+        allowed_types_str = ", ".join(allowed_mime_types)
+        raise BadRequestException(
+            detail=f"Invalid file type. Only {allowed_types_str} files are allowed. Received: {file.content_type}"
+        )
+
+    # Validate file size
+    max_size_bytes = max_size_mb * 1024 * 1024  # Convert MB to bytes
+
+    # Read file content to check size
+    file_content = await file.read()
+    file_size = len(file_content)
+
+    if file_size > max_size_bytes:
+        file_size_mb = file_size / (1024 * 1024)
+        raise BadRequestException(
+            detail=f"File size ({file_size_mb:.2f} MB) exceeds the maximum allowed size of {max_size_mb} MB"
+        )
+
+    # Reset file position to beginning so it can be read again for upload
+    await file.seek(0)

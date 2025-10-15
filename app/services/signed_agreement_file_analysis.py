@@ -8,6 +8,7 @@ from app.repository.signed_agreement_file_analysis_repository import SignedAgree
 from app.models.signed_agreement_file_analysis import AnalysisStatus
 from app.utils.pavo_api import PavoAPI
 from app.utils.aws import upload_to_temp_bucket
+from app.utils.validate_file import validate_upload_file
 from app.constants import constants
 from app.core.log import logger
 
@@ -30,6 +31,14 @@ class SignedAgreementFileAnalysisService:
                "provider": provider
             }
         )
+
+        # Validate file type and size
+        await validate_upload_file(
+            file,
+            constants.MAX_UPLOAD_FILE_SIZE_MB,
+            constants.ALLOWED_MIME_TYPES
+        )
+
         file_uuid = str(uuid.uuid4())
         
         upload_result = await upload_to_temp_bucket(file_uuid, file)
