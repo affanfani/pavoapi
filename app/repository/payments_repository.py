@@ -73,6 +73,13 @@ class PaymentsRepository:
             response = self.api.make_request("GET", f"/payments/{application_uid}")
             
             if response.status_code == 200:
+                data = response.json()
+                
+                payments = data.get("payments")
+                if payments is None:
+                    logger.warning(f"No payments data for application {application_uid}")
+                    data["payments"] = {}
+                    
                 # Obtener endorsements del backend local
                 application_service = ApplicationService(self.db)
                 endorsements = application_service.get_endorsements_by_application_id(application_uid)
