@@ -32,6 +32,7 @@ from app.templates.send_attachments import generate_firstlink_email_body
 from app.core.log import logger
 from app.constants import constants
 from app.utils.email import EmailQueue
+import json
 
 
 class ApplicationService:
@@ -98,7 +99,7 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
-            
+            logger.info(f"LINAAA  DATA: {json.dumps(data, indent=2)}")
             slack_util = Slack()
             slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
             slack_util.send_message(slack_message, "#portal-new-applications")
