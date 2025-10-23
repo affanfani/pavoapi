@@ -24,6 +24,21 @@ class S3UploadsService:
             
     
     def get_s3_uploads_by_applicationuid(self, application_uid: str) -> str:
+        """
+        Retrieves all S3 uploads associated with a specific application.
+
+        This method logs the action and then delegates the retrieval to the repository layer,
+        which fetches all files uploaded to S3 for the given application UID.
+
+        Args:
+            application_uid (str):
+                The unique identifier of the application whose S3 uploads are being queried.
+
+        Returns:
+            str:
+                A serialized or structured representation of the files uploaded to S3 for the
+                specified application. The exact format depends on the repository implementation.
+        """
         logger.info(
             constants.LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE,
             extra={"application_uid": application_uid}

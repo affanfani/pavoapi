@@ -10,6 +10,7 @@ from app.services.admin.application_file_service import ApplicationFileService
 from app.repository.application_file_repository import ApplicationFileRepository
 
 from app.utils.pavo_api import PavoAPI
+from app.constants import constants
 
 
 router = APIRouter()
@@ -29,7 +30,7 @@ async def replace_file(
     content_type: str = Form(...),
     original_url: str = Form(...),
 ):  
-    if file_category in ("PFA", "Signed PFA", "SIGNED_PFA"):
+    if file_category in (constants.TYPE_PFA_FILE, constants.TYPE_SIGNED_PFA_FILE, constants.TYPE_SIGNED_PFA_2_FILE):
         return service.replace_pfa_file(file, application_uid, original_url)
     else:
         return service.replace_and_update_file(
