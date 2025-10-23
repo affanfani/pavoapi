@@ -1,5 +1,7 @@
 from app.repository.application_file_repository import ApplicationFileRepository
-from app.schemas.application import ApplicationDTORefreshQuote
+from app.schemas.application_file import AdminUpdateApplicationFileRequestDTO
+from app.core.log import logger
+from app.constants import constants
 
 
 class ApplicationFileService:
@@ -15,4 +17,20 @@ class ApplicationFileService:
         """
         self.repository = repository
     
+    def update_application_file(self, file_id, requestData: AdminUpdateApplicationFileRequestDTO):
+        
+        logger.info(
+            constants.LOGGER_INFO_UPDATE_APPLICATION_FILE_SERVICE,
+            extra={"file_id": file_id}
+        )
+               
+        return self.repository.update_application_file(file_id, requestData)
     
+    def delete_application_file(self, file_id):
+        
+        logger.info(
+            constants.LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE,
+            extra={"file_id": file_id}
+        )
+               
+        return self.repository.delete_application_file(file_id)

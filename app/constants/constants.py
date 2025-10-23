@@ -5,3 +5,7 @@ NO_ROLE = "NOT_USER"
 
 LOGGER_INFO_GENERATE_NEW_CUOTE = "Generating new quote"
 LOGGER_INFO_UPDATE_APPLICATION_SERVICE = "Service: Update application"
+LOGGER_INFO_UPDATE_APPLICATION_FILE = "Updating application file"
+LOGGER_INFO_DELETE_APPLICATION_FILE = "Deleting application file"
+LOGGER_INFO_UPDATE_APPLICATION_FILE_SERVICE = "Service: Update application file"
+LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE = "Service: Delete application file"
