@@ -1,5 +1,6 @@
 import boto3
 import os
+from datetime import datetime
 from dotenv import load_dotenv
 from io import BytesIO
 from ksuid import KsuidMs
@@ -7,6 +8,7 @@ from app.core.log import logger
 from fastapi import File, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from botocore.exceptions import ClientError
+from urllib.parse import unquote
 
 load_dotenv()
 
@@ -130,3 +132,56 @@ def check_file_exists(bucket_name, object_name):
         else:
             logger.error(f"Error checking file existence: {str(e)}")
             raise
+        
+async def generate_replace_presigned_url(
+    filename: str, 
+    application_uid: str,
+    file_category: str,   # "PFA", "SignedPFA", "Other"
+    content_type: str,
+    expiration: int = 604800
+):
+    """
+    Generate a presigned URL to share an S3 object.
+    
+    Rules:
+      - PFA or SignedPFA → SIGNED/{applicationUid}/{object_name}
+      - Others → DOCUMENTS/{applicationUid}/{object_name}
+    """
+    logger.info(f"Generating presigned URL for object: {filename}, type: {file_category}, appUid: {application_uid}")
+
+    if not (BUCKET_NAME and filename and application_uid):
+        logger.error(f"Missing params. bucket={BUCKET_NAME}, object={filename}, appUid={application_uid}")
+        return None
+
+    try:        
+        safe_filename  = os.path.basename(unquote(filename))
+        now = datetime.now()
+        year_month = now.strftime("%Y/%m")
+
+        if file_category in ("PFA", "Signed PFA", "SIGNEDPFA"):
+            s3_key = f"{year_month}SIGNED_PFA/{application_uid}/{safe_filename }"
+        else:
+            s3_key = f"{year_month}DOCUMENTS/{application_uid}/{safe_filename }"
+
+        # verify existence in bucket
+        if file_category in ("PFA", "Signed PFA", "SIGNEDPFA"):
+            if not check_file_exists(BUCKET_NAME, s3_key):
+                logger.warning(f"PFA file not found in bucket: {s3_key}")
+                return None
+
+        # generate presigned URL with forced filename
+        presigned = s3.generate_replace_presigned_url(
+            "put_object",
+            Params={
+                "Bucket": BUCKET_NAME,
+                "Key": s3_key,
+                "ContentType": content_type,
+            },
+            ExpiresIn=expiration,
+        )
+        logger.info(f"Generated presigned URL for {s3_key}")
+        return {"url": presigned, "key": s3_key}
+
+    except Exception as e:
+        logger.error(f"Error generating presigned URL: {e}")
+        return None        
