@@ -13,6 +13,8 @@ class Signature(Base):
     email = Column(String(128), nullable=True)
     application_uid = Column(String(35), nullable=True)
     signature_file = Column(String(128), nullable=True)
+    full_name = Column(String(128), nullable=True)
+    job_title = Column(String(128), nullable=True)
     meta_data = Column(JSON, nullable=True) 
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
