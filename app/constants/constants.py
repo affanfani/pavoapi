@@ -13,3 +13,6 @@ LOGGER_INFO_UPDATE_APPLICATION_FILE = "Updating application file"
 LOGGER_INFO_DELETE_APPLICATION_FILE = "Deleting application file"
 LOGGER_INFO_UPDATE_APPLICATION_FILE_SERVICE = "Service: Update application file"
 LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE = "Service: Delete application file"
+
+TEMP_BUCKET_NAME = "pavo-textract-test"
+SQS_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/318108814388/pavo-textract-sqs-test"

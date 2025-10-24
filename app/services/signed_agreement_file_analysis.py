@@ -8,10 +8,10 @@ from app.repository.signed_agreement_file_analysis_repository import SignedAgree
 from app.models.signed_agreement_file_analysis import AnalysisStatus
 from app.utils.pavo_api import PavoAPI
 from app.utils.aws import upload_to_temp_bucket
+from app.constants import constants
 from app.core.log import logger
 
 
-SQS_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/123456789/pavo-textract-sqs-test"
 sqs_client = boto3.client("sqs", region_name="us-east-1")
 
 
@@ -39,11 +39,12 @@ class SignedAgreementFileAnalysisService:
         message = {
             "uuid": file_uuid,
             "s3_key": s3_key,
-            "application_uid": application_uid
+            "application_uid": application_uid,
+            "s3_bucket": constants.TEMP_BUCKET_NAME
         }
         try:
             sqs_client.send_message(
-                QueueUrl=SQS_QUEUE_URL,
+                QueueUrl= constants.SQS_QUEUE_URL,
                 MessageBody=json.dumps(message)
             )
             logger.info(f"SQS message sent successfully for {file_uuid}")
