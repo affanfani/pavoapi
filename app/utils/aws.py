@@ -1,6 +1,6 @@
 import boto3
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from dotenv import load_dotenv
 from io import BytesIO
 from ksuid import KsuidMs
@@ -17,6 +17,7 @@ s3 = boto3.client('s3', region_name=os.environ.get("AWS_REGION", "us-east-1"))
 
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH", "/tmp/")
+TEMP_BUCKET_NAME = "pavo-textract-test"
 
 logger.info(f"BUCKET_NAME: {BUCKET_NAME}")
 logger.info(f"LOCAL_FILE_PATH: {LOCAL_FILE_PATH}")
@@ -185,3 +186,45 @@ async def generate_replace_presigned_url(
     except Exception as e:
         logger.error(f"Error generating presigned URL: {e}")
         return None        
+
+async def upload_to_temp_bucket(file: UploadFile = File(...)):
+    """
+    Upload a file to the S3 temporary bucket at the path:
+    YYYY/MM/DD/<file_name>.<ext>
+    """
+    file_name = file.filename
+    contents = await file.read()
+
+    # Extract base name and extension
+    extension = file_name.split('.')[-1]
+    base_name = '.'.join(file_name.split('.')[:-1])
+    file_key = KsuidMs()
+
+    # Rename file if signature
+    if base_name.startswith("signature"):
+        final_name = f"{base_name}_{file_key}.{extension}"
+    else:
+        final_name = f"{base_name}.{extension}"
+
+    # Create route in UTC format
+    utc_now = datetime.now(timezone.utc)
+    date_path = utc_now.strftime("%Y/%m/%d")
+    put_key = f"{date_path}/{final_name}"
+
+    # Upload to S3
+    file_obj = BytesIO(contents)
+    try:
+        s3.upload_fileobj(
+            Fileobj=file_obj,
+            Bucket=TEMP_BUCKET_NAME,
+            Key=put_key
+        )
+        logger.info(f"Successfully uploaded {put_key} to {TEMP_BUCKET_NAME}")
+    except Exception as e:
+        logger.error(f"Error uploading file to S3: {str(e)}")
+        raise
+
+    return {
+        "message": f"Successfully uploaded {file_name} to {TEMP_BUCKET_NAME}.",
+        "fileName": f"{put_key}"
+    }

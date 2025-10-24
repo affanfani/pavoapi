@@ -15,6 +15,7 @@ class SignedAgreementFileAnalysis(Base):
     uuid = Column(String(36), primary_key=True, index=True)
     s3_key = Column(String(512), nullable=False)
     application_id = Column(Integer, nullable=True)
+    application_uid = Column(Integer, nullable=True)
     sqs_message_id = Column(String(100), nullable=True)
     textract_quote_id = Column(String(50), nullable=True)
     matched_quote_uid = Column(String(36), nullable=True)

@@ -1,15 +1,17 @@
 import uuid, json, boto3
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
-from app.utils.pavo_api import PavoAPI
+from fastapi import File, UploadFile
+from io import BytesIO
+from ksuid import KsuidMs
 from app.repository.signed_agreement_file_analysis_repository import SignedAgreementFileAnalysisRepository
 from app.models.signed_agreement_file_analysis import AnalysisStatus
+from app.utils.pavo_api import PavoAPI
+from app.utils.aws import upload_to_temp_bucket
 from app.core.log import logger
 
 
-TEMP_BUCKET = "pavo-textract-test"
 SQS_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/123456789/pavo-textract-sqs-test"
-
-s3_client = boto3.client("s3", region_name="us-east-1")
 sqs_client = boto3.client("sqs", region_name="us-east-1")
 
 
@@ -19,23 +21,35 @@ class SignedAgreementFileAnalysisService:
         self.api = PavoAPI()
         self.repo = SignedAgreementFileAnalysisRepository(self.api)
 
-    def upload_file(self, application_id: str, file) -> str:
+        
+    async def upload_file(self, application_id: str, file) -> str:
         logger.info(
            "Service: upload_file",
            extra={"application_id": application_id}
         )
+        
+        upload_result = await upload_to_temp_bucket(file)
+        s3_key = upload_result["fileName"]
+        
         file_uuid = str(uuid.uuid4())
-        s3_key = f"temp/{file_uuid}/{file.filename}"
-
-        # Save in DB
+        # Save record to DB
         self.repo.create(file_uuid, s3_key, application_id)
 
-        # Upload to S3
-        s3_client.upload_fileobj(file.file, TEMP_BUCKET, s3_key)
-
         # Send message to SQS
-        message = {"uuid": file_uuid, "s3_key": s3_key, "application_id": application_id}
-        sqs_client.send_message(QueueUrl=SQS_QUEUE_URL, MessageBody=json.dumps(message))
+        message = {
+            "uuid": file_uuid,
+            "s3_key": s3_key,
+            "application_id": application_id
+        }
+        try:
+            sqs_client.send_message(
+                QueueUrl=SQS_QUEUE_URL,
+                MessageBody=json.dumps(message)
+            )
+            logger.info(f"SQS message sent successfully for {file_uuid}")
+        except Exception as e:
+            logger.error(f"Error sending SQS message: {str(e)}")
+            raise
 
         return file_uuid
 

@@ -1,7 +1,6 @@
 import os
 from types import SimpleNamespace
-import boto3, uuid, json
-from fastapi import APIRouter, UploadFile, Depends, HTTPException
+from fastapi import APIRouter, UploadFile, Depends, File, HTTPException
 from sqlalchemy.orm import Session
 from app.services.signed_agreement_file_analysis import SignedAgreementFileAnalysisService
 
@@ -13,23 +12,22 @@ from app.utils.aws import upload_file
 
 router = APIRouter()
 
-TEMP_BUCKET = "pavo-textract-test"
-SQS_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/123456789/pavo-textract-sqs-test"
-
-s3_client = boto3.client("s3", region_name="us-east-1")
-sqs_client = boto3.client("sqs", region_name="us-east-1")
 
 @router.post("/files/upload")
 async def upload_file(
     application_id: str, 
-    file: UploadFile, 
+    file: UploadFile = File(...),
     db: Session = Depends(session_scope),
     session_data: SimpleNamespace = Depends(oauth_middleware)
 ):
     service = SignedAgreementFileAnalysisService(db)
     try:
         file_uuid = service.upload_file(application_id, file)
-        return {"uuid": file_uuid, "message": "File uploaded and queued for analysis"}
+        
+        return {
+            "uuid": file_uuid, 
+            "message": "File uploaded and queued for analysis"
+        }
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
