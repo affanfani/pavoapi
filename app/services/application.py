@@ -99,9 +99,27 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
-            logger.info(f"LINAAA  DATA: {json.dumps(data, indent=2)}")
+            details_parts = []
+            
+            for policy in data.get("policies", []):
+                lob_name = policy.get("lobName", "N/A")
+                carrier_name = (
+                    policy.get("carrier", [{}])[0].get("name", "N/A")
+                    if policy.get("carrier") else "N/A"
+                )                
+                intermediary_name = (
+                    policy.get("intermediaries", [{}])[0].get("name", "N/A")
+                    if policy.get("intermediaries") else "N/A"
+                )    
+                details_parts.append(f"LOB ({lob_name}) - Carrier ({carrier_name}) - GA ({intermediary_name})")
+            
+            details_str = " - ".join(details_parts)
+            
             slack_util = Slack()
-            slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
+            slack_message = (
+                f"New Application Created: {application.insured.name} ({application.agency_uid}) - " 
+                f"{details_str}"
+            )    
             slack_util.send_message(slack_message, "#portal-new-applications")
             
             return self.create_application_response(application, data["uid"], data["quotes"])
