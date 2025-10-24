@@ -32,6 +32,7 @@ from app.templates.send_attachments import generate_firstlink_email_body
 from app.core.log import logger
 from app.constants import constants
 from app.utils.email import EmailQueue
+import json
 
 
 class ApplicationService:
@@ -98,9 +99,27 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
+            details_parts = []
+            
+            for policy in data.get("policies", []):
+                lob_name = policy.get("lobName", "N/A")
+                carrier_name = (
+                    policy.get("carrier", [{}])[0].get("name", "N/A")
+                    if policy.get("carrier") else "N/A"
+                )                
+                intermediary_name = (
+                    policy.get("intermediaries", [{}])[0].get("name", "N/A")
+                    if policy.get("intermediaries") else "N/A"
+                )    
+                details_parts.append(f"LOB ({lob_name}) - Carrier ({carrier_name}) - GA ({intermediary_name})")
+            
+            details_str = " - ".join(details_parts)
             
             slack_util = Slack()
-            slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
+            slack_message = (
+                f"New Application Created: {application.insured.name} ({application.agency_uid}) - " 
+                f"{details_str}"
+            )    
             slack_util.send_message(slack_message, "#portal-new-applications")
             
             return self.create_application_response(application, data["uid"], data["quotes"])
