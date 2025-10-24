@@ -16,7 +16,8 @@ from .v1.routes import (
     line_of_business,
     unsubscribe_mail,
     endorsements,
-    notifications
+    notifications,
+    signed_agreement_file_analysis
 )
 
 from app.api.v1.routes.public_files import router as public_files_router
@@ -77,6 +78,7 @@ router_v1_public.include_router(files.router, prefix="/files", tags=["files"])
 router_v1_public.include_router(signatures.router, prefix="/signatures", tags=["signatures"])
 router_v1_public.include_router(unsubscribe_mail.router, prefix="/unsubscribe", tags=["unsubscribe"])
 router_v1_public.include_router(public_files_router, prefix="/public-files", tags=["public-files"])
+router_v1_public.include_router(signed_agreement_file_analysis.router, prefix="/signed-agreement-file-analysis", tags=["signed-agreement-file-analysis"])
 
 # Admin Routes
 # =============================================================================
