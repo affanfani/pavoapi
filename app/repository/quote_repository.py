@@ -41,6 +41,6 @@ class QuoteRepository:
             Exception: If the API request fails or returns an error response.
         """
 
-        response = self.api.make_request("PUT", f"/quote/{quote_uid}", body)
+        response = self.api.make_request("PUT", f"/quotes/admin/{quote_uid}", body)
 
         return self.__handle_request_response(response)

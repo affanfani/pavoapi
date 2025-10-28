@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 
 
-class QuoteDTO(BaseModel):
+class UpdateQuoteDTO(BaseModel):
     quote_id: Optional[str] = None
     apr: Optional[Decimal] = None
     amount_financed: Optional[Decimal] = None
