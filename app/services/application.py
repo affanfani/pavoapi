@@ -1421,13 +1421,40 @@ class ApplicationService:
         body = None
         status = self.get_application_status(application_uid,phoenix_db)
 
-        body = generate_firstlink_email_body(
-            insured_name=name,
-            agency_name=agency.name,
-            agent_email=session_data.email,
-            payment_link=payment_link,
-            finance_agreement_url=presigned_url
-        )
+        if accepted_quote.get("providerShortName") == "FIRSTLink":
+
+            if status in ["activated", "latePayment", "intentToCancel"]:
+                # Update the subject and made a new email having the different content
+                account_number = accepted_quote.get('accountNumber', '')
+                account_number_block = f"<p><strong>Account Number:</strong> {account_number}</p>" if account_number else ""
+                subject = "Insurance payment reminder"
+                body = firstinsure_email_body.format(
+                    account_number_block= account_number_block,
+                    insured_name=name,
+                    agency_name=agency.name,
+                    agent_email=session_data.email,
+                    finance_agreement_url=presigned_url
+                )                    
+            else:
+                # preparing email body with all required variables and the updated pament_link
+                payment_link= "https://www.firstecomplete.com/?entity=G04878"  
+                body = generate_firstlink_email_body(
+                    quote_number=quote_number,
+                    insured_name=name,
+                    agency_name=agency.name,
+                    agent_email=session_data.email,
+                    payment_link=payment_link,
+                    finance_agreement_url=presigned_url
+                )
+        else:
+            # preparing email body with all required variables
+            body = generate_firstlink_email_body(
+                insured_name=name,
+                agency_name=agency.name,
+                agent_email=session_data.email,
+                payment_link=payment_link,
+                finance_agreement_url=presigned_url
+            )
 
         return subject,body
 
