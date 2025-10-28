@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from app.core.middleware.oauth import oauth_middleware
 from app.db.database import session_scope_phoenix
 
-from app.schemas.quote import QuoteDTO
+from app.schemas.quote import UpdateQuoteDTO
 from app.repository.quote_repository import QuoteRepository
 from app.services.admin.quote_service import QuoteService
 from app.core.log import logger
@@ -19,24 +19,24 @@ service = QuoteService(repository=repository)
 @router.put("/{quote_uid}")
 async def update_quote(
     quote_uid: str,
-    request: QuoteDTO,
+    request: UpdateQuoteDTO,
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     """
-    Update an existing policy.
-    This endpoint allows updating the details of a policy identified by its unique ID.
+    Update an existing quote.
+    This endpoint allows updating the details of a quote identified by its unique ID.
     Args:
-        quote_uid (str): The unique identifier of the policy to be updated.
-        request (PolicyDTO): The data transfer object containing the updated policy information.
+        quote_uid (str): The unique identifier of the quote to be updated.
+        request (UpdateQuoteDTO): The data transfer object containing the updated quote information.
         db (Session): The database session dependency.
         session_data (SimpleNamespace): The session data obtained from the OAuth middleware.
     Returns:
-        dict: The updated policy information.
+        dict: The updated quote information.
     Raises:
-        HTTPException: If the user does not have the required roles or if the policy update fails.
+        HTTPException: If the user does not have the required roles or if the quote update fails.
     """
     logger.info(
-            "Updating policy",
+            "Updating quote",
             extra={"quote_uid": quote_uid}
         )
 
