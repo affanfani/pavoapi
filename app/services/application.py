@@ -32,6 +32,7 @@ from app.templates.send_attachments import generate_firstlink_email_body
 from app.core.log import logger
 from app.constants import constants
 from app.utils.email import EmailQueue
+import json
 
 
 class ApplicationService:
@@ -98,9 +99,27 @@ class ApplicationService:
 
         if response.status_code == 200:
             data = response.json()
+            details_parts = []
+            
+            for policy in data.get("policies", []):
+                lob_name = policy.get("lobName", "N/A")
+                carrier_name = (
+                    policy.get("carrier", [{}])[0].get("name", "N/A")
+                    if policy.get("carrier") else "N/A"
+                )                
+                intermediary_name = (
+                    policy.get("intermediaries", [{}])[0].get("name", "N/A")
+                    if policy.get("intermediaries") else "N/A"
+                )    
+                details_parts.append(f"LOB ({lob_name}) - Carrier ({carrier_name}) - GA ({intermediary_name})")
+            
+            details_str = " - ".join(details_parts)
             
             slack_util = Slack()
-            slack_message = f"New Application Created: {application.insured.name} ({application.agency_uid})"
+            slack_message = (
+                f"New Application Created: {application.insured.name} ({application.agency_uid}) - " 
+                f"{details_str}"
+            )    
             slack_util.send_message(slack_message, "#portal-new-applications")
             
             return self.create_application_response(application, data["uid"], data["quotes"])
@@ -1402,13 +1421,40 @@ class ApplicationService:
         body = None
         status = self.get_application_status(application_uid,phoenix_db)
 
-        body = generate_firstlink_email_body(
-            insured_name=name,
-            agency_name=agency.name,
-            agent_email=session_data.email,
-            payment_link=payment_link,
-            finance_agreement_url=presigned_url
-        )
+        if accepted_quote.get("providerShortName") == "FIRSTLink":
+
+            if status in ["activated", "latePayment", "intentToCancel"]:
+                # Update the subject and made a new email having the different content
+                account_number = accepted_quote.get('accountNumber', '')
+                account_number_block = f"<p><strong>Account Number:</strong> {account_number}</p>" if account_number else ""
+                subject = "Insurance payment reminder"
+                body = firstinsure_email_body.format(
+                    account_number_block= account_number_block,
+                    insured_name=name,
+                    agency_name=agency.name,
+                    agent_email=session_data.email,
+                    finance_agreement_url=presigned_url
+                )                    
+            else:
+                # preparing email body with all required variables and the updated pament_link
+                payment_link= "https://www.firstecomplete.com/?entity=G04878"  
+                body = generate_firstlink_email_body(
+                    quote_number=quote_number,
+                    insured_name=name,
+                    agency_name=agency.name,
+                    agent_email=session_data.email,
+                    payment_link=payment_link,
+                    finance_agreement_url=presigned_url
+                )
+        else:
+            # preparing email body with all required variables
+            body = generate_firstlink_email_body(
+                insured_name=name,
+                agency_name=agency.name,
+                agent_email=session_data.email,
+                payment_link=payment_link,
+                finance_agreement_url=presigned_url
+            )
 
         return subject,body
 

@@ -199,7 +199,7 @@ class PaymentService:
         print(f"User IP: {userIp}")
         
         # Make the POST request
-        response = self.api.make_request("POST", url, body_data, userIp)
+        response = self.api.make_request("POST", url, body_data, ip_address=userIp)
 
         if response.status_code == 200:
             accepted_quote = db.query(AcceptedQuote).filter(

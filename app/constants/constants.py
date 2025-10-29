@@ -1,7 +1,28 @@
+import os
+
 ROLE_ADMIN = "ADMIN"
 ROLE_AGENCY_ADMIN = "AGENCY_ADMIN"
 ROLE_AGENCY_MEMBER = "AGENCY_MEMBER"
 NO_ROLE = "NOT_USER"
 
+TYPE_PFA_FILE = "PFA"
+TYPE_SIGNED_PFA_FILE = "Signed PFA"
+TYPE_SIGNED_PFA_2_FILE = "SIGNED_PFA"
+
+LOGGER_INFO_UPDATE_APPLICATION_FILE = "Updating application file"
+LOGGER_INFO_DELETE_APPLICATION_FILE = "Deleting application file"
+LOGGER_INFO_UPDATE_APPLICATION_FILE_SERVICE = "Service: Update application file"
+LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE = "Service: Delete application file"
+
 LOGGER_INFO_GENERATE_NEW_CUOTE = "Generating new quote"
 LOGGER_INFO_UPDATE_APPLICATION_SERVICE = "Service: Update application"
+
+# S3 bucket for temporary storage of PFA  files pending analysis
+# Production should override this via PFA_ANALYSIS_TEMP_STORAGE_BUCKET environment variable
+TEMP_BUCKET_NAME = os.environ.get(
+    "PFA_ANALYSIS_TEMP_STORAGE_BUCKET", "dev-signed-agreements-temp-storage"
+)
+
+# File upload validation
+MAX_UPLOAD_FILE_SIZE_MB = 50
+ALLOWED_MIME_TYPES = ["application/pdf"]

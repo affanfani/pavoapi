@@ -1,5 +1,6 @@
 import boto3
 import os
+from datetime import datetime, timezone
 from dotenv import load_dotenv
 from io import BytesIO
 from ksuid import KsuidMs
@@ -7,6 +8,8 @@ from app.core.log import logger
 from fastapi import File, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from botocore.exceptions import ClientError
+from app.constants import constants
+from urllib.parse import unquote
 
 load_dotenv()
 
@@ -15,6 +18,7 @@ s3 = boto3.client('s3', region_name=os.environ.get("AWS_REGION", "us-east-1"))
 
 BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH", "/tmp/")
+
 
 logger.info(f"BUCKET_NAME: {BUCKET_NAME}")
 logger.info(f"LOCAL_FILE_PATH: {LOCAL_FILE_PATH}")
@@ -130,3 +134,98 @@ def check_file_exists(bucket_name, object_name):
         else:
             logger.error(f"Error checking file existence: {str(e)}")
             raise
+
+async def upload_to_temp_bucket(file_uuid: str, file: UploadFile = File(...)):
+    """
+    Upload a file to the S3 temporary bucket at the path:
+    YYYY/MM/DD/uuid/<file_name>.<ext>
+    """
+    file_name = file.filename
+    contents = await file.read()
+
+    # Extract base name and extension
+    extension = file_name.split('.')[-1]
+    base_name = '.'.join(file_name.split('.')[:-1])
+    file_key = KsuidMs()
+
+    # Rename file if signature
+    if base_name.startswith("signature"):
+        final_name = f"{base_name}_{file_key}.{extension}"
+    else:
+        final_name = f"{base_name}.{extension}"
+
+    # Create route in UTC format
+    utc_now = datetime.now(timezone.utc)
+    date_path = utc_now.strftime("%Y/%m/%d")
+    put_key = f"{date_path}/{file_uuid}/{final_name}"
+
+    # Upload to S3
+    file_obj = BytesIO(contents)
+    try:
+        s3.upload_fileobj(
+            Fileobj=file_obj,
+            Bucket=constants.TEMP_BUCKET_NAME,
+            Key=put_key
+        )
+        logger.info(f"Successfully uploaded {put_key} to {constants.TEMP_BUCKET_NAME}")
+    except Exception as e:
+        logger.error(f"Error uploading file to S3: {str(e)}")
+        raise
+
+    return {
+        "message": f"Successfully uploaded {file_name} to {constants.TEMP_BUCKET_NAME}.",
+        "fileName": f"{put_key}"
+    }
+        
+async def generate_replace_presigned_url(
+    filename: str, 
+    application_uid: str,
+    file_category: str,   # "PFA", "SignedPFA", "Other"
+    content_type: str,
+    expiration: int = 604800
+):
+    """
+    Generate a presigned URL to share an S3 object.
+    
+    Rules:
+      - PFA or SignedPFA → SIGNED/{applicationUid}/{object_name}
+      - Others → DOCUMENTS/{applicationUid}/{object_name}
+    """
+    logger.info(f"Generating presigned URL for object: {filename}, type: {file_category}, appUid: {application_uid}")
+
+    if not (BUCKET_NAME and filename and application_uid):
+        logger.error(f"Missing params. bucket={BUCKET_NAME}, object={filename}, appUid={application_uid}")
+        return None
+
+    try:        
+        safe_filename  = os.path.basename(unquote(filename))
+        now = datetime.now()
+        year_month = now.strftime("%Y/%m")
+
+        if file_category in ("PFA", "Signed PFA", "SIGNEDPFA"):
+            s3_key = f"{year_month}SIGNED_PFA/{application_uid}/{safe_filename }"
+        else:
+            s3_key = f"{year_month}DOCUMENTS/{application_uid}/{safe_filename }"
+
+        # verify existence in bucket
+        if file_category in ("PFA", "Signed PFA", "SIGNEDPFA"):
+            if not check_file_exists(BUCKET_NAME, s3_key):
+                logger.warning(f"PFA file not found in bucket: {s3_key}")
+                return None
+
+        # generate presigned URL with forced filename
+        presigned = s3.generate_replace_presigned_url(
+            "put_object",
+            Params={
+                "Bucket": BUCKET_NAME,
+                "Key": s3_key,
+                "ContentType": content_type,
+            },
+            ExpiresIn=expiration,
+        )
+        logger.info(f"Generated presigned URL for {s3_key}")
+        return {"url": presigned, "key": s3_key}
+
+    except Exception as e:
+        logger.error(f"Error generating presigned URL: {e}")
+        return None        
