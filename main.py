@@ -12,10 +12,27 @@ load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
 
-app = FastAPI(
-    title="Portal API",
-    root_path=f"/{os.environ.get("ENV")}/",
-)
+# Get environment variable
+ENV = os.environ.get('ENV', 'dev')
+
+# Only set root_path for AWS deployments (staging/prod)
+# Local development doesn't need root_path
+if ENV in ['staging', 'prod']:
+    app = FastAPI(
+        title="Portal API",
+        root_path=f"/{ENV}/",
+        openapi_url="/openapi.json",  # Explicitly set OpenAPI endpoint
+        docs_url="/docs",              # Swagger UI endpoint
+        redoc_url="/redoc",           # ReDoc endpoint
+    )
+else:
+    # Local development - no root_path
+    app = FastAPI(
+        title="Portal API",
+        openapi_url="/openapi.json",  # Explicitly set OpenAPI endpoint
+        docs_url="/docs",              # Swagger UI endpoint
+        redoc_url="/redoc",           # ReDoc endpoint
+    )
 
 origins = [
     "*",
@@ -34,7 +51,7 @@ app.add_middleware(
 logging.info("FastAPI app created")
 
 logging.info("environment variables loaded successfully")
-print(f"[DEBUG] dump ENV: {os.environ.get('ENV')}")
+print(f"[DEBUG] dump ENV: {ENV}")
 
 app.include_router(router_v1_public, prefix="/api/v1")
 app.include_router(router_v1_secured, prefix="/api/v1")
