@@ -40,7 +40,15 @@ class QuoteRepository:
         Raises:
             Exception: If the API request fails or returns an error response.
         """
+        files = None
+        data = body.copy()
 
-        response = self.api.make_request("PUT", f"/quotes/admin/{quote_uid}", body)
+        # Si viene el archivo, lo sacamos del cuerpo JSON
+        upload_file = data.pop("upload_file", None)
+        
+        if upload_file:
+            files = {"upload_file": (upload_file.filename, upload_file.file, upload_file.content_type)}
+
+        response = self.api.make_request("PUT", f"/quotes/admin/{quote_uid}", body_data=data, files=files)
 
         return self.__handle_request_response(response)
