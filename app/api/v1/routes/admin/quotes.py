@@ -42,7 +42,6 @@ async def update_quote(
         )
 
     if request.upload_file_base64:
-        logger.info("LINAA Archivo recibido en Base64", extra={"quote_uid": quote_uid})
         file_bytes = base64.b64decode(request.upload_file_base64)
         
     

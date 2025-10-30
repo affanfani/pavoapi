@@ -43,7 +43,7 @@ class QuoteRepository:
         files = None
         data = body.copy()
 
-        # Si viene el archivo, lo sacamos del cuerpo JSON
+        # If the file arrives, we extract it from the JSON body
         upload_file = data.pop("upload_file", None)
         
         if upload_file:
