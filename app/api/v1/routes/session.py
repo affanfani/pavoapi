@@ -4,7 +4,9 @@ import os
 
 from fastapi import APIRouter, Depends
 from app.core.middleware.oauth import oauth_middleware
-from sqlalchemy.orm import Session, aliased, contains_eager, joinedload, subqueryload
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import text
+
 
 from app.models.agency_users import AgencyUser
 from app.models.user_roles import UserRole
@@ -17,6 +19,9 @@ from app.utils.roles import (ADMIN, AGENCY_ADMIN,AGENCY_MEMBER)
 
 from app.db.database import session_scope
 from app.constants import constants
+from app.core.log import logger
+
+
 
 
 router = APIRouter()
@@ -90,6 +95,13 @@ async def check_session(
         for signature in user.signatures:
             signature_file = signature.signature_file
         userDTO.signatureFile = signature_file
+
+        agency_flag_info = get_agency_flag(db, userDTO.agencyUid)
+        logger.info("Agency Flag Info", extra={"agency_flag_info": agency_flag_info})
+        if agency_flag_info:
+            userDTO.agency_feature_flag = agency_flag_info.get("feature", "")
+            userDTO.agency_feature_status = agency_flag_info.get("status", 0)
+
     else:
         isApproved = False
         isAdmin = False
@@ -102,3 +114,36 @@ async def check_session(
         user=userDTO,
         user_role = user_role
     )
+
+
+def get_agency_flag(db_portal, agency_uid: str):
+    # Provider Info:
+        agencies_flags = """
+            SELECT 
+                ag.feature,
+                ag.status
+            FROM 
+                agencies_flags ag
+            WHERE 
+                ag.agency_uid = :agency_uid;
+        """
+
+        result = db_portal.execute(
+            text(agencies_flags), {"agency_uid": agency_uid}
+        )
+
+        for row in result.mappings():
+            return {
+                "feature": row["feature"],
+                "status": row["status"],
+            }
+
+        # providers = [
+        #     {
+        #         "provider_uid": row["provider_uid"],
+        #         "name": row["provider_name"],
+        #         "short_name": row["provider_short_name"],
+        #         "approval_status": row["approval_status"],
+        #     }
+        #     for row in result.mappings()
+        # ]
