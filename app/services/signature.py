@@ -51,6 +51,8 @@ class SignatureService:
                     "application_uid": signature.application_uid,
                     "signature_file": signature.signature_file_name,
                     "meta_data": meta_data,
+                    "full_name": signature.signerFullName,
+                    "job_title": signature.signerJobTitle
                 }
                 new_signature = Signature(**signature_data)
                 self.db.add(new_signature)
