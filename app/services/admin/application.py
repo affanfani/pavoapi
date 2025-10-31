@@ -455,6 +455,7 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
         if response.status_code == 200:
             files_data = response.json()
+            logger.info("files data", extra={"files_data": files_data})
 
             # Append all files from the response to file_list
             for file in files_data["files"]:
