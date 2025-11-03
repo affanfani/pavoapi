@@ -32,8 +32,7 @@ from .v1.routes.admin import(
     carriers as admin_carriers,
     line_of_business as admin_line_of_business,
     policy as admin_policy,
-    payments as admin_payments,
-    quotes as admin_quote
+    payments as admin_payments
 )
 
 
@@ -92,7 +91,6 @@ router_v1_secured.include_router(admin_intermediary.router, prefix="/admin/inter
 router_v1_secured.include_router(admin_carriers.router, prefix="/admin/carriers", tags=["carriers", "admin"])
 router_v1_secured.include_router(admin_line_of_business.router, prefix="/admin/lob", tags=["lob", "admin"])
 router_v1_secured.include_router(admin_policy.router, prefix="/admin/policy", tags=["policy", "admin"])
-router_v1_secured.include_router(admin_quote.router, prefix="/admin/quote", tags=["quote", "admin"])
 
 # Claim Routes
 # =============================================================================

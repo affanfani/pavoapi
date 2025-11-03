@@ -13,7 +13,6 @@ LOGGER_INFO_UPDATE_APPLICATION_FILE = "Updating application file"
 LOGGER_INFO_DELETE_APPLICATION_FILE = "Deleting application file"
 LOGGER_INFO_UPDATE_APPLICATION_FILE_SERVICE = "Service: Update application file"
 LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE = "Service: Delete application file"
-LOGGER_INFO_ADMIN_UPDATE_QUOTE_SERVICE = "Service: Update quote"
 
 TEMP_BUCKET_NAME = "pavo-textract-test"
 
