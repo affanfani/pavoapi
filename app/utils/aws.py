@@ -8,8 +8,8 @@ from app.core.log import logger
 from fastapi import File, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from botocore.exceptions import ClientError
-from app.constants import constants
 from urllib.parse import unquote
+from app.constants import constants
 
 load_dotenv()
 
@@ -134,48 +134,6 @@ def check_file_exists(bucket_name, object_name):
         else:
             logger.error(f"Error checking file existence: {str(e)}")
             raise
-
-async def upload_to_temp_bucket(file_uuid: str, file: UploadFile = File(...)):
-    """
-    Upload a file to the S3 temporary bucket at the path:
-    YYYY/MM/DD/uuid/<file_name>.<ext>
-    """
-    file_name = file.filename
-    contents = await file.read()
-
-    # Extract base name and extension
-    extension = file_name.split('.')[-1]
-    base_name = '.'.join(file_name.split('.')[:-1])
-    file_key = KsuidMs()
-
-    # Rename file if signature
-    if base_name.startswith("signature"):
-        final_name = f"{base_name}_{file_key}.{extension}"
-    else:
-        final_name = f"{base_name}.{extension}"
-
-    # Create route in UTC format
-    utc_now = datetime.now(timezone.utc)
-    date_path = utc_now.strftime("%Y/%m/%d")
-    put_key = f"{date_path}/{file_uuid}/{final_name}"
-
-    # Upload to S3
-    file_obj = BytesIO(contents)
-    try:
-        s3.upload_fileobj(
-            Fileobj=file_obj,
-            Bucket=constants.TEMP_BUCKET_NAME,
-            Key=put_key
-        )
-        logger.info(f"Successfully uploaded {put_key} to {constants.TEMP_BUCKET_NAME}")
-    except Exception as e:
-        logger.error(f"Error uploading file to S3: {str(e)}")
-        raise
-
-    return {
-        "message": f"Successfully uploaded {file_name} to {constants.TEMP_BUCKET_NAME}.",
-        "fileName": f"{put_key}"
-    }
         
 async def generate_replace_presigned_url(
     filename: str, 
@@ -229,3 +187,45 @@ async def generate_replace_presigned_url(
     except Exception as e:
         logger.error(f"Error generating presigned URL: {e}")
         return None        
+
+async def upload_to_temp_bucket(file_uuid: str, file: UploadFile = File(...)):
+    """
+    Upload a file to the S3 temporary bucket at the path:
+    YYYY/MM/DD/uuid/<file_name>.<ext>
+    """
+    file_name = file.filename
+    contents = await file.read()
+
+    # Extract base name and extension
+    extension = file_name.split('.')[-1]
+    base_name = '.'.join(file_name.split('.')[:-1])
+    file_key = KsuidMs()
+
+    # Rename file if signature
+    if base_name.startswith("signature"):
+        final_name = f"{base_name}_{file_key}.{extension}"
+    else:
+        final_name = f"{base_name}.{extension}"
+
+    # Create route in UTC format
+    utc_now = datetime.now(timezone.utc)
+    date_path = utc_now.strftime("%Y/%m/%d")
+    put_key = f"{date_path}/{file_uuid}/{final_name}"
+
+    # Upload to S3
+    file_obj = BytesIO(contents)
+    try:
+        s3.upload_fileobj(
+            Fileobj=file_obj,
+            Bucket=constants.TEMP_BUCKET_NAME,
+            Key=put_key
+        )
+        logger.info(f"Successfully uploaded {put_key} to {constants.TEMP_BUCKET_NAME}")
+    except Exception as e:
+        logger.error(f"Error uploading file to S3: {str(e)}")
+        raise
+
+    return {
+        "message": f"Successfully uploaded {file_name} to {constants.TEMP_BUCKET_NAME}.",
+        "fileName": f"{put_key}"
+    }
