@@ -10,6 +10,8 @@ class UserResponseDTO(BaseDTO):
     email: str
     agencyUid: Optional[str] = ""
     signatureFile: Optional[str] = ""
+    agency_feature_flag: Optional[str] = ""
+    agency_feature_status: Optional[int] = 0
 
 class UserAgencyResponseDTO(BaseDTO):
     id: int
