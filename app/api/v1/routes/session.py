@@ -117,7 +117,15 @@ async def check_session(
 
 
 def get_agency_flag(db_portal, agency_uid: str):
-    # Provider Info:
+        """ 
+        Get agency flag information 
+        Args:
+            db_portal (Session): Database session
+            agency_uid (str): Agency UID
+            Returns:
+            dict: Agency flag information
+        """
+
         agencies_flags = """
             SELECT 
                 ag.feature,
@@ -137,13 +145,3 @@ def get_agency_flag(db_portal, agency_uid: str):
                 "feature": row["feature"],
                 "status": row["status"],
             }
-
-        # providers = [
-        #     {
-        #         "provider_uid": row["provider_uid"],
-        #         "name": row["provider_name"],
-        #         "short_name": row["provider_short_name"],
-        #         "approval_status": row["approval_status"],
-        #     }
-        #     for row in result.mappings()
-        # ]
