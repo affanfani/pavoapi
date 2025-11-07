@@ -6,12 +6,17 @@ from app.models.user_roles import UserRole
 from app.models.agency_users import AgencyUser
 from app.utils.aws import generate_presigned_url
 from app.utils.roles import ADMIN, AGENCY_MEMBER, AGENCY_ADMIN
+from app.schemas.agency import UpdateAgencyDetailsDTO
+from app.repository.agencies_repository import AgenciesRepository
+from app.constants import constants
+from app.core.log import logger
 
 
 class AgencyService:
-    def __init__(self, db: Session, phoenix_db):
+    def __init__(self, db: Session, repository: AgenciesRepository, phoenix_db):
         self.db = db
         self.phoenix_db = phoenix_db
+        self.repository = repository
 
     # get all the agencies.
     async def get_all_agencies(self):
@@ -189,3 +194,34 @@ class AgencyService:
             "users": users,
             "providers": providers,
         }
+        
+    async def update_agency_details(self, agency_id: int, request: UpdateAgencyDetailsDTO, session_data):
+        """
+        Updates an existing agency with the provided information.
+        Args:
+            agency_id (str): The unique identifier of the agency to be updated.
+            request (UpdateAgencyDetailsDTO): An object containing the updated agency details.
+            session_data: Session-specific data for the current operation (type unspecified).
+        Returns:
+            The result of the agency modification operation, as returned by the repository.
+        """
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY_SERVICE,
+            extra={
+                "agency_id": agency_id,
+                "request": request.model_dump(exclude_none=True, exclude_unset=True)
+            }
+        ) 
+        convert_agency_info = request.model_dump(exclude_unset=True, exclude_none=True)
+
+        def sanitize_data(data):
+            if isinstance(data, dict):
+                return {k: sanitize_data(v) for k, v in data.items()}
+            elif isinstance(data, list):
+                return [sanitize_data(i) for i in data]           
+            else:
+                return data
+
+        clean_data = sanitize_data(convert_agency_info)
+
+        return self.repository.update_agency_details(agency_id, clean_data)
