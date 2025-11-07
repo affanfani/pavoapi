@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from app.models.agencies import Agency
 from app.models.users import User
 from sqlalchemy.orm import Session
@@ -224,4 +225,13 @@ class AgencyService:
 
         clean_data = sanitize_data(convert_agency_info)
 
-        return self.repository.update_agency_details(agency_id, clean_data)
+        result = self.repository.update_agency_details(agency_id, clean_data)
+        
+        if not result:
+            raise HTTPException(status_code=404, detail="Agency not found")
+        
+        try:
+            await self.update_phoenix_agency(result["agency_uid"], clean_data)
+        except Exception as e:
+            logger.error(f"Error updating Phoenix: {e}")        
+        

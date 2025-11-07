@@ -69,6 +69,7 @@ class AgenciesRepository:
 
         # Return the quote updated like dict
         return {
+            "agency_uid": agency.agency_uid,
             "name": agency.name,
             "license_number": agency.license_number,
             "license_state": agency.license_state,
@@ -84,3 +85,9 @@ class AgenciesRepository:
             "annual_premium": agency.annual_premiums,
             "referral_code": agency.referral_code
         }
+        
+    def update_phoenix_agency(self, agency_uid, data):
+        
+        response = self.api.make_request("PUT", f"/agencies/admin/{agency_uid}", body_data=data)
+
+        return self.__handle_request_response(response)    
