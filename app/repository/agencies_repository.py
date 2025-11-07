@@ -67,7 +67,7 @@ class AgenciesRepository:
         self.db.commit()
         self.db.refresh(agency)
 
-        # Return the quote updated like dict
+        # Return the agency updated like dict
         return {
             "agency_uid": agency.agency_uid,
             "name": agency.name,
