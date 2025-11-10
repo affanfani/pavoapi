@@ -16,7 +16,7 @@ from app.core.log import logger
 
 
 router = APIRouter()
-service = AgencyService()
+#service = AgencyService()
 
 
 @router.get("")
@@ -79,6 +79,8 @@ async def agency_details(
 async def update_agency_details(
     agency_id: str,
     request: UpdateAgencyDetailsDTO,
+    db: Session = Depends(session_scope),
+    phoenix_db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),    
 ):
     """
@@ -94,8 +96,9 @@ async def update_agency_details(
     Raises:
         HTTPException: If the user does not have the required roles or if the agency update fails.
     """    
-    try:        
-        result = service.update_agency_details(agency_id, request, session_data)
+    try:
+        agencyService = AgencyService(db, phoenix_db)  
+        result = await agencyService.update_agency_details(agency_id, request, session_data)
         return result
     except Exception as e:
         logger.exception(f"Error updating agency: {e}")

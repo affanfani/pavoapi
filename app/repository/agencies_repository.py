@@ -86,8 +86,14 @@ class AgenciesRepository:
             "referral_code": agency.referral_code
         }
         
-    def update_phoenix_agency(self, agency_uid, data):
-        
+    def update_phoenix_agency(self, agency_uid, data: dict):
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
+            extra={
+                "agency_uid": agency_uid,
+                "data": data
+            }
+        )
         response = self.api.make_request("PUT", f"/agencies/admin/{agency_uid}", body_data=data)
 
         return self.__handle_request_response(response)    

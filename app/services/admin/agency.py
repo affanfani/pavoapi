@@ -9,15 +9,17 @@ from app.utils.aws import generate_presigned_url
 from app.utils.roles import ADMIN, AGENCY_MEMBER, AGENCY_ADMIN
 from app.schemas.agency import UpdateAgencyDetailsDTO
 from app.repository.agencies_repository import AgenciesRepository
+from app.utils.pavo_api import PavoAPI
 from app.constants import constants
 from app.core.log import logger
 
 
 class AgencyService:
-    def __init__(self, db: Session, repository: AgenciesRepository, phoenix_db):
+    def __init__(self, db: Session, phoenix_db):
         self.db = db
         self.phoenix_db = phoenix_db
-        self.repository = repository
+        pavo_api = PavoAPI()
+        self.repository = AgenciesRepository(pavo_api=pavo_api, db=self.db)
 
     # get all the agencies.
     async def get_all_agencies(self):
@@ -213,25 +215,15 @@ class AgencyService:
                 "request": request.model_dump(exclude_none=True, exclude_unset=True)
             }
         ) 
-        convert_agency_info = request.model_dump(exclude_unset=True, exclude_none=True)
-
-        def sanitize_data(data):
-            if isinstance(data, dict):
-                return {k: sanitize_data(v) for k, v in data.items()}
-            elif isinstance(data, list):
-                return [sanitize_data(i) for i in data]           
-            else:
-                return data
-
-        clean_data = sanitize_data(convert_agency_info)
-
-        result = self.repository.update_agency_details(agency_id, clean_data)
+       
+        result = self.repository.update_agency_details(agency_id, request)
         
         if not result:
             raise HTTPException(status_code=404, detail="Agency not found")
         
         try:
-            await self.update_phoenix_agency(result["agency_uid"], clean_data)
+            clean_data = request.model_dump(exclude_none=True, exclude_unset=True)
+            self.repository.update_phoenix_agency(result["agency_uid"], clean_data)
         except Exception as e:
             logger.error(f"Error updating Phoenix: {e}")        
         
