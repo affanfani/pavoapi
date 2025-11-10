@@ -33,3 +33,4 @@ class UpdateQuoteBase64DTO(BaseModel):
     upload_file_base64: Optional[str] = None
     file_name: Optional[str] = None
     file_type: Optional[str] = None
+    account_number: Optional[str] = None

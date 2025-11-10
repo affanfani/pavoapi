@@ -274,6 +274,8 @@ class ApplicationService:
         
 
     async def get_application_by_id(self, application_id: int) -> AdminApplicationDTO:
+
+        logger.info("Fetching application admin details", extra={"application_id": application_id})
         # Query to get application, policy, and insured details
         query_applications: str = """
             WITH latest_status AS (
@@ -430,9 +432,11 @@ class ApplicationService:
 
         # Initialize file list
         file_list = []
+        logger.info("Accepted quotes fetched in admin", extra={"accepted_quotes": accepted_quotes})
         for accepted_quote in accepted_quotes:
             # Use consistent filename generation
             filename = self.get_pfa_filename(accepted_quote.quote_uid)
+            logger.info("Generated filename for accepted quote", extra={"filename_signed": filename})
             presigned_url = await self._get_file_presigned_url(filename)
 
             if presigned_url:  # Only add if URL generation succeeded
@@ -455,6 +459,7 @@ class ApplicationService:
         response = self.api.make_request("GET", url)
         if response.status_code == 200:
             files_data = response.json()
+            logger.info("files data in admin", extra={"files_data": files_data})
 
             # Append all files from the response to file_list
             for file in files_data["files"]:

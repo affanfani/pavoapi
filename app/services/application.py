@@ -255,11 +255,13 @@ class ApplicationService:
                 # Try new format first
                 new_s3_key = self.generate_s3_key(quote_uid[0], application_uid=application_uid)
                 pfa_signed = await generate_presigned_url(new_s3_key)
+                logger.info("check pfa signed url new format", extra={"pfa_signed": pfa_signed})
                 
                 # If new format fails, try old format
                 if pfa_signed is None:
                     old_s3_key = self.generate_s3_key(quote_uid[0], use_old_format=True)
                     pfa_signed = await generate_presigned_url(old_s3_key)
+                    logger.info("check pfa signed url OLD format", extra={"pfa_signed": pfa_signed})
             else:
                 pfa_signed = None
             data = response.json()
