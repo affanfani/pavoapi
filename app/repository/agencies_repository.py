@@ -36,6 +36,18 @@ class AgenciesRepository:
 
 
     def update_agency_details(self, agency_id: int, request: UpdateAgencyDetailsDTO):
+        """
+        Updates the details of an existing agency based on the provided data.
+
+        Args:
+            agency_id (int): The unique identifier of the agency to update.
+            request (UpdateAgencyDetailsDTO): An object containing the updated agency fields.
+                Only fields explicitly provided (not None or unset) will be updated.
+
+        Returns:
+            dict | None: A dictionary with the updated agency information if the agency exists,
+            otherwise None.
+        """
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
             extra={
@@ -87,6 +99,17 @@ class AgenciesRepository:
         }
         
     def update_phoenix_agency(self, agency_uid, data: dict):
+        """
+        Sends an update request to the Phoenix API to modify an existing agency's information.
+
+        Args:
+            agency_uid (str): The unique identifier (UID) of the agency to be updated.
+            data (dict): A dictionary containing the fields and values to update for the agency.
+
+        Returns:
+            dict: The processed response from the Phoenix API after handling it through
+            the internal response handler.
+        """
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
             extra={
