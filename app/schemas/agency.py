@@ -1,6 +1,6 @@
 from typing import Optional, List
 
-from pydantic import Field
+from pydantic import Field, BaseModel
 from .base import BaseDTO
 from datetime import datetime
 from app.schemas.user import UserAgencyResponseDTO
@@ -31,6 +31,22 @@ class UserDTO(BaseDTO):
     name: Optional[str] = None
     is_admin: Optional[bool] = Field(None, alias='isAdmin')
     is_approved: Optional[bool] = Field(None, alias='isApproved')
+    
+class UpdateAgencyDetailsDTO(BaseModel):
+    name: str
+    license_number: Optional[str]
+    license_state: Optional[str]
+    approved: Optional[int]
+    address: Optional[str]
+    city: Optional[str]
+    state: Optional[str]
+    zip: Optional[str]
+    phone: Optional[str]
+    years_in_business: Optional[int]
+    employees: Optional[int]
+    annual_volume: Optional[str]
+    annual_premiums: Optional[str]
+    referral_code: Optional[str] 
     
 # REQUEST SCHEMAS
 # ===================================================================================================
