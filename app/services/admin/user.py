@@ -5,10 +5,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 from app.models.user_roles import UserRole
 from app.models.agency_users import AgencyUser
-from app.utils.aws import generate_presigned_url
 from app.utils.roles import ADMIN, AGENCY_MEMBER, AGENCY_ADMIN
-from app.schemas.user import UserUpdateRequestDTO
-from app.repository.agencies_repository import AgenciesRepository
+from app.schemas.user import UserCreateRequestDTO
+from app.repository.users_repository import UsersRepository
 from app.utils.pavo_api import PavoAPI
 from app.constants import constants
 from app.core.log import logger
@@ -19,10 +18,10 @@ class UserService:
         self.db = db
         self.phoenix_db = phoenix_db
         pavo_api = PavoAPI()
-        self.repository = AgenciesRepository(pavo_api=pavo_api, db=self.db)
+        self.repository = UsersRepository(pavo_api=pavo_api, db=self.db)
 
     
-    async def create_user(self, request: UserUpdateRequestDTO, session_data):
+    async def create_user(self, request: UserCreateRequestDTO, session_data):
         
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY_SERVICE,
@@ -31,19 +30,20 @@ class UserService:
             }
         ) 
        
-        result = self.repository.create_user(request)                
-        
         try:
-            response_agency_user = self.repository.create_agency_user(result["user_id"], request.agency_id)
+            user = self.repository.create_user(request)      
+            self.repository.create_agency_user(user.id, request.agency_id)
             
-            if response_agency_user:
-                return self.repository.create_user_role(result["user_id"], request.role_id)
+            self.repository.create_user_role(user.id, request.role_id)
+            
+            return {"message": "User created successfully", "user_id": user.id}
                 
         except Exception as e:
-            logger.error(f"Error updating Phoenix: {e}")        
+            logger.error(f"Error updating Phoenix: {e}")
+            raise HTTPException(status_code=500, detail=str(e))     
         
             
-    async def update_user_by_id(self, user_id: int, request: UserUpdateRequestDTO, session_data):
+    async def update_user_by_id(self, user_id: int, request: UserCreateRequestDTO, session_data):
         
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY_SERVICE,

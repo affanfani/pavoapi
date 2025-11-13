@@ -1,5 +1,5 @@
 from typing import Optional
-from .base import BaseDTO
+from .base import BaseDTO, EmailStr
 from pydantic import BaseModel
 
 # RESPONSE SCHEMAS
@@ -18,9 +18,9 @@ class UserAgencyResponseDTO(BaseDTO):
     email: str
     role: int
     
-class UserUpdateRequestDTO(BaseModel):
-    user_name: str
-    user_email: str
+class UserCreateRequestDTO(BaseModel):
+    name: str
+    email: EmailStr
     role_id: int
-    user_status: bool
+    deleted_at: Optional[str] = None
     agency_id: int

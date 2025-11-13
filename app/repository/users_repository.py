@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from app.utils.pavo_api import PavoAPI
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.schemas.user import UserUpdateRequestDTO
+from app.schemas.user import UserCreateRequestDTO
 from app.models.users import User
 from app.models.user_roles import UserRole
 from app.models.agency_users import AgencyUser
@@ -35,9 +35,72 @@ class UsersRepository:
             raise HTTPException(
                     status_code=response.status_code, detail={"message": "Internal Server Error calling PavoAPi", "status_code": response.status_code}
                 )
+            
+    def create_user(self, request):
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
+            extra={
+                "request": request.model_dump(exclude_none=True, exclude_unset=True)
+            }
+        ) 
+        
+        user = User(
+            name = request.name,
+            email = request.email,
+            deleted_at = request.deleted_at,
+        )
+        self.db.add(user)
+        self.db.commit()
+        self.db.refresh(user)
+        
+        logger.info(f"Created user {user.id}")
+        
+        return user
+        
+    def create_agency_user(self, user_id: int,  agency_id: int):
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
+            extra={
+                "user_id": user_id,
+                "agency_id": agency_id
+            }
+        ) 
+        
+        agency_user = AgencyUser(
+            agency_id = agency_id,
+            user_id = user_id,
+            updated_at = datetime.now(timezone.utc),
+        )
+        self.db.add(agency_user)
+        self.db.commit()
+        self.db.refresh(agency_user)
+        
+        logger.info(f"Linked user {user_id} to agency {agency_id}")
+        
+        return agency_user
+        
+    def create_user_role(self, user_id, role_id):
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
+            extra={
+                "user_id": user_id,
+                "role_id": role_id
+            }
+        )
+        
+        user_role = UserRole(
+            user_id = user_id,
+            role_id = role_id,    
+        )
+        self.db.add(user_role)
+        self.db.commit()
+        self.db.refresh(user_role)
+        
+        logger.info(f"Linked user {user_id} to role {user_role}")
+        
+        return user_role
 
-
-    def update_user_by_id(self, user_id: int, request: UserUpdateRequestDTO):
+    def update_user_by_id(self, user_id: int, request: UserCreateRequestDTO):
         
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
