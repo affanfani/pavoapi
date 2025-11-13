@@ -22,85 +22,42 @@ class UsersRepository:
         self.api = pavo_api
         self.db = db
 
-    def __handle_request_response(self, response):
-        """
-        Private class that handle the request response
-        """
-        if response.status_code == 200:
-            data = response.json()
-            return data
+    
+    def create_user_full (self, request: UserCreateRequestDTO):
+        try:
+        
+            user = User(
+                name=request.name,
+                email=request.email,
+                deleted_at=request.deleted_at,
+            )
+            self.db.add(user)
+            self.db.flush() 
 
-        else:
-            logger.error("Error in PavoAPI call", extra={"status_code": response.status_code, "response_text": response.text})
-            raise HTTPException(
-                    status_code=response.status_code, detail={"message": "Internal Server Error calling PavoAPi", "status_code": response.status_code}
-                )
             
-    def create_user(self, request):
-        logger.info(
-            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
-            extra={
-                "request": request.model_dump(exclude_none=True, exclude_unset=True)
-            }
-        ) 
-        
-        user = User(
-            name = request.name,
-            email = request.email,
-            deleted_at = request.deleted_at,
-        )
-        self.db.add(user)
-        self.db.commit()
-        self.db.refresh(user)
-        
-        logger.info(f"Created user {user.id}")
-        
-        return user
-        
-    def create_agency_user(self, user_id: int,  agency_id: int):
-        logger.info(
-            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
-            extra={
-                "user_id": user_id,
-                "agency_id": agency_id
-            }
-        ) 
-        
-        agency_user = AgencyUser(
-            agency_id = agency_id,
-            user_id = user_id,
-            updated_at = datetime.now(timezone.utc),
-        )
-        self.db.add(agency_user)
-        self.db.commit()
-        self.db.refresh(agency_user)
-        
-        logger.info(f"Linked user {user_id} to agency {agency_id}")
-        
-        return agency_user
-        
-    def create_user_role(self, user_id, role_id):
-        logger.info(
-            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
-            extra={
-                "user_id": user_id,
-                "role_id": role_id
-            }
-        )
-        
-        user_role = UserRole(
-            user_id = user_id,
-            role_id = role_id,    
-        )
-        self.db.add(user_role)
-        self.db.commit()
-        self.db.refresh(user_role)
-        
-        logger.info(f"Linked user {user_id} to role {user_role}")
-        
-        return user_role
+            agency_user = AgencyUser(
+                agency_id=int(request.agency_id),
+                user_id=user.id
+            )
+            self.db.add(agency_user)
 
-    def update_user_by_id(self, user_id: int, request: UserCreateRequestDTO):
+            
+            user_role = UserRole(
+                user_id=user.id,
+                role_id=int(request.role_id)
+            )
+            self.db.add(user_role)        
+            self.db.commit()        
+            self.db.refresh(user)
+
+            return user
+        
+        except Exception as e:
+            self.db.rollback()
+            raise HTTPException(status_code=500, detail=f"Error creating user: {e}")
+        
+    
+    def update_user_full(self, user_id: int, request: dict):
         
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
@@ -110,41 +67,50 @@ class UsersRepository:
             }
         ) 
         
-        query = select(User).where(
-            User.id == user_id,
+        user = (
+            self.db.query(User)
+            .filter(User.id == user_id)
+            .first()
         )
-
-        result = self.db.execute(query)
-        user = result.scalar_one_or_none()
 
         if not user:
-            return None
+            raise Exception("User not found")
         
-        data = request.model_dump(exclude_unset=True, exclude_none=True)
-        for key, value in data.items():
-            setattr(user, key, value)
-                
-        if hasattr(user, "updated_at"):
-            user.updated_at = datetime.now(timezone.utc)
-      
-        # Save changes
-        self.db.add(user)
+        user.name = request.name
+        user.email = request.email
+        user.deleted_at = None if request.status == "true" else datetime.now()
+        
+        self.db.flush()
+                  
+        agency_user = (
+            self.db.query(AgencyUser)
+            .filter(
+                AgencyUser.user_id == user_id,
+                AgencyUser.agency_id == int(request.agency_id)
+            )
+            .first()
+        )
+
+        if not agency_user:
+            raise HTTPException(status_code=404, detail="AgencyUser mapping not found")
+        
+            
+        user_role = (
+            self.db.query(UserRole)
+            .filter(UserRole.user_id == user_id)
+            .first()
+        )
+
+        if not user_role:
+            raise HTTPException(status_code=404, detail="UserRole not found")
+
+        user_role.role_id = request.role_id
+
         self.db.commit()
         self.db.refresh(user)
 
-        # Return the user updated like dict
-        data_user = {
-            "agency_id": request.agency_id,
-            "name": user.name,
-            "email": user.email,
-            "deleted_at": user.deleted_at,
+        return {
+            "message": "User updated successfully"
         }
-                
-        if data_user:
-            # Update user_role
-            return {
-                "user_id": request.agency_id,
-                #"role_id": user_role.role_id
-            }
-       
+      
     

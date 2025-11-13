@@ -9,7 +9,7 @@ from app.utils.exceptions import UnauthorizedException
 from fastapi import HTTPException
 
 from app.db.database import session_scope, session_scope_phoenix
-from app.schemas.user import UserCreateRequestDTO
+from app.schemas.user import UserCreateRequestDTO, UserUpdateRequestDTO
 
 from app.services.admin.user import UserService
 
@@ -34,15 +34,14 @@ async def create_user(
 @router.put("/{user_id}")
 async def update_user_by_id(
     user_id: int,
-    request: UserCreateRequestDTO,
-    db: Session = Depends(session_scope),
-    phoenix_db: Session = Depends(session_scope_phoenix),
+    request: UserUpdateRequestDTO,
+    db: Session = Depends(session_scope),    
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
     roles = getattr(session_data, "roles", [])
     if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")
 
-    user_service = UserService(db, phoenix_db)
+    user_service = UserService(db)
 
-    return user_service.update_user_by_id(user_id, request)
+    return user_service.update_user_by_id(user_id, request, session_data)
