@@ -85,6 +85,7 @@ class AgencyService:
                 User.name.label("user_name"),
                 User.email.label("user_email"),
                 UserRole.role_id.label("user_role"),
+                AgencyUser.deleted_at.label("user_status")
             )
             .join(AgencyUser, Agency.id == AgencyUser.agency_id)
             .join(User, AgencyUser.user_id == User.id)
@@ -100,11 +101,11 @@ class AgencyService:
 
         # Format the result into a single agency object with associated users
         agency_info = result[0][0]
-        agency_info = result[0][0]
         users = []
         user_role: str
-
-        for _, user_id, user_name, user_email, user_role in result:
+                
+        for row in result:
+            agency, user_id, user_name, user_email, user_role, user_status = row
             if user_role == ADMIN:
                 user_role = "ADMIN"
             elif user_role == AGENCY_ADMIN:
@@ -117,6 +118,7 @@ class AgencyService:
                     "user_name": user_name,
                     "user_email": user_email,
                     "user_role": user_role,
+                    "user_status": "active" if user_status is None else "inactive"
                 }
             )
 
