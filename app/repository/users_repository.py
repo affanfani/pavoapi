@@ -57,8 +57,7 @@ class UsersRepository:
             raise HTTPException(status_code=500, detail=f"Error creating user: {e}")
         
     
-    def update_user_full(self, user_id: int, request: UserUpdateRequestDTO):
-        
+    def update_user_full(self, user_id: int, request: UserUpdateRequestDTO):        
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
             extra={
@@ -78,8 +77,7 @@ class UsersRepository:
         
         user.name = request.name
         user.email = request.email
-        user.deleted_at = None if not request.deleted_at else datetime.now(timezone.utc)
-        
+        user.deleted_at = None if not request.deleted_at else datetime.now(timezone.utc)        
         self.db.flush()
                   
         agency_user = (
@@ -93,8 +91,7 @@ class UsersRepository:
 
         if not agency_user:
             raise HTTPException(status_code=404, detail="AgencyUser mapping not found")
-        
-            
+                    
         user_role = (
             self.db.query(UserRole)
             .filter(UserRole.user_id == user_id)
@@ -105,10 +102,16 @@ class UsersRepository:
             raise HTTPException(status_code=404, detail="UserRole not found")
 
         user_role.role_id = request.role_id
+        user_role.updated_at = datetime.now(timezone.utc)
         user.updated_at = datetime.now(timezone.utc)
+        
         self.db.commit()
         self.db.refresh(user)
 
-        return user
+        return {
+            "user": user,
+            "user_role": user_role,
+            "agency_user": agency_user
+        }
       
     

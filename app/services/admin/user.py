@@ -51,17 +51,20 @@ class UserService:
 
         try:
             updated_user = self.repository.update_user_full(user_id, request)
-            
+            user = updated_user["user"]
+            user_role = updated_user["user_role"]
+            agency_user = updated_user["agency_user"]
+                                    
             return {
                 "message": "User updated successfully", 
                 "user": {
-                    "id": updated_user.id,
-                    "name": updated_user.name,
-                    "email": updated_user.email,
-                    "role_id": updated_user.user_role.role_id,
-                    "agency_id": updated_user.agency_user.agency_id, 
-                    "deleted_at": updated_user.deleted_at,
-                    "updated_at": updated_user.updated_at 
+                    "id": user.id,
+                    "name": user.name,
+                    "email": user.email,
+                    "role_id": user_role.role_id if user_role else None,
+                    "agency_id": agency_user.agency_id if agency_user else None,
+                    "deleted_at": user.deleted_at,
+                    "updated_at": user.updated_at 
                 }
             }
             
