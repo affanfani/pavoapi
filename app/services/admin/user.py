@@ -50,11 +50,11 @@ class UserService:
         ) 
 
         try:
-            updated_user = self.repository.update_user_full(user_id, request)
+            self.repository.update_user_full(user_id, request)
             
             return {
                 "message": "User updated successfully", 
-                "user_id": updated_user.user_id
+                "user_id": user_id
             }            
             
         except Exception as e:

@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from app.utils.pavo_api import PavoAPI
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.schemas.user import UserCreateRequestDTO
+from app.schemas.user import UserCreateRequestDTO, UserUpdateRequestDTO
 from app.models.users import User
 from app.models.user_roles import UserRole
 from app.models.agency_users import AgencyUser
@@ -57,7 +57,7 @@ class UsersRepository:
             raise HTTPException(status_code=500, detail=f"Error creating user: {e}")
         
     
-    def update_user_full(self, user_id: int, request: dict):
+    def update_user_full(self, user_id: int, request: UserUpdateRequestDTO):
         
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
@@ -109,8 +109,6 @@ class UsersRepository:
         self.db.commit()
         self.db.refresh(user)
 
-        return {
-            "message": "User updated successfully"
-        }
+        return user
       
     
