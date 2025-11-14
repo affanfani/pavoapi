@@ -78,7 +78,7 @@ class UsersRepository:
         
         user.name = request.name
         user.email = request.email
-        user.deleted_at = None if request.status == "true" else datetime.now()
+        user.deleted_at = None if not request.deleted_at else datetime.now(timezone.utc)
         
         self.db.flush()
                   
@@ -105,7 +105,7 @@ class UsersRepository:
             raise HTTPException(status_code=404, detail="UserRole not found")
 
         user_role.role_id = request.role_id
-
+        user.updated_at = datetime.now(timezone.utc)
         self.db.commit()
         self.db.refresh(user)
 

@@ -50,12 +50,20 @@ class UserService:
         ) 
 
         try:
-            self.repository.update_user_full(user_id, request)
+            updated_user = self.repository.update_user_full(user_id, request)
             
             return {
                 "message": "User updated successfully", 
-                "user_id": user_id
-            }            
+                "user": {
+                    "id": updated_user.id,
+                    "name": updated_user.name,
+                    "email": updated_user.email,
+                    "role_id": updated_user.user_role.role_id,
+                    "agency_id": updated_user.agency_user.agency_id, 
+                    "deleted_at": updated_user.deleted_at,
+                    "updated_at": updated_user.updated_at 
+                }
+            }
             
         except Exception as e:
             logger.error(f"Error updating Portal: {e}")

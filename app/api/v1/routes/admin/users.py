@@ -44,4 +44,4 @@ async def update_user_by_id(
 
     user_service = UserService(db)
 
-    return user_service.update_user_by_id(user_id, request, session_data)
+    return await user_service.update_user_by_id(user_id, request, session_data)
