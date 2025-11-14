@@ -24,6 +24,33 @@ class UsersRepository:
 
     
     def create_user_full (self, request: UserCreateRequestDTO):
+        """
+        Create a new user along with its associated agency and role records.
+
+        This method handles the full creation workflow:
+        - Inserts the main User record.
+        - Associates the user with an agency via AgencyUser.
+        - Assigns a role to the user via UserRole.
+        - Commits all changes as a single transaction.
+
+        Args:
+            request (UserCreateRequestDTO): DTO containing all necessary fields 
+                to create the user and its relations.
+
+        Returns:
+            User: The newly created User instance after being persisted 
+                and refreshed from the database.
+
+        Raises:
+            HTTPException: If any error occurs during the transaction, 
+                returning a 500 status code and rolling back all changes.
+        """
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_CREATE_USER,
+            extra={
+                "request": request.model_dump(exclude_none=True, exclude_unset=True)
+            }
+        ) 
         try:
         
             user = User(
@@ -57,9 +84,30 @@ class UsersRepository:
             raise HTTPException(status_code=500, detail=f"Error creating user: {e}")
         
     
-    def update_user_full(self, user_id: int, request: UserUpdateRequestDTO):        
+    def update_user_full(self, user_id: int, request: UserUpdateRequestDTO):
+        """
+        Update a user's core information along with its associated 
+        agency mapping and role assignment.
+
+        This method performs a full update workflow:
+        - Updates the User entity (name, email, deleted_at).
+        - Validates and updates the AgencyUser relationship.
+        - Validates and updates the UserRole record.
+        - Commits all changes as a single transaction.
+
+        Args:
+            user_id (int): ID of the user to update.
+            request (UserUpdateRequestDTO): DTO containing the fields allowed for update.
+
+        Returns:
+            dict: A dictionary containing the updated user, role, and agency mapping.
+
+        Raises:
+            HTTPException: If the user, agency association, or role mapping is not found,
+                        or if any unexpected error occurs during the update.
+        """
         logger.info(
-            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
+            constants.LOGGER_INFO_ADMIN_UPDATE_USER,
             extra={
                 "user_id": user_id,
                 "request": request.model_dump(exclude_none=True, exclude_unset=True)

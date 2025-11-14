@@ -2,15 +2,13 @@ from fastapi import APIRouter
 from types import SimpleNamespace
 from app.utils.roles import ADMIN
 
-from fastapi import Depends, Request
+from fastapi import Depends
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import oauth_middleware
 from app.utils.exceptions import UnauthorizedException
-from fastapi import HTTPException
 
 from app.db.database import session_scope, session_scope_phoenix
 from app.schemas.user import UserCreateRequestDTO, UserUpdateRequestDTO
-
 from app.services.admin.user import UserService
 
 

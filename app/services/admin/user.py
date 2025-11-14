@@ -1,11 +1,6 @@
 from fastapi import HTTPException
-from app.models.agencies import Agency
-from app.models.users import User
 from sqlalchemy.orm import Session
 from sqlalchemy import text
-from app.models.user_roles import UserRole
-from app.models.agency_users import AgencyUser
-from app.utils.roles import ADMIN, AGENCY_MEMBER, AGENCY_ADMIN
 from app.schemas.user import UserCreateRequestDTO, UserUpdateRequestDTO
 from app.repository.users_repository import UsersRepository
 from app.utils.pavo_api import PavoAPI
@@ -21,9 +16,24 @@ class UserService:
 
     
     async def create_user(self, request: UserCreateRequestDTO, session_data):
-        
+        """
+        Create a new user in the system.
+
+        Args:
+            request (UserCreateRequestDTO): DTO containing the necessary fields
+                to create a new user.
+            session_data: Metadata or authentication/session context associated
+                with the request.
+
+        Returns:
+            dict: A response containing a success message and the ID of the newly
+                created user.
+
+        Raises:
+            HTTPException: If an unexpected error occurs during user creation.
+        """
         logger.info(
-            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY_SERVICE,
+            constants.LOGGER_INFO_ADMIN_CREATE_USER_SERVICE,
             extra={                
                 "request": request.model_dump(exclude_none=True, exclude_unset=True)
             }
@@ -32,17 +42,31 @@ class UserService:
         try:
             user = self.repository.create_user_full(request)
             
-            return {"message": "User created successfully", "user_id": user.id}
+            return {"message": constants.MESSAGE_CREATE_USER, "user_id": user.id}
                 
         except Exception as e:
             logger.error(f"Error updating Portal: {e}")
-            raise HTTPException(status_code=500, detail=str(e))     
+            raise HTTPException(status_code=500, detail=str(e))
         
             
     async def update_user_by_id(self, user_id: int, request: UserUpdateRequestDTO, session_data):
-        
+        """
+        Update an existing user by ID.
+
+        Args:
+            user_id (int): Unique identifier of the user to update.
+            request (UserUpdateRequestDTO): DTO containing the fields allowed for update.
+            session_data: Metadata or authentication/session context associated with the request.
+
+        Returns:
+            dict: A structured response containing a success message and the updated user details.
+                Includes ID, name, email, role, agency, deleted_at, and updated_at timestamps.
+
+        Raises:
+            HTTPException: If any unexpected error occurs during the update process.
+        """
         logger.info(
-            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY_SERVICE,
+            constants.LOGGER_INFO_ADMIN_UPDATE_USER_SERVICE,
             extra={
                 "user_id": user_id,
                 "request": request.model_dump(exclude_none=True, exclude_unset=True)
@@ -56,7 +80,7 @@ class UserService:
             agency_user = updated_user["agency_user"]
                                     
             return {
-                "message": "User updated successfully", 
+                "message": constants.MESSAGE_UPDATE_USER, 
                 "user": {
                     "id": user.id,
                     "name": user.name,

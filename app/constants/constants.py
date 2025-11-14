@@ -16,6 +16,14 @@ LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE = "Service: Delete application file"
 LOGGER_INFO_ADMIN_UPDATE_QUOTE_SERVICE = "Service: Update quote"
 LOGGER_INFO_ADMIN_UPDATE_AGENCY_SERVICE = "Service: Update agency details"
 LOGGER_INFO_ADMIN_UPDATE_AGENCY = "Update agency details"
+LOGGER_INFO_ADMIN_CREATE_USER_SERVICE = "Service: Create user"
+LOGGER_INFO_ADMIN_UPDATE_USER_SERVICE = "Service: Update user by id"
+
+LOGGER_INFO_ADMIN_CREATE_USER = "Create user full"
+LOGGER_INFO_ADMIN_UPDATE_USER = "Update user full"
+
+MESSAGE_CREATE_USER = "User created successfully"
+MESSAGE_UPDATE_USER = "User updated successfully"
 
 TEMP_BUCKET_NAME = "pavo-textract-test"
 
