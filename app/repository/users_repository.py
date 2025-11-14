@@ -88,6 +88,12 @@ class UsersRepository:
             )
             .first()
         )
+        
+        if agency_user:
+            if request.deleted_at:
+                agency_user.deleted_at = datetime.now(timezone.utc)
+            else:
+                agency_user.deleted_at = None
 
         if not agency_user:
             raise HTTPException(status_code=404, detail="AgencyUser mapping not found")
@@ -104,6 +110,11 @@ class UsersRepository:
         user_role.role_id = request.role_id
         user_role.updated_at = datetime.now(timezone.utc)
         user.updated_at = datetime.now(timezone.utc)
+        
+        if request.deleted_at:
+            user_role.deleted_at = datetime.now(timezone.utc)
+        else:
+            user_role.deleted_at = None
         
         self.db.commit()
         self.db.refresh(user)
