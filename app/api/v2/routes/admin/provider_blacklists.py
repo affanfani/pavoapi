@@ -7,9 +7,8 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import oauth_middleware
 from app.utils.exceptions import UnauthorizedException
 
-from app.db.database import session_scope, session_scope_phoenix
-from app.schemas.provider_agency import ProviderAgencyCreateRequestDTO, ProviderAgencyRequestDTO
-from app.services.admin.user import UserService
+from app.db.database import session_scope
+from app.services.admin.provider_blacklist_service import ProviderBlacklistService
 
 
 router = APIRouter()
@@ -25,6 +24,6 @@ async def update_provider_blacklists_by_id(
     if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")
 
-    user_service = UserService(db)
+    provider_blacklist_service = ProviderBlacklistService(db)
 
-    return await user_service.update_provider_blacklists_by_id(id, session_data)
+    return await provider_blacklist_service.update_provider_blacklists_by_id(id, session_data)

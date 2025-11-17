@@ -9,7 +9,7 @@ from app.utils.exceptions import UnauthorizedException
 
 from app.db.database import session_scope, session_scope_phoenix
 from app.schemas.provider_agency import ProviderAgencyCreateRequestDTO, ProviderAgencyRequestDTO
-from app.services.admin.user import UserService
+from app.services.admin.provider_agency_service import ProviderAgencyService
 
 
 router = APIRouter()
@@ -25,9 +25,9 @@ async def create_provider_agency(
     if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")
     
-    userService = UserService(db)
+    provider_agency_service = ProviderAgencyService(db)
 
-    return await userService.create_provider_agency(request, session_data)
+    return await provider_agency_service.create_provider_agency(request, session_data)
 
 @router.put("/provider_uid/{provider_uid}/agency_uid/{agency_uid}")
 async def update_provider_agency_by_uids(
@@ -41,6 +41,6 @@ async def update_provider_agency_by_uids(
     if ADMIN not in roles:
         raise UnauthorizedException(detail="Access denied. Admins only.")
 
-    user_service = UserService(db)
+    provider_agency_service = ProviderAgencyService(db)
 
-    return await user_service.update_provider_agency_by_uids(provider_uid, agency_uid, request, session_data)
+    return await provider_agency_service.update_provider_agency_by_uids(provider_uid, agency_uid, request, session_data)

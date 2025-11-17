@@ -1,0 +1,31 @@
+import os
+from datetime import datetime
+from app.repository.provider_blacklist_repository import ProviderBlacklistRepository
+from app.core.log import logger
+from app.constants import constants
+
+
+class ProviderBlacklistService:
+    """
+    Service class for managing ProviderBlacklistsService.
+    """
+    def __init__(self, repository: ProviderBlacklistRepository):
+        """
+        Initializes the ProviderBlacklistService service with the given repository.
+        Args:
+            repository (ProviderBlacklistRepository): The repository instance used to interact
+                with the line of business data.
+        """
+        self.repository = repository
+    
+
+    def update_provider_blacklists_by_id(self, id: int):
+        
+        logger.info(
+            constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
+            extra={
+                "id": id,
+            }
+        )
+
+        return self.repository.update_provider_blacklists_by_id(id)
