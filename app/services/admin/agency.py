@@ -145,6 +145,13 @@ class AgencyService:
                 p.short_name AS provider_short_name,
                 p.accepts_new_quotes AS accepts_new_quotes,
                 pa.`reference` AS provider_agency_reference,
+                pa.username AS provider_agency_username,
+                pa.password AS provider_agency_password,
+                pa.finance_broker_fee_approval AS provider_agency_broker,
+                CASE 
+                    WHEN pa.deleted_at  IS NULL THEN 'Active'
+                    ELSE 'Inactive'
+                END AS provider_agency_status,
                 CASE 
                     WHEN pb.id IS NULL THEN 'Approved'
                     ELSE 'Not Approved'
@@ -172,7 +179,11 @@ class AgencyService:
                 "name": row["provider_name"],
                 "short_name": row["provider_short_name"],
                 "accepts_new_quotes": row["accepts_new_quotes"],
-                "provider_agency_reference": row["provider_agency_reference"],
+                "reference": row["provider_agency_reference"],
+                "username": row["provider_agency_username"],
+                "password": row["provider_agency_password"],
+                "deleted_at": row["provider_agency_status"],
+                "finance_broker_fee_approval": row["provider_agency_broker"],
                 "approval_status": row["approval_status"],
             }
             for row in result.mappings()
