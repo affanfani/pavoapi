@@ -143,6 +143,8 @@ class AgencyService:
                 p.provider_uid,
                 p.name AS provider_name,
                 p.short_name AS provider_short_name,
+                p.accepts_new_quotes AS accepts_new_quotes,
+                pa.`reference` AS provider_agency_reference,
                 CASE 
                     WHEN pb.id IS NULL THEN 'Approved'
                     ELSE 'Not Approved'
@@ -153,19 +155,24 @@ class AgencyService:
                 provider_blacklists pb 
                 ON pb.provider_uid = p.provider_uid 
                 AND pb.record_uid = :agency_uid
+            LEFT JOIN phoenix.provider_agencies pa
+                ON pa.provider_uid = p.provider_uid
+                AND agency_uid = :agency_uid
             WHERE 
                 p.active = 1;
         """
 
         result = self.phoenix_db.execute(
             text(provider_query), {"agency_uid": agency_info.agency_uid}
-        )
-
+        )        
+                    
         providers = [
             {
                 "provider_uid": row["provider_uid"],
                 "name": row["provider_name"],
                 "short_name": row["provider_short_name"],
+                "accepts_new_quotes": row["accepts_new_quotes"],
+                "provider_agency_reference": row["provider_agency_reference"],
                 "approval_status": row["approval_status"],
             }
             for row in result.mappings()
