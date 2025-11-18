@@ -36,9 +36,9 @@ class ProviderBlacklistRepository:
         return self.__handle_request_response(response)
     
     
-    def update_provider_blacklists_by_id(self, id: int):
+    def update_provider_blacklists_by_id(self, id: int, request: dict ):
         
         
-        response = self.api.make_request("PUT", f"/provider-blacklist/{id}")
+        response = self.api.make_request("PUT", f"/provider-blacklist/{id}", body_data=request)
 
         return self.__handle_request_response(response)

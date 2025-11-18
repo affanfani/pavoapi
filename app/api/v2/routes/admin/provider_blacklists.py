@@ -8,7 +8,7 @@ from app.core.middleware.oauth import oauth_middleware
 from app.utils.exceptions import UnauthorizedException
 
 from app.db.database import session_scope
-from app.schemas.provider_blacklist import ProviderBlacklistCreateRequestDTO
+from app.schemas.provider_blacklist import ProviderBlacklistCreateRequestDTO, ProviderBlacklistRequestDTO
 from app.services.admin.provider_blacklist_service import ProviderBlacklistService
 
 
@@ -33,6 +33,7 @@ async def create_provider_blacklist(
 @router.put("/{id}")
 async def update_provider_blacklists_by_id(
     id: int,
+    request: ProviderBlacklistRequestDTO,
     db: Session = Depends(session_scope),    
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
@@ -42,4 +43,4 @@ async def update_provider_blacklists_by_id(
 
     provider_blacklist_service = ProviderBlacklistService(db)
 
-    return await provider_blacklist_service.update_provider_blacklists_by_id(id, session_data)
+    return await provider_blacklist_service.update_provider_blacklists_by_id(id, request, session_data)
