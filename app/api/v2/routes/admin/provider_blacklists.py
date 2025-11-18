@@ -8,10 +8,26 @@ from app.core.middleware.oauth import oauth_middleware
 from app.utils.exceptions import UnauthorizedException
 
 from app.db.database import session_scope
+from app.schemas.provider_blacklist import ProviderBlacklistCreateRequestDTO
 from app.services.admin.provider_blacklist_service import ProviderBlacklistService
 
 
 router = APIRouter()
+
+
+@router.post("")
+async def create_provider_blacklist(    
+    request: ProviderBlacklistCreateRequestDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")
+    
+    provider_blacklist_service = ProviderBlacklistService(db)
+
+    return await provider_blacklist_service.create_provider_blacklist(request, session_data)
 
 
 @router.put("/{id}")

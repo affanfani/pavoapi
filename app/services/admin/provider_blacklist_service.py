@@ -1,5 +1,6 @@
 import os
 from datetime import datetime
+from app.schemas.provider_blacklist import ProviderBlacklistCreateRequestDTO
 from app.repository.provider_blacklist_repository import ProviderBlacklistRepository
 from app.core.log import logger
 from app.constants import constants
@@ -17,6 +18,16 @@ class ProviderBlacklistService:
                 with the line of business data.
         """
         self.repository = repository
+    
+    
+    def create_provider_blacklist(self, request: ProviderBlacklistCreateRequestDTO):
+        
+        logger.info(
+            constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
+            extra={"request": request}
+        )
+        
+        return self.repository.create_provider_blacklist(request)
     
 
     def update_provider_blacklists_by_id(self, id: int):

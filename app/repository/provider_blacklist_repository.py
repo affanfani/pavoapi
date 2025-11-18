@@ -29,6 +29,13 @@ class ProviderBlacklistRepository:
                 )
 
     
+    def create_provider_blacklist(self, request: dict):
+        
+        response = self.api.make_request("POST", f"/provider-blacklist/admin", body_data=request)
+
+        return self.__handle_request_response(response)
+    
+    
     def update_provider_blacklists_by_id(self, id: int):
         
         
