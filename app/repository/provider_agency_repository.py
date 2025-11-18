@@ -31,14 +31,14 @@ class ProviderAgencyRepository:
     
     def create_provider_agency(self, request: dict):
         
-        response = self.api.make_request("POST", f"/provider-agency", body_data=request)
+        response = self.api.make_request("POST", f"/provider-agency/admin", body_data=request)
 
         return self.__handle_request_response(response)
 
 
-    def update_provider_agency_by_uids(self, provider_uid: str, agency_uid: str, request: dict):
+    def update_provider_agency_by_uids(self, id: int, request: dict):
         
         
-        response = self.api.make_request("PUT", f"/provider-agency/provider_uid/{provider_uid}/agency_uid/{agency_uid}", body_data=request)
+        response = self.api.make_request("PUT", f"/provider-agency/admin/{id}", body_data=request)
 
         return self.__handle_request_response(response)

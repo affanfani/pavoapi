@@ -29,15 +29,14 @@ class ProviderAgencyService:
         
         return self.repository.create_provider_agency(request)
     
-    def update_provider_agency_by_uids(self, provider_uid: str, agency_uid: str, request: ProviderAgencyRequestDTO):
+    def update_provider_agency_by_uids(self, id: int, request: ProviderAgencyRequestDTO):
         
         logger.info(
             constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
             extra={
-                "provider_uid": provider_uid,
-                "agency_uid": agency_uid,
+                "id": id,
                 "request": request
             }
         )
 
-        return self.repository.update_provider_agency_by_uids(provider_uid, agency_uid, request)
+        return self.repository.update_provider_agency_by_uids(id, request)
