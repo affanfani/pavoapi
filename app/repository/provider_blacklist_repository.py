@@ -1,3 +1,4 @@
+from sqlalchemy.orm import Session
 from fastapi import HTTPException
 from app.utils.pavo_api import PavoAPI
 from app.core.log import logger
@@ -7,11 +8,12 @@ class ProviderBlacklistRepository:
     """
     Class to handle the quote repository.
     """
-    def __init__(self, pavo_api: PavoAPI):
+    def __init__(self, db: Session, pavo_api: PavoAPI):
         """
         Initialize the ProviderAgencyRepository class.
         :param pavo_api: Instance of PavoAPI class
         """
+        self.db = db
         self.api = pavo_api
 
     def __handle_request_response(self, response):

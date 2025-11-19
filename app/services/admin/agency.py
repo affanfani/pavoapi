@@ -156,7 +156,8 @@ class AgencyService:
                 CASE 
                     WHEN pb.id IS NULL THEN 'Approved'
                     ELSE 'Not Approved'
-                END AS approval_status
+                END AS approval_status,
+                pb.id AS blacklist_id
             FROM 
                 providers p
             LEFT JOIN 
@@ -187,6 +188,7 @@ class AgencyService:
                 "deleted_at": row["provider_agency_status"],
                 "finance_broker_fee_approval": row["provider_agency_broker"],
                 "approval_status": row["approval_status"],
+                "blacklist_id": row["blacklist_id"],
             }
             for row in result.mappings()
         ]
