@@ -32,7 +32,7 @@ class ProviderAgencyService:
         
         return self.repository.create_provider_agency(request)
     
-    async def update_provider_agency_by_uids(self, id: int, request: ProviderAgencyRequestDTO, session_data):
+    async def update_provider_agency_by_id(self, id: int, request: ProviderAgencyRequestDTO, session_data):
         
         logger.info(
             constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
@@ -42,4 +42,4 @@ class ProviderAgencyService:
             }
         )
 
-        return self.repository.update_provider_agency_by_uids(id, request)
+        return self.repository.update_provider_agency_by_id(id, request)

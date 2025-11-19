@@ -30,8 +30,8 @@ async def create_provider_agency(
     return await provider_agency_service.create_provider_agency(request, session_data)
 
 
-@router.put("/id/{id}")
-async def update_provider_agency_by_uids(
+@router.put("/{id}")
+async def update_provider_agency_by_id(
     id: int,
     request: ProviderAgencyRequestDTO,
     db: Session = Depends(session_scope),    
@@ -43,4 +43,4 @@ async def update_provider_agency_by_uids(
 
     provider_agency_service = ProviderAgencyService(db)
 
-    return await provider_agency_service.update_provider_agency_by_uids(id, request, session_data)
+    return await provider_agency_service.update_provider_agency_by_id(id, request, session_data)

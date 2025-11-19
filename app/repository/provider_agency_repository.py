@@ -65,9 +65,10 @@ class ProviderAgencyRepository:
                 detail="An unexpected error occurred while processing your request."
             )
 
-    def update_provider_agency_by_uids(self, id: int, request: dict):
+    def update_provider_agency_by_id(self, id: int, request: dict):
         
+        request_dict = request.model_dump(exclude_none=True, exclude_unset=True)
         
-        response = self.api.make_request("PUT", f"/provider-agency/admin/{id}", body_data=request)
+        response = self.api.make_request("PUT", f"/provider-agency/admin/{id}", body_data=request_dict)
 
         return self.__handle_request_response(response)
