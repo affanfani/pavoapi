@@ -26,7 +26,7 @@ class ProviderBlacklistService:
     async def create_provider_blacklist(self, request: ProviderBlacklistCreateRequestDTO, session_data):
         
         logger.info(
-            constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
+            constants.LOGGER_INFO_ADMIN_CREATE_PROVIDER_BLACKLIST_SERVICE,
             extra={"request": request}
         )
         
@@ -36,7 +36,7 @@ class ProviderBlacklistService:
     async def update_provider_blacklists_by_id(self, id: int, request: ProviderBlacklistRequestDTO, session_data):
         
         logger.info(
-            constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
+            constants.LOGGER_INFO_ADMIN_UPDATE_PROVIDER_BLACKLIST_SERVICE,
             extra={
                 "id": id,
                 "request": request
@@ -49,7 +49,7 @@ class ProviderBlacklistService:
     async def delete_provider_blacklist_by_provider_uid(self, provider_uid: str, record_uid: str, session_data):
         
         logger.info(
-            constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
+            constants.LOGGER_INFO_ADMIN_DELETE_PROVIDER_BLACKLIST_SERVICE,
             extra={
                 "provider_uid": provider_uid,
                 "record_uid": record_uid

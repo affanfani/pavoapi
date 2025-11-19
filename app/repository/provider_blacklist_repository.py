@@ -2,15 +2,16 @@ from sqlalchemy.orm import Session
 from fastapi import HTTPException
 from app.utils.pavo_api import PavoAPI
 from app.core.log import logger
+from app.constants import constants
 
 
 class ProviderBlacklistRepository:
     """
-    Class to handle the quote repository.
+    Class to handle the ProviderBlacklist repository.
     """
     def __init__(self, db: Session, pavo_api: PavoAPI):
         """
-        Initialize the ProviderAgencyRepository class.
+        Initialize the ProviderBlacklistRepository class.
         :param pavo_api: Instance of PavoAPI class
         """
         self.db = db
@@ -32,6 +33,12 @@ class ProviderBlacklistRepository:
 
     
     def create_provider_blacklist(self, request: dict):
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_CREATE_PROVIDER_BLACKLIST,
+            extra={
+                "payload": request.model_dump(exclude_none=True, exclude_unset=True)
+            }
+        )
         
         request_dict = request.model_dump(exclude_none=True, exclude_unset=True)
         
@@ -41,6 +48,13 @@ class ProviderBlacklistRepository:
     
     
     def update_provider_blacklists_by_id(self, id: int, request: dict ):
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_PROVIDER_BLACKLIST,
+            extra={
+                "id": id,
+                "payload": request
+            }
+        )
         request_dict = request.model_dump(exclude_none=True, exclude_unset=True)
                 
         response = self.api.make_request("PUT", f"/provider-blacklist/admin/{id}", body_data=request_dict)
@@ -49,7 +63,13 @@ class ProviderBlacklistRepository:
     
     
     def delete_provider_blacklist_by_provider_uid(self, provider_uid: str, record_uid: str):        
-                
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_DELETE_PROVIDER_BLACKLIST,
+            extra={
+                "provider_uid": provider_uid,
+                "record_uid": record_uid
+            }
+        )        
         response = self.api.make_request("DELETE", f"/provider-blacklist/admin/provider_uid/{provider_uid}/record_uid/{record_uid}")
 
         return self.__handle_request_response(response)

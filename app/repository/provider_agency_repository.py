@@ -3,11 +3,12 @@ from fastapi import HTTPException, status
 from app.utils.pavo_api import PavoAPI
 from app.schemas.provider_agency import ProviderAgencyCreateRequestDTO
 from app.core.log import logger
+from app.constants import constants
 
 
 class ProviderAgencyRepository:
     """
-    Class to handle the quote repository.
+    Class to handle the ProviderAgency repository.
     """
     def __init__(self, db: Session, pavo_api: PavoAPI):
         """
@@ -33,6 +34,12 @@ class ProviderAgencyRepository:
 
     
     def create_provider_agency(self, request: ProviderAgencyCreateRequestDTO):
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_CREATE_PROVIDER_AGENCY,
+            extra={
+                "payload": request.model_dump(exclude_none=True, exclude_unset=True)
+            }
+        )
         
         request_dict = request.model_dump(exclude_none=True, exclude_unset=True)
         
@@ -66,6 +73,13 @@ class ProviderAgencyRepository:
             )
 
     def update_provider_agency_by_id(self, id: int, request: dict):
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_PROVIDER_AGENCY,
+            extra={
+                "id": id,
+                "payload": request
+            }
+        )
         
         request_dict = request.model_dump(exclude_none=True, exclude_unset=True)
         

@@ -26,7 +26,7 @@ class ProviderAgencyService:
     async def create_provider_agency(self, request: ProviderAgencyCreateRequestDTO, session_data):
         
         logger.info(
-            constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
+            constants.LOGGER_INFO_ADMIN_CREATE_PROVIDER_AGENCY_SERVICE,
             extra={"request": request}
         )
         
@@ -35,7 +35,7 @@ class ProviderAgencyService:
     async def update_provider_agency_by_id(self, id: int, request: ProviderAgencyRequestDTO, session_data):
         
         logger.info(
-            constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
+            constants.LOGGER_INFO_ADMIN_UPDATE_PROVIDER_AGENCY_SERVICE,
             extra={
                 "id": id,
                 "request": request
