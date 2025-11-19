@@ -154,8 +154,9 @@ class AgencyService:
                     ELSE 'Inactive'
                 END AS provider_agency_status,
                 CASE 
-                    WHEN pb.id IS NULL THEN 'Approved'
-                    ELSE 'Not Approved'
+                    WHEN pb.id IS NULL THEN 'Approved' 
+                    WHEN pb.deleted_at IS NULL THEN 'Not Approved' 
+                    ELSE 'Approved'
                 END AS approval_status,
                 pb.id AS blacklist_id
             FROM 
@@ -166,7 +167,7 @@ class AgencyService:
                 AND pb.record_uid = :agency_uid
             LEFT JOIN phoenix.provider_agencies pa
                 ON pa.provider_uid = p.provider_uid
-                AND agency_uid = :agency_uid
+                AND pa.agency_uid = :agency_uid
             WHERE 
                 p.active = 1;
         """

@@ -33,14 +33,16 @@ class ProviderBlacklistRepository:
     
     def create_provider_blacklist(self, request: dict):
         
-        response = self.api.make_request("POST", f"/provider-blacklist/admin", body_data=request)
+        request_dict = request.model_dump(exclude_none=True, exclude_unset=True)
+        
+        response = self.api.make_request("POST", f"/provider-blacklist/admin", body_data=request_dict)
 
         return self.__handle_request_response(response)
     
     
     def update_provider_blacklists_by_id(self, id: int, request: dict ):
-        
-        
-        response = self.api.make_request("PUT", f"/provider-blacklist/{id}", body_data=request)
+        request_dict = request.model_dump(exclude_none=True, exclude_unset=True)
+                
+        response = self.api.make_request("PUT", f"/provider-blacklist/admin/{id}", body_data=request_dict)
 
         return self.__handle_request_response(response)

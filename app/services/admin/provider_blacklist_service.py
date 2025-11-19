@@ -23,7 +23,7 @@ class ProviderBlacklistService:
         self.repository = ProviderBlacklistRepository(self.db, self.api)
     
     
-    def create_provider_blacklist(self, request: ProviderBlacklistCreateRequestDTO, session_data):
+    async def create_provider_blacklist(self, request: ProviderBlacklistCreateRequestDTO, session_data):
         
         logger.info(
             constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
@@ -33,7 +33,7 @@ class ProviderBlacklistService:
         return self.repository.create_provider_blacklist(request)
     
 
-    def update_provider_blacklists_by_id(self, id: int, request: ProviderBlacklistRequestDTO, session_data):
+    async def update_provider_blacklists_by_id(self, id: int, request: ProviderBlacklistRequestDTO, session_data):
         
         logger.info(
             constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
