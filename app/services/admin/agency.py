@@ -144,6 +144,7 @@ class AgencyService:
                 p.name AS provider_name,
                 p.short_name AS provider_short_name,
                 p.accepts_new_quotes AS accepts_new_quotes,
+                pa.id AS provider_agency_id,
                 pa.`reference` AS provider_agency_reference,
                 pa.username AS provider_agency_username,
                 pa.password AS provider_agency_password,
@@ -175,6 +176,7 @@ class AgencyService:
                     
         providers = [
             {
+                "provider_agency_id": row["provider_agency_id"],
                 "provider_uid": row["provider_uid"],
                 "name": row["provider_name"],
                 "short_name": row["provider_short_name"],

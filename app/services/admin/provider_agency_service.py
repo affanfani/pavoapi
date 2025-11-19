@@ -1,5 +1,6 @@
-import os
+from sqlalchemy.orm import Session
 from datetime import datetime
+from app.utils.pavo_api import PavoAPI
 from app.repository.provider_agency_repository import ProviderAgencyRepository
 from app.schemas.provider_agency import ProviderAgencyCreateRequestDTO, ProviderAgencyRequestDTO
 from app.core.log import logger
@@ -10,17 +11,19 @@ class ProviderAgencyService:
     """
     Service class for managing ProviderAgencyService.
     """
-    def __init__(self, repository: ProviderAgencyRepository):
+    def __init__(self, db: Session):
         """
         Initializes the ProviderAgencyService service with the given repository.
         Args:
             repository (ProviderAgencyRepository): The repository instance used to interact
                 with the line of business data.
         """
-        self.repository = repository
+        self.db = db
+        self.api = PavoAPI()
+        self.repository = ProviderAgencyRepository(self.db, self.api)
     
 
-    def create_provider_agency(self, request: ProviderAgencyCreateRequestDTO):
+    async def create_provider_agency(self, request: ProviderAgencyCreateRequestDTO, session_data):
         
         logger.info(
             constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
@@ -29,7 +32,7 @@ class ProviderAgencyService:
         
         return self.repository.create_provider_agency(request)
     
-    def update_provider_agency_by_uids(self, id: int, request: ProviderAgencyRequestDTO):
+    async def update_provider_agency_by_uids(self, id: int, request: ProviderAgencyRequestDTO, session_data):
         
         logger.info(
             constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,

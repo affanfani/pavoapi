@@ -1,5 +1,7 @@
-from fastapi import HTTPException
+from sqlalchemy.orm import Session
+from fastapi import HTTPException, status
 from app.utils.pavo_api import PavoAPI
+from app.schemas.provider_agency import ProviderAgencyCreateRequestDTO
 from app.core.log import logger
 
 
@@ -7,11 +9,12 @@ class ProviderAgencyRepository:
     """
     Class to handle the quote repository.
     """
-    def __init__(self, pavo_api: PavoAPI):
+    def __init__(self, db: Session, pavo_api: PavoAPI):
         """
         Initialize the ProviderAgencyRepository class.
         :param pavo_api: Instance of PavoAPI class
         """
+        self.db = db
         self.api = pavo_api
 
     def __handle_request_response(self, response):
@@ -29,12 +32,38 @@ class ProviderAgencyRepository:
                 )
 
     
-    def create_provider_agency(self, request: dict):
+    def create_provider_agency(self, request: ProviderAgencyCreateRequestDTO):
         
-        response = self.api.make_request("POST", f"/provider-agency/admin", body_data=request)
+        request_dict = request.model_dump(exclude_none=True, exclude_unset=True)
+        
+        try:
+        
+            response = self.api.make_request("POST", f"/provider-agency/admin", body_data=request_dict)
+            
+            if response.status_code == 409:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=response.json().get("detail", "There is already an assignment for this provider.")
+                )
+                
+            if response.status_code != 200:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="An unexpected error occurred with the PavoAPI service."
+                )
 
-        return self.__handle_request_response(response)
+            return self.__handle_request_response(response)
+        
+        except HTTPException as e:            
+            logger.error(f"Conflict error: {e.detail}")
+            raise e
 
+        except Exception as e:
+            logger.error(f"Unexpected error during API call: {str(e)}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="An unexpected error occurred while processing your request."
+            )
 
     def update_provider_agency_by_uids(self, id: int, request: dict):
         
