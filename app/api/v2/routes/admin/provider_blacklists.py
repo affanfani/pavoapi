@@ -44,3 +44,19 @@ async def update_provider_blacklists_by_id(
     provider_blacklist_service = ProviderBlacklistService(db)
 
     return await provider_blacklist_service.update_provider_blacklists_by_id(id, request, session_data)
+
+
+@router.delete("/provider_uid/{provider_uid}/record_uid/{record_uid}")
+async def delete_provider_blacklist_by_provider_uid(
+    provider_uid: str, 
+    record_uid: str,
+    db: Session = Depends(session_scope),    
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    roles = getattr(session_data, "roles", [])
+    if ADMIN not in roles:
+        raise UnauthorizedException(detail="Access denied. Admins only.")
+
+    provider_blacklist_service = ProviderBlacklistService(db)
+
+    return await provider_blacklist_service.delete_provider_blacklist_by_provider_uid(provider_uid, record_uid, session_data)

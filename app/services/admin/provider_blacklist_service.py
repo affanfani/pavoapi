@@ -44,3 +44,16 @@ class ProviderBlacklistService:
         )
 
         return self.repository.update_provider_blacklists_by_id(id, request)
+    
+    
+    async def delete_provider_blacklist_by_provider_uid(self, provider_uid: str, record_uid: str, session_data):
+        
+        logger.info(
+            constants.LOGGER_INFO_UPDATE_APPLICATION_SERVICE,
+            extra={
+                "provider_uid": provider_uid,
+                "record_uid": record_uid
+            }
+        )
+
+        return self.repository.delete_provider_blacklist_by_provider_uid(provider_uid, record_uid)

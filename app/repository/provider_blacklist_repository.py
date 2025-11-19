@@ -46,3 +46,10 @@ class ProviderBlacklistRepository:
         response = self.api.make_request("PUT", f"/provider-blacklist/admin/{id}", body_data=request_dict)
 
         return self.__handle_request_response(response)
+    
+    
+    def delete_provider_blacklist_by_provider_uid(self, provider_uid: str, record_uid: str):        
+                
+        response = self.api.make_request("DELETE", f"/provider-blacklist/admin/provider_uid/{provider_uid}/record_uid/{record_uid}")
+
+        return self.__handle_request_response(response)
