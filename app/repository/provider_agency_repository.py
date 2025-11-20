@@ -34,6 +34,22 @@ class ProviderAgencyRepository:
 
     
     def create_provider_agency(self, request: ProviderAgencyCreateRequestDTO):
+        """
+        Creates a new provider agency by sending a request to the external API.
+
+        Logs the request details and handles the response, including error handling for conflicts and unexpected issues.
+
+        Args:
+            request (ProviderAgencyCreateRequestDTO): The data required to create the provider agency.
+
+        Returns:
+            dict: The response from the API, containing the result of the agency creation.
+
+        Raises:
+            HTTPException: 
+                - If a conflict occurs (HTTP 409) when the provider already exists.
+                - If an unexpected error occurs during the API request (HTTP 500).
+        """
         logger.info(
             constants.LOGGER_INFO_ADMIN_CREATE_PROVIDER_AGENCY,
             extra={
@@ -73,6 +89,18 @@ class ProviderAgencyRepository:
             )
 
     def update_provider_agency_by_id(self, id: int, request: dict):
+        """
+        Updates an existing provider agency by sending an update request to the external API.
+
+        Logs the request details and handles the response.
+
+        Args:
+            id (int): The ID of the provider agency to update.
+            request (dict): The data required to update the provider agency.
+
+        Returns:
+            dict: The response from the API, containing the result of the update operation.
+        """
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_PROVIDER_AGENCY,
             extra={

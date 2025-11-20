@@ -33,10 +33,24 @@ class ProviderBlacklistRepository:
 
     
     def create_provider_blacklist(self, request: dict):
+        """
+        Creates a new provider blacklist entry by sending a POST request to the Pavo API.
+
+        Logs the request payload and delegates the request handling to the API.
+
+        Args:
+            request (dict): A dictionary containing the data required to create a new provider blacklist entry.
+
+        Returns:
+            dict: The response from the Pavo API, typically containing the details of the created blacklist entry.
+
+        Raises:
+            HTTPException: If an error occurs while making the API request or if the response indicates failure.
+        """
         logger.info(
             constants.LOGGER_INFO_ADMIN_CREATE_PROVIDER_BLACKLIST,
             extra={
-                "payload": request.model_dump(exclude_none=True, exclude_unset=True)
+                "payload": request
             }
         )
         
@@ -48,6 +62,21 @@ class ProviderBlacklistRepository:
     
     
     def update_provider_blacklists_by_id(self, id: int, request: dict ):
+        """
+        Updates an existing provider blacklist entry by sending a PUT request to the Pavo API.
+
+        Logs the request details and delegates the request handling to the API.
+
+        Args:
+            id (int): The unique identifier of the provider blacklist entry to update.
+            request (dict): A dictionary containing the updated data for the provider blacklist entry.
+
+        Returns:
+            dict: The response from the Pavo API, typically containing the updated blacklist entry details.
+
+        Raises:
+            HTTPException: If an error occurs while making the API request or if the response indicates failure.
+        """
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_PROVIDER_BLACKLIST,
             extra={
@@ -63,6 +92,21 @@ class ProviderBlacklistRepository:
     
     
     def delete_provider_blacklist_by_provider_uid(self, provider_uid: str, record_uid: str):        
+        """
+        Deletes a provider blacklist entry by sending a DELETE request to the Pavo API.
+
+        Logs the request details and delegates the request handling to the API.
+
+        Args:
+            provider_uid (str): The unique identifier of the provider to be removed from the blacklist.
+            record_uid (str): The unique identifier of the record associated with the provider.
+
+        Returns:
+            dict: The response from the Pavo API, typically confirming successful deletion.
+
+        Raises:
+            HTTPException: If an error occurs while making the API request or if the response indicates failure.
+        """
         logger.info(
             constants.LOGGER_INFO_ADMIN_DELETE_PROVIDER_BLACKLIST,
             extra={
