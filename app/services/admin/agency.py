@@ -90,7 +90,12 @@ class AgencyService:
             .join(AgencyUser, Agency.id == AgencyUser.agency_id)
             .join(User, AgencyUser.user_id == User.id)
             .outerjoin(UserRole, User.id == UserRole.user_id)
-            .filter(Agency.id == agency_id, Agency.deleted_at == None)
+            .filter(
+                Agency.id == agency_id, 
+                Agency.deleted_at == None,
+                User.deleted_at == None,
+                UserRole.deleted_at == None
+            )
         )
 
         # Execute the query and return the results
