@@ -92,9 +92,7 @@ class AgencyService:
             .outerjoin(UserRole, User.id == UserRole.user_id)
             .filter(
                 Agency.id == agency_id, 
-                Agency.deleted_at == None,
-                User.deleted_at == None,
-                UserRole.deleted_at == None
+                Agency.deleted_at == None                
             )
         )
 
