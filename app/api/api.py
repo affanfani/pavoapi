@@ -17,7 +17,7 @@ from .v1.routes import (
     unsubscribe_mail,
     endorsements,
     notifications,
-    signed_agreement_file_analysis
+    signed_agreement_file_analysis, 
 )
 
 from app.api.v1.routes.public_files import router as public_files_router
@@ -33,7 +33,8 @@ from .v1.routes.admin import(
     line_of_business as admin_line_of_business,
     policy as admin_policy,
     payments as admin_payments,
-    quotes as admin_quote
+    quotes as admin_quote,
+    users as admin_users,
 )
 
 
@@ -93,6 +94,7 @@ router_v1_secured.include_router(admin_carriers.router, prefix="/admin/carriers"
 router_v1_secured.include_router(admin_line_of_business.router, prefix="/admin/lob", tags=["lob", "admin"])
 router_v1_secured.include_router(admin_policy.router, prefix="/admin/policy", tags=["policy", "admin"])
 router_v1_secured.include_router(admin_quote.router, prefix="/admin/quote", tags=["quote", "admin"])
+router_v1_secured.include_router(admin_users.router, prefix="/admin/users", tags=["users", "admin"])
 
 # Claim Routes
 # =============================================================================
