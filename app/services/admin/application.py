@@ -785,16 +785,16 @@ class ApplicationService:
 
         return AdminUpdateQuoteStatusDTO(status=new_status)
 
-    async def void_application(self, application_id: int):
+    async def void_application(self, application_uid: str):
         url = "/applications/status/"
 
         body_data = {
-            "uid": str(application_id),
+            "uid": str(application_uid),
             "status": "voided",
         }
         try:
             # Make the API request to update the application status
-            response = await self.api.make_request("PATCH", url, body_data=body_data)
+            response = self.api.make_request("PATCH", url, body_data=body_data)
 
             if response.status_code == 204:
                 return {"message": "success"}
