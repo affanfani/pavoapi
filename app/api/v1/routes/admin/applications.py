@@ -115,9 +115,9 @@ async def application_quote_status_update(
     )
 
 
-@router.patch("/status/void/{application_id}")
+@router.patch("/status/void/{application_uid}")
 async def void_application(
-    application_id: int,
+    application_uid: str,
     db: Session = Depends(session_scope_phoenix),
     session_data: SimpleNamespace = Depends(oauth_middleware),
 ):
@@ -127,7 +127,7 @@ async def void_application(
 
     applicationService = ApplicationService(db)
 
-    return await applicationService.void_application(application_id)
+    return await applicationService.void_application(application_uid)
 
 
 @router.patch("/status/update/{application_uid}")
