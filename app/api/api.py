@@ -41,7 +41,9 @@ from .v1.routes.admin import(
 from .v2.routes.admin import( 
     applications as admin_applications_v2,
     application_file as admin_applications_file_v2,
-    s3_uploads as admin_s3_uploads_v2
+    s3_uploads as admin_s3_uploads_v2,
+    provider_agencies as admin_provider_agencies,
+    provider_blacklists as admin_provider_blacklists,
 )
 
 from .v1.routes.claims import( 
@@ -113,3 +115,5 @@ router_v2_secured = APIRouter( dependencies=[Depends(is_authenticated)])
 router_v2_secured.include_router(admin_applications_v2.router, prefix="/admin/applications", tags=["applications", "admin", "v2"])
 router_v2_secured.include_router(admin_applications_file_v2.router, prefix="/admin/application-files", tags=["application-files", "admin", "v2"])
 router_v2_secured.include_router(admin_s3_uploads_v2.router, prefix="/admin/s3-uploads", tags=["s3-uploads", "admin", "v2"])
+router_v2_secured.include_router(admin_provider_agencies.router, prefix="/admin/provider-agencies", tags=["provider-agencies", "admin", "v2"])
+router_v2_secured.include_router(admin_provider_blacklists.router, prefix="/admin/provider-blacklists", tags=["provider-blacklists", "admin", "v2"])
