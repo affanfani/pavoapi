@@ -17,7 +17,7 @@ from .v1.routes import (
     unsubscribe_mail,
     endorsements,
     notifications,
-    signed_agreement_file_analysis
+    signed_agreement_file_analysis, 
 )
 
 from app.api.v1.routes.public_files import router as public_files_router
@@ -32,14 +32,18 @@ from .v1.routes.admin import(
     carriers as admin_carriers,
     line_of_business as admin_line_of_business,
     policy as admin_policy,
-    payments as admin_payments
+    payments as admin_payments,
+    quotes as admin_quote,
+    users as admin_users,
 )
 
 
 from .v2.routes.admin import( 
     applications as admin_applications_v2,
     application_file as admin_applications_file_v2,
-    s3_uploads as admin_s3_uploads_v2
+    s3_uploads as admin_s3_uploads_v2,
+    provider_agencies as admin_provider_agencies,
+    provider_blacklists as admin_provider_blacklists,
 )
 
 from .v1.routes.claims import( 
@@ -91,6 +95,8 @@ router_v1_secured.include_router(admin_intermediary.router, prefix="/admin/inter
 router_v1_secured.include_router(admin_carriers.router, prefix="/admin/carriers", tags=["carriers", "admin"])
 router_v1_secured.include_router(admin_line_of_business.router, prefix="/admin/lob", tags=["lob", "admin"])
 router_v1_secured.include_router(admin_policy.router, prefix="/admin/policy", tags=["policy", "admin"])
+router_v1_secured.include_router(admin_quote.router, prefix="/admin/quote", tags=["quote", "admin"])
+router_v1_secured.include_router(admin_users.router, prefix="/admin/users", tags=["users", "admin"])
 
 # Claim Routes
 # =============================================================================
@@ -109,3 +115,5 @@ router_v2_secured = APIRouter( dependencies=[Depends(is_authenticated)])
 router_v2_secured.include_router(admin_applications_v2.router, prefix="/admin/applications", tags=["applications", "admin", "v2"])
 router_v2_secured.include_router(admin_applications_file_v2.router, prefix="/admin/application-files", tags=["application-files", "admin", "v2"])
 router_v2_secured.include_router(admin_s3_uploads_v2.router, prefix="/admin/s3-uploads", tags=["s3-uploads", "admin", "v2"])
+router_v2_secured.include_router(admin_provider_agencies.router, prefix="/admin/provider-agencies", tags=["provider-agencies", "admin", "v2"])
+router_v2_secured.include_router(admin_provider_blacklists.router, prefix="/admin/provider-blacklists", tags=["provider-blacklists", "admin", "v2"])

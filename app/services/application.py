@@ -255,11 +255,13 @@ class ApplicationService:
                 # Try new format first
                 new_s3_key = self.generate_s3_key(quote_uid[0], application_uid=application_uid)
                 pfa_signed = await generate_presigned_url(new_s3_key)
+                logger.info("check pfa signed url new format", extra={"pfa_signed": pfa_signed})
                 
                 # If new format fails, try old format
                 if pfa_signed is None:
                     old_s3_key = self.generate_s3_key(quote_uid[0], use_old_format=True)
                     pfa_signed = await generate_presigned_url(old_s3_key)
+                    logger.info("check pfa signed url OLD format", extra={"pfa_signed": pfa_signed})
             else:
                 pfa_signed = None
             data = response.json()
@@ -1421,40 +1423,13 @@ class ApplicationService:
         body = None
         status = self.get_application_status(application_uid,phoenix_db)
 
-        if accepted_quote.get("providerShortName") == "FIRSTLink":
-
-            if status in ["activated", "latePayment", "intentToCancel"]:
-                # Update the subject and made a new email having the different content
-                account_number = accepted_quote.get('accountNumber', '')
-                account_number_block = f"<p><strong>Account Number:</strong> {account_number}</p>" if account_number else ""
-                subject = "Insurance payment reminder"
-                body = firstinsure_email_body.format(
-                    account_number_block= account_number_block,
-                    insured_name=name,
-                    agency_name=agency.name,
-                    agent_email=session_data.email,
-                    finance_agreement_url=presigned_url
-                )                    
-            else:
-                # preparing email body with all required variables and the updated pament_link
-                payment_link= "https://www.firstecomplete.com/?entity=G04878"  
-                body = generate_firstlink_email_body(
-                    quote_number=quote_number,
-                    insured_name=name,
-                    agency_name=agency.name,
-                    agent_email=session_data.email,
-                    payment_link=payment_link,
-                    finance_agreement_url=presigned_url
-                )
-        else:
-            # preparing email body with all required variables
-            body = generate_firstlink_email_body(
-                insured_name=name,
-                agency_name=agency.name,
-                agent_email=session_data.email,
-                payment_link=payment_link,
-                finance_agreement_url=presigned_url
-            )
+        body = generate_firstlink_email_body(
+            insured_name=name,
+            agency_name=agency.name,
+            agent_email=session_data.email,
+            payment_link=payment_link,
+            finance_agreement_url=presigned_url
+        )
 
         return subject,body
 

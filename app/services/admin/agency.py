@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from app.models.agencies import Agency
 from app.models.users import User
 from sqlalchemy.orm import Session
@@ -6,12 +7,19 @@ from app.models.user_roles import UserRole
 from app.models.agency_users import AgencyUser
 from app.utils.aws import generate_presigned_url
 from app.utils.roles import ADMIN, AGENCY_MEMBER, AGENCY_ADMIN
+from app.schemas.agency import UpdateAgencyDetailsDTO
+from app.repository.agencies_repository import AgenciesRepository
+from app.utils.pavo_api import PavoAPI
+from app.constants import constants
+from app.core.log import logger
 
 
 class AgencyService:
     def __init__(self, db: Session, phoenix_db):
         self.db = db
         self.phoenix_db = phoenix_db
+        pavo_api = PavoAPI()
+        self.repository = AgenciesRepository(pavo_api=pavo_api, db=self.db)
 
     # get all the agencies.
     async def get_all_agencies(self):
@@ -77,11 +85,15 @@ class AgencyService:
                 User.name.label("user_name"),
                 User.email.label("user_email"),
                 UserRole.role_id.label("user_role"),
+                AgencyUser.deleted_at.label("user_status")
             )
             .join(AgencyUser, Agency.id == AgencyUser.agency_id)
             .join(User, AgencyUser.user_id == User.id)
             .outerjoin(UserRole, User.id == UserRole.user_id)
-            .filter(Agency.id == agency_id, Agency.deleted_at == None)
+            .filter(
+                Agency.id == agency_id, 
+                Agency.deleted_at == None                
+            )
         )
 
         # Execute the query and return the results
@@ -92,11 +104,11 @@ class AgencyService:
 
         # Format the result into a single agency object with associated users
         agency_info = result[0][0]
-        agency_info = result[0][0]
         users = []
         user_role: str
-
-        for _, user_id, user_name, user_email, user_role in result:
+                
+        for row in result:
+            agency, user_id, user_name, user_email, user_role, user_status = row
             if user_role == ADMIN:
                 user_role = "ADMIN"
             elif user_role == AGENCY_ADMIN:
@@ -109,6 +121,7 @@ class AgencyService:
                     "user_name": user_name,
                     "user_email": user_email,
                     "user_role": user_role,
+                    "user_status": "active" if user_status is None else "inactive"
                 }
             )
 
@@ -133,30 +146,53 @@ class AgencyService:
                 p.provider_uid,
                 p.name AS provider_name,
                 p.short_name AS provider_short_name,
+                p.accepts_new_quotes AS accepts_new_quotes,
+                pa.id AS provider_agency_id,
+                pa.`reference` AS provider_agency_reference,
+                pa.username AS provider_agency_username,
+                pa.password AS provider_agency_password,
+                pa.finance_broker_fee_approval AS provider_agency_broker,
                 CASE 
-                    WHEN pb.id IS NULL THEN 'Approved'
-                    ELSE 'Not Approved'
-                END AS approval_status
+                    WHEN pa.deleted_at  IS NULL THEN 'Active'
+                    ELSE 'Inactive'
+                END AS provider_agency_status,
+                CASE 
+                    WHEN pb.id IS NULL THEN 'Approved' 
+                    WHEN pb.deleted_at IS NULL THEN 'Not Approved' 
+                    ELSE 'Approved'
+                END AS approval_status,
+                pb.id AS blacklist_id
             FROM 
                 providers p
             LEFT JOIN 
                 provider_blacklists pb 
                 ON pb.provider_uid = p.provider_uid 
                 AND pb.record_uid = :agency_uid
+            LEFT JOIN phoenix.provider_agencies pa
+                ON pa.provider_uid = p.provider_uid
+                AND pa.agency_uid = :agency_uid
             WHERE 
                 p.active = 1;
         """
 
         result = self.phoenix_db.execute(
             text(provider_query), {"agency_uid": agency_info.agency_uid}
-        )
-
+        )        
+                    
         providers = [
             {
+                "provider_agency_id": row["provider_agency_id"],
                 "provider_uid": row["provider_uid"],
                 "name": row["provider_name"],
                 "short_name": row["provider_short_name"],
+                "accepts_new_quotes": row["accepts_new_quotes"],
+                "reference": row["provider_agency_reference"],
+                "username": row["provider_agency_username"],
+                "password": row["provider_agency_password"],
+                "deleted_at": row["provider_agency_status"],
+                "finance_broker_fee_approval": row["provider_agency_broker"],
                 "approval_status": row["approval_status"],
+                "blacklist_id": row["blacklist_id"],
             }
             for row in result.mappings()
         ]
@@ -189,3 +225,33 @@ class AgencyService:
             "users": users,
             "providers": providers,
         }
+        
+    async def update_agency_details(self, agency_id: int, request: UpdateAgencyDetailsDTO, session_data):
+        """
+        Updates an existing agency with the provided information.
+        Args:
+            agency_id (str): The unique identifier of the agency to be updated.
+            request (UpdateAgencyDetailsDTO): An object containing the updated agency details.
+            session_data: Session-specific data for the current operation (type unspecified).
+        Returns:
+            The result of the agency modification operation, as returned by the repository.
+        """
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY_SERVICE,
+            extra={
+                "agency_id": agency_id,
+                "request": request.model_dump(exclude_none=True, exclude_unset=True)
+            }
+        ) 
+       
+        result = self.repository.update_agency_details(agency_id, request)
+        
+        if not result:
+            raise HTTPException(status_code=404, detail="Agency not found")
+        
+        try:
+            clean_data = request.model_dump(exclude_none=True, exclude_unset=True)
+            self.repository.update_phoenix_agency(result["agency_uid"], clean_data)
+        except Exception as e:
+            logger.error(f"Error updating Phoenix: {e}")        
+        
