@@ -90,7 +90,10 @@ class AgencyService:
             .join(AgencyUser, Agency.id == AgencyUser.agency_id)
             .join(User, AgencyUser.user_id == User.id)
             .outerjoin(UserRole, User.id == UserRole.user_id)
-            .filter(Agency.id == agency_id, Agency.deleted_at == None)
+            .filter(
+                Agency.id == agency_id, 
+                Agency.deleted_at == None                
+            )
         )
 
         # Execute the query and return the results
@@ -143,30 +146,53 @@ class AgencyService:
                 p.provider_uid,
                 p.name AS provider_name,
                 p.short_name AS provider_short_name,
+                p.accepts_new_quotes AS accepts_new_quotes,
+                pa.id AS provider_agency_id,
+                pa.`reference` AS provider_agency_reference,
+                pa.username AS provider_agency_username,
+                pa.password AS provider_agency_password,
+                pa.finance_broker_fee_approval AS provider_agency_broker,
                 CASE 
-                    WHEN pb.id IS NULL THEN 'Approved'
-                    ELSE 'Not Approved'
-                END AS approval_status
+                    WHEN pa.deleted_at  IS NULL THEN 'Active'
+                    ELSE 'Inactive'
+                END AS provider_agency_status,
+                CASE 
+                    WHEN pb.id IS NULL THEN 'Approved' 
+                    WHEN pb.deleted_at IS NULL THEN 'Not Approved' 
+                    ELSE 'Approved'
+                END AS approval_status,
+                pb.id AS blacklist_id
             FROM 
                 providers p
             LEFT JOIN 
                 provider_blacklists pb 
                 ON pb.provider_uid = p.provider_uid 
                 AND pb.record_uid = :agency_uid
+            LEFT JOIN phoenix.provider_agencies pa
+                ON pa.provider_uid = p.provider_uid
+                AND pa.agency_uid = :agency_uid
             WHERE 
                 p.active = 1;
         """
 
         result = self.phoenix_db.execute(
             text(provider_query), {"agency_uid": agency_info.agency_uid}
-        )
-
+        )        
+                    
         providers = [
             {
+                "provider_agency_id": row["provider_agency_id"],
                 "provider_uid": row["provider_uid"],
                 "name": row["provider_name"],
                 "short_name": row["provider_short_name"],
+                "accepts_new_quotes": row["accepts_new_quotes"],
+                "reference": row["provider_agency_reference"],
+                "username": row["provider_agency_username"],
+                "password": row["provider_agency_password"],
+                "deleted_at": row["provider_agency_status"],
+                "finance_broker_fee_approval": row["provider_agency_broker"],
                 "approval_status": row["approval_status"],
+                "blacklist_id": row["blacklist_id"],
             }
             for row in result.mappings()
         ]
