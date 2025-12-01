@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from app.models.agencies import Agency
 from app.models.users import User
 from sqlalchemy.orm import Session
@@ -6,12 +7,19 @@ from app.models.user_roles import UserRole
 from app.models.agency_users import AgencyUser
 from app.utils.aws import generate_presigned_url
 from app.utils.roles import ADMIN, AGENCY_MEMBER, AGENCY_ADMIN
+from app.schemas.agency import UpdateAgencyDetailsDTO
+from app.repository.agencies_repository import AgenciesRepository
+from app.utils.pavo_api import PavoAPI
+from app.constants import constants
+from app.core.log import logger
 
 
 class AgencyService:
     def __init__(self, db: Session, phoenix_db):
         self.db = db
         self.phoenix_db = phoenix_db
+        pavo_api = PavoAPI()
+        self.repository = AgenciesRepository(pavo_api=pavo_api, db=self.db)
 
     # get all the agencies.
     async def get_all_agencies(self):
@@ -189,3 +197,33 @@ class AgencyService:
             "users": users,
             "providers": providers,
         }
+        
+    async def update_agency_details(self, agency_id: int, request: UpdateAgencyDetailsDTO, session_data):
+        """
+        Updates an existing agency with the provided information.
+        Args:
+            agency_id (str): The unique identifier of the agency to be updated.
+            request (UpdateAgencyDetailsDTO): An object containing the updated agency details.
+            session_data: Session-specific data for the current operation (type unspecified).
+        Returns:
+            The result of the agency modification operation, as returned by the repository.
+        """
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY_SERVICE,
+            extra={
+                "agency_id": agency_id,
+                "request": request.model_dump(exclude_none=True, exclude_unset=True)
+            }
+        ) 
+       
+        result = self.repository.update_agency_details(agency_id, request)
+        
+        if not result:
+            raise HTTPException(status_code=404, detail="Agency not found")
+        
+        try:
+            clean_data = request.model_dump(exclude_none=True, exclude_unset=True)
+            self.repository.update_phoenix_agency(result["agency_uid"], clean_data)
+        except Exception as e:
+            logger.error(f"Error updating Phoenix: {e}")        
+        
