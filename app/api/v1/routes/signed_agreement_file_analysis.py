@@ -39,10 +39,10 @@ async def upload_file(
     """
     service = SignedAgreementFileAnalysisService(db)
     try:
-        file_uuid = await service.upload_file(application_uid, provider, file)
-        
+        result = await service.upload_file(application_uid, provider, file)
+
         return {
-            "uuid": file_uuid, 
+            "uuid": result["file_uuid"],
             "message": "File uploaded and queued for analysis"
         }
     except Exception as e:
