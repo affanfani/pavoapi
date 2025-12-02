@@ -85,11 +85,28 @@ class ApplicationRequestDTO(BaseDTO):
 
 
 class PolicyEndorsementDTO(BaseDTO):
+    carrier_uid: Optional[str] = Field(None, alias="carrierUid")
+    carrier: Optional[CarriersDTO] = None
+    intermediary_uid: Optional[str] = Field(None, alias="intermediaryUid")
+    intermediary: Optional[IntermediaryDTO] = None
+    policy_number: Optional[str] = None
+    is_endorsement: Optional[bool] = False
     lob_uid: str = Field(..., alias="lobUid")
+    policy_term: Optional[int] = None
     effective_date: str
-    premium: Optional[float] = None
-    description: Optional[str] = None
+    expiration_date: Optional[str] = None
+    premium: float
     fees: Optional[PolicyFeeDTO] = None
+    minimum_earned_percent: Optional[int] = None
+    days_to_cancel: Optional[int] = None
+    has_short_rate_terms: Optional[bool] = False
+    has_filings: Optional[bool] = False
+    auditable_policy: Optional[bool] = False
+    direct_appointment: Optional[bool] = False
+    description: Optional[str] = None
+    custom_guid: Optional[str] = Field(None, alias="customGuid")
+    description: Optional[str] = None
+    
 
 
 class EndorsementRequestDTO(BaseDTO):

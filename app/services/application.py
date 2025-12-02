@@ -188,12 +188,11 @@ class ApplicationService:
             "response": ""
         }
 
-        body_data = self.create_endorsement_body_data(endorsement, application_uid)
+        body_data = self.create_update_endorsement_body_data(endorsement, application_uid)
         body_data_json = json.dumps(body_data)
         recordData["endorsement"] = body_data_json
         recordData["applicationUID"] = application_uid
         recordData["endorsementUID"] = endorsement_uid
-        print("\n\n\n\n\n", endorsement_uid, "\n\n\n\n\n")
         # Make the POST request
         response = self.api.make_request("PUT", f"/applications/{application_uid}/endorsement/{endorsement_uid}", body_data)
         
@@ -906,6 +905,95 @@ class ApplicationService:
 
         for policy in endorsement.policies:
             effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
+            total_months = effective_date.month + policy.policy_term
+            year = effective_date.year + (total_months - 1) // 12
+            month = (total_months - 1) % 12 + 1
+            expiration_date = effective_date.replace(year=year, month=month)
+            policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
+            
+            policy_data = {
+                "carrier": [],
+                "intermediaries": [],
+                "policyNumber": policy.policy_number,
+                "isEndorsement": policy.is_endorsement,
+                "lobUid": policy.lob_uid,
+                "policyTerm": policy.policy_term,
+                "effectiveDate": policy.effective_date,
+                "expirationDate": policy.expiration_date,
+                "premium": policy.premium,
+                "fees": [],
+                "minimumEarnedPercent": policy.minimum_earned_percent,
+                "daysToCancel": policy.days_to_cancel,
+                "hasShortRateTerms": policy.has_short_rate_terms,
+                "hasFilings": policy.has_filings,
+                "directAppointment": policy.direct_appointment,
+                "auditablePolicy": policy.auditable_policy,
+                "customGuid": policy.custom_guid
+            }
+
+            policy_data["fees"] = {
+                "taxStampFee": {
+                    "amount": policy.fees.taxStampFee
+                },
+                "policyFee": {
+                    "amount": policy.fees.policyFee
+                },
+                "brokerFee": {
+                    "amount": policy.fees.brokerFee
+                }
+            }
+
+            policy_data["intermediaries"].append(
+                {
+                    "uid": policy.intermediary_uid,
+                    "name": policy.intermediary.name if policy.intermediary else None,
+                    "address": (
+                        {
+                            "address1": policy.intermediary.address.address1,
+                            "city": policy.intermediary.address.city,
+                            "state": policy.intermediary.address.state,
+                            "zip": policy.intermediary.address.zip,
+                        }
+                        if policy.intermediary
+                        else None
+                    ),
+                    "placement": 1,
+                }
+            )
+
+            policy_data["carrier"].append(
+                {
+                    "uid": policy.carrier_uid,
+                    "name": policy.carrier.name if policy.carrier else None,
+                    "address": (
+                        {
+                            "address1": policy.carrier.address.address1,
+                            "city": policy.carrier.address.city,
+                            "state": policy.carrier.address.state,
+                            "zip": policy.carrier.address.zip,
+                        }
+                        if policy.carrier
+                        else None
+                    ),
+                    "placement": 1,
+                }
+            )
+            body_data["policies"].append(policy_data)
+
+        return body_data
+    
+    def create_update_endorsement_body_data(self, endorsement: EndorsementRequestDTO, application_uid: str = None):
+        
+        body_data = {
+            "agencyUid": endorsement.agency_uid,
+            "policies": []
+        }
+
+        if endorsement.is_cancelation is not None:
+            body_data["isCancelation"] = endorsement.is_cancelation
+
+        for policy in endorsement.policies:
+            effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
             
             policy_data = {
                 "lobUid": policy.lob_uid,
@@ -1031,8 +1119,8 @@ class ApplicationService:
             return_application["uid"] = application["uid"]
             return_application["insuredName"] = application["insured"]["name"]
             return_application["carrierName"] = None
-            return_application["policyLobs"] = ", ".join([policy["lobUid"] for policy in application["policies"]])
-            return_application["carriers"] = ", ".join([policy["carrierUid"] for policy in application["policies"]])
+            return_application["policyLobs"] = ", ".join([policy["lobUid"]for policy in application["policies"]if policy.get("isEndorsement") == False])
+            return_application["carriers"] = ", ".join([policy["carrierUid"] for policy in application["policies"]if policy.get("isEndorsement") == False])
             return_application["provider"] = None
             return_application["brokerEmail"] = application["brokerEmail"]
             return_application["status"] = application["status"]
