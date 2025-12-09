@@ -132,7 +132,27 @@ class ApplicationRepository:
                     "status_code": getattr(e.response, 'status_code', 500) if hasattr(e, 'response') else 500,
                     "response_text": str(e)
                 }
-            )             
+            ) 
+
+
+    def update_application_for_create_new_quote(self,application: dict):
+        """
+        Refresh the application quote.
+        This endpoint allows an admin to refresh the quote for a specific application.
+        It requires the application UID and the new quote data.
+        The session data is used to validate the user's roles.
+        :param quote_uid: The unique identifier for the quote to be refreshed.
+        :param quote_info: The new quote data to be used for refreshing the application.
+        :return: The response from the API call.
+        :raises HTTPException: If the API call fails or returns an error.
+        :raises ValueError: If the quote_uid or quote_info is invalid.
+        """
+        url = "/applications/requote"
+
+        response = self.api.make_request("POST", url, application)
+
+        return self.__handle_response(response)
+
     
     def update_application(self, body_data, extra_headers=None):
         """
