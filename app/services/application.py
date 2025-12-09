@@ -1194,6 +1194,7 @@ class ApplicationService:
             "policy_uid": disbursement_data.policyUid,
             "endorsement_uid":disbursement_data.endorsementUid,
             "amount": disbursement_data.amount,
+            "fees": disbursement_data.fees,
             "pay_to": disbursement_data.pay_to,
             "payment_sent_on": disbursement_data.payment_sent_on.isoformat() if isinstance(disbursement_data.payment_sent_on, datetime) else disbursement_data.payment_sent_on,
             "notes": disbursement_data.notes,
@@ -1269,6 +1270,7 @@ class ApplicationService:
             "policy_uid": disbursement_data.policyUid,
             "endorsement_uid": disbursement_data.endorsementUid,
             "amount": disbursement_data.amount,
+            "fees": disbursement_data.fees,
             "pay_to": disbursement_data.pay_to,
             "payment_sent_on": disbursement_data.payment_sent_on.isoformat()
                 if isinstance(disbursement_data.payment_sent_on, datetime) else disbursement_data.payment_sent_on,
