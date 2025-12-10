@@ -389,6 +389,7 @@ class ApplicationDTORefreshQuote(BaseDTO):
 class ApplicationDisbursementDTO(BaseDTO):
     application_uid: str
     amount: float
+    fees: float
     payment_sent_on: datetime
     pay_to: str
     policyUid: str
