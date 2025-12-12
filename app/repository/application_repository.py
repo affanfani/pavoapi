@@ -178,3 +178,7 @@ class ApplicationRepository:
         response = self.api.make_request("POST", url, application)
 
         return self.__handle_response(response)
+    
+    def delete_application_endorsement(self, endorsement_uid: str):
+        
+        return self.api.make_request("DELETE", f"/applications/endorsement/{endorsement_uid}")  

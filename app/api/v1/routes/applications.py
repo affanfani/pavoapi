@@ -345,4 +345,13 @@ async def get_file_presigned_url(
     application_service = ApplicationService(db)
     return await application_service.get_file_presigned_url(application_uid, file_id)
 
+@router.delete("/endorsement/{endorsement_uid}")
+async def delete_application_endorsement(
+    endorsement_uid: str, 
+    db: Session = Depends(session_scope),
+):
+    application_service = ApplicationService(db)
     
+    await application_service.delete_application_endorsement(endorsement_uid)
+
+    return {"message": "Endorsement deleted successfully"}    

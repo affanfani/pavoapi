@@ -1431,7 +1431,11 @@ class ApplicationService:
             finance_agreement_url=presigned_url
         )
 
-        return subject,body
+        return subject,body    
+    
+    async def delete_application_endorsement(self, endorsement_uid: str ):
+        
+        return self.repository.delete_application_endorsement(endorsement_uid)
 
 
 
