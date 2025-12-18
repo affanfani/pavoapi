@@ -178,3 +178,22 @@ class ApplicationRepository:
         response = self.api.make_request("POST", url, application)
 
         return self.__handle_response(response)
+    
+    def delete_application_endorsement(self, endorsement_uid: str):
+        """
+        Delete an endorsement and its associated quotes.
+
+        This service method logs the deletion request and delegates
+        the deletion operation to the repository layer.
+
+        Args:
+            endorsement_uid (str): The unique identifier of the endorsement to delete.
+
+        Returns:
+            The deleted endorsement object returned by the repository.
+        """
+        logger.info(
+            "delete_application_endorsement", 
+            extra={"endorsement_uid": endorsement_uid}
+        )
+        return self.api.make_request("DELETE", f"/applications/endorsement/{endorsement_uid}")  
