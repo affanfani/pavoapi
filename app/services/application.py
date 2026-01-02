@@ -143,13 +143,12 @@ class ApplicationService:
         body_data_json = json.dumps(body_data)
         recordData["endorsement"] = body_data_json
         recordData["applicationUID"] = application_uid
-        
         # Make the POST request
         response = self.api.make_request("POST", "/applications/" + application_uid + "/endorsement", body_data)
 
         if response.status_code == 200:
             data = response.json()
-            provider_uid = data.get("quotes", [{}])[0].get("provider")
+            provider_uid = data.get("providerUid")
             
             recordData["applicationUID"] = application_uid
             recordData["response"] = response.text
@@ -167,7 +166,7 @@ class ApplicationService:
                 slack_util.send_message(slack_message, "#portal-new-applications")
             else:
                 slack_util = Slack()
-                slack_message = f"New Endorsement Created for application: {application_uid}"
+                slack_message = f"New Endorsement Created for application: {application_uid} that have provider_uid {provider_uid}"
                 slack_util.send_message(slack_message, "#portal-new-applications")
             
             return response
@@ -194,8 +193,9 @@ class ApplicationService:
         recordData["applicationUID"] = application_uid
         recordData["endorsementUID"] = endorsement_uid
         # Make the POST request
+        print("\n\n\n\n\n",body_data,"\n\n\n\n\n\n")
         response = self.api.make_request("PUT", f"/applications/{application_uid}/endorsement/{endorsement_uid}", body_data)
-        
+        print("\n\n\n\n\n",response,"\n\n\n\n\n\n")
         if response.status_code == 200:
             data = response.json()
 
@@ -928,7 +928,8 @@ class ApplicationService:
                 "hasFilings": policy.has_filings,
                 "directAppointment": policy.direct_appointment,
                 "auditablePolicy": policy.auditable_policy,
-                "customGuid": policy.custom_guid
+                "customGuid": policy.custom_guid,
+                "description": policy.description
             }
 
             policy_data["fees"] = {
@@ -994,13 +995,31 @@ class ApplicationService:
 
         for policy in endorsement.policies:
             effective_date = datetime.strptime(policy.effective_date, "%Y-%m-%d")
+            total_months = effective_date.month + policy.policy_term
+            year = effective_date.year + (total_months - 1) // 12
+            month = (total_months - 1) % 12 + 1
+            expiration_date = effective_date.replace(year=year, month=month)
+            policy.expiration_date = expiration_date.strftime("%Y-%m-%d")
             
             policy_data = {
+                "carrier": [],
+                "intermediaries": [],
+                "policyNumber": policy.policy_number,
+                "isEndorsement": policy.is_endorsement,
                 "lobUid": policy.lob_uid,
-                "effectiveDate": effective_date.isoformat()[:10],
+                "policyTerm": policy.policy_term,
+                "effectiveDate": policy.effective_date,
+                "expirationDate": policy.expiration_date,
                 "premium": policy.premium,
-                "description": policy.description,
-                "fees": {},
+                "fees": [],
+                "minimumEarnedPercent": policy.minimum_earned_percent,
+                "daysToCancel": policy.days_to_cancel,
+                "hasShortRateTerms": policy.has_short_rate_terms,
+                "hasFilings": policy.has_filings,
+                "directAppointment": policy.direct_appointment,
+                "auditablePolicy": policy.auditable_policy,
+                "customGuid": policy.custom_guid,
+                "description": policy.description
             }
 
             policy_data["fees"] = {
@@ -1014,7 +1033,42 @@ class ApplicationService:
                     "amount": policy.fees.brokerFee
                 }
             }
-            
+
+            policy_data["intermediaries"].append(
+                {
+                    "uid": policy.intermediary_uid,
+                    "name": policy.intermediary.name if policy.intermediary else None,
+                    "address": (
+                        {
+                            "address1": policy.intermediary.address.address1,
+                            "city": policy.intermediary.address.city,
+                            "state": policy.intermediary.address.state,
+                            "zip": policy.intermediary.address.zip,
+                        }
+                        if policy.intermediary
+                        else None
+                    ),
+                    "placement": 1,
+                }
+            )
+
+            policy_data["carrier"].append(
+                {
+                    "uid": policy.carrier_uid,
+                    "name": policy.carrier.name if policy.carrier else None,
+                    "address": (
+                        {
+                            "address1": policy.carrier.address.address1,
+                            "city": policy.carrier.address.city,
+                            "state": policy.carrier.address.state,
+                            "zip": policy.carrier.address.zip,
+                        }
+                        if policy.carrier
+                        else None
+                    ),
+                    "placement": 1,
+                }
+            )
             body_data["policies"].append(policy_data)
 
         return body_data
