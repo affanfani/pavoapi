@@ -20,9 +20,10 @@ from app.services.application import ApplicationService
 from app.services.file import FileService
 from app.utils.aws import upload_file
 from app.utils.exceptions import UnauthorizedException
+from app.core.log import logger
+
 
 router = APIRouter()
-
 
 
 @router.post("")
@@ -355,3 +356,19 @@ async def delete_application_endorsement(
     await application_service.delete_application_endorsement(endorsement_uid)
 
     return {"message": "Endorsement deleted successfully"}    
+
+
+@router.post("/requote")
+@router.post("/requote/")
+async def update_application_for_create_new_quote(
+    application: ApplicationRequestDTO,
+    db: Session = Depends(session_scope),
+    session_data: SimpleNamespace = Depends(oauth_middleware),
+):
+    logger.info(
+        "Requoting application",
+        extra={"email": session_data.email, "application": application}
+    )
+    validate_roles(session_data)
+    
+    return  application_service.create_new_application_for_requote(application)
