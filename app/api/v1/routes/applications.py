@@ -362,14 +362,13 @@ async def delete_application_endorsement(
 @router.post("/requote/")
 async def update_application_for_create_new_quote(
     application: ApplicationRequestDTO,
-    db: Session = Depends(session_scope),
-    session_data: SimpleNamespace = Depends(oauth_middleware),
+    db: Session = Depends(session_scope)
 ):
     logger.info(
         "Requoting application",
-        extra={"email": session_data.email, "application": application}
+        extra={"application": application}
     )
-    validate_roles(session_data)
+    
     application_service = ApplicationService(db)
     
     return  application_service.create_new_application_for_requote(application)
