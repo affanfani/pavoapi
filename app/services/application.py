@@ -1,12 +1,10 @@
-import requests, os, json, fitz, ast
+import requests, os, json, fitz, ast, uuid
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from PIL import Image
 from decimal import Decimal
 from app.core.log import logger
 from app.templates.send_insured_link_firstinsure import firstinsure_email_body
-
-
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session

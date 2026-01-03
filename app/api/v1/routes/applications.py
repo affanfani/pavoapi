@@ -370,5 +370,6 @@ async def update_application_for_create_new_quote(
         extra={"email": session_data.email, "application": application}
     )
     validate_roles(session_data)
+    application_service = ApplicationService(db)
     
     return  application_service.create_new_application_for_requote(application)
